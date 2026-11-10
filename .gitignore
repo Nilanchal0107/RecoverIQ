@@ -1,0 +1,5 @@
+# Obsidian per-user layout & plugin state (each teammate keeps their own)
+.obsidian/workspace*.json
+.obsidian/cache
+.trash/
+.DS_Store
