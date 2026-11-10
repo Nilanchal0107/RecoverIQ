@@ -10,7 +10,9 @@ tags: [hackathon, build-pack, trd]
 
 # 03 Technical Brief: RecoverIQ
 
-> An offline-first collections platform. A Spring Boot core holds the single case record. A React Native agent app syncs through an idempotent outbox. A Python AI service on an RTX 3050 handles scoring, speech-to-text and sentiment. A Compliance Guard gates every outbound action. Budget ₹0. Stack chosen by the owner (Decision Log, 2026-11-09).
+> 📖 New to a finance term? Linked words open the [[Glossary]].
+
+> An offline-first collections platform. A Spring Boot core holds the single case record. A React Native agent app syncs through an [[G5 Paying Back#Double Posting and Idempotency|idempotent]] outbox. A Python AI service on an RTX 3050 handles scoring, speech-to-text and sentiment. A Compliance Guard gates every outbound action. Budget ₹0. Stack chosen by the owner (Decision Log, 2026-11-09).
 
 ## Architecture
 ```mermaid
@@ -43,14 +45,14 @@ flowchart LR
 | Component | Responsibility | Tech | Why over the obvious alternative | Owner on team |
 |---|---|---|---|---|
 | Agent app | S13–S22; local-first; outbox; device rule check | React Native (Expo dev build), expo-sqlite, expo-location, expo-audio, expo-background-task | Team knows TypeScript; Kotlin isn't in its skills; a PWA is weaker for GPS and background sync | Suggested: Mahipal (2nd: Nilanchal), TBD — owner to confirm |
-| Core API | Cases, scoring client, allocation, PTP, payments, sync, RBAC | Spring Boot 3, JPA, Spring Security | Nilanchal's shipped stack; transactions + unique keys give exactly-once | Suggested: Nilanchal (2nd: Mahipal) |
-| Compliance Guard | Pre-checks every contact, visit, call, allocation and nudge; evidence pack | Spring service + `compliance_rule` table (rules as data) | A gate can't be bypassed, unlike a report; product-specific windows are just new rows | Suggested: Nilanchal (2nd: Mahipal) |
+| Core API | Cases, scoring client, [[G4 Collecting the Money#Allocation\|allocation]], [[G4 Collecting the Money#PTP (Promise to Pay)\|PTP]], payments, sync, RBAC | Spring Boot 3, JPA, Spring Security | Nilanchal's shipped stack; transactions + unique keys give exactly-once | Suggested: Nilanchal (2nd: Mahipal) |
+| Compliance Guard | Pre-checks every contact, visit, call, allocation and [[G4 Collecting the Money#Nudge\|nudge]]; [[G7 Rules That Protect Borrowers#Audit Trail and Evidence Pack\|evidence pack]] | Spring service + `compliance_rule` table (rules as data) | A gate can't be bypassed, unlike a report; product-specific windows are just new rows | Suggested: Nilanchal (2nd: Mahipal) |
 | Allocation | Filters + optimisation + rebalance | Google OR-Tools (Java), greedy fallback | Real capacity-constrained balancing | Suggested: Jamil (2nd: Nilanchal) |
 | AI service | Score v2 + SHAP; STT; sentiment batch | FastAPI, LightGBM, SHAP, IndicConformer, Ollama | ₹0, private, uses the 3050; cloud only as fallback | Suggested: Jamil (2nd: Nilanchal) |
 | Web | Role dashboards and config | React + Vite + Recharts + Leaflet (OSM attribution) | Team knows React | Suggested: Mahipal / Nilanchal |
 | Channels | Email, SMS, WhatsApp | X5, X4, X3 behind one `Channel` interface + mock | ₹0; swappable | Suggested: Nilanchal |
-| Telephony | Bridged call, consented recording, retention | `TelephonyProvider` interface; mock implementation | Ordinary Android apps can't record calls (RR [80]); production uses a 1600-series provider. **TBD — owner decision needed (S2)** | TBD |
-| Hosting | Public HTTPS (webhooks), India region | Oracle Always Free A1 + Docker Compose + Caddy | Free, 12 GB RAM; fallback: local Compose + zrok | Suggested: Jamil |
+| Telephony | Bridged call, [[G7 Rules That Protect Borrowers#Consent and Opt-In\|consented]] [[G7 Rules That Protect Borrowers#Call Recording Rule\|recording]], [[G7 Rules That Protect Borrowers#Data Retention\|retention]] | `TelephonyProvider` interface; mock implementation | Ordinary Android apps can't record calls (RR [80]); production uses a [[G7 Rules That Protect Borrowers#1600 and 140 Number Series\|1600]]-series provider. **TBD — owner decision needed (S2)** | TBD |
+| Hosting | Public HTTPS ([[G5 Paying Back#Payment Confirmation\|webhooks]]), [[G7 Rules That Protect Borrowers#Data Localisation\|India region]] | Oracle Always Free A1 + Docker Compose + Caddy | Free, 12 GB RAM; fallback: local Compose + zrok | Suggested: Jamil |
 
 ## Stack
 | Layer | Choice | Reason |
@@ -60,19 +62,19 @@ flowchart LR
 | Backend | Java 21 + Spring Boot 3 + JPA | Team skills; Nilanchal's prior MVP |
 | DB | MySQL 8 | Team skills |
 | AI | Python 3.11, FastAPI, LightGBM, SHAP, NeMo/IndicConformer, Ollama | Jamil's ML background; ₹0 |
-| Hosting | Oracle Always Free (Mumbai or Hyderabad home region) | Free; data stays in India (Digital Lending 13(iv)) |
+| Hosting | Oracle Always Free (Mumbai or Hyderabad home region) | Free; data stays in India ([[G2 Who Lends and Who Sets the Rules#Digital Lending, LSP and DLA\|Digital Lending]] 13(iv)) |
 
 ## External dependencies
 | X-id | Name | Purpose | Docs | Auth | Free tier / limits | Setup | Fallback |
 |---|---|---|---|---|---|---|---|
-| X1 | Razorpay test mode | Payment links, webhooks | razorpay.com/docs/payments/quickstart/ | Key ID/secret; webhook secret | No KYC for test mode; webhook disabled after 24 h of failures | 0.5–1 day | X2 or mock gateway with signed webhooks |
+| X1 | [[G5 Paying Back#Payment Gateway\|Razorpay]] [[G5 Paying Back#Test Mode and Sandbox\|test mode]] | [[G5 Paying Back#Payment Link\|Payment links]], webhooks | razorpay.com/docs/payments/quickstart/ | Key ID/secret; webhook secret | No [[G7 Rules That Protect Borrowers#KYC (Know Your Customer)\|KYC]] for test mode; webhook disabled after 24 h of failures | 0.5–1 day | X2 or mock gateway with signed webhooks |
 | X2 | Cashfree sandbox | Fallback gateway | cashfree.com/docs/payments/online/resources/sandbox-environment | App ID/secret | Sandbox before KYC | 1 day | Mock |
 | X3 | Meta WhatsApp Cloud API | WhatsApp nudge | developers.facebook.com/docs/whatsapp/cloud-api/get-started/ | System user token | Test number; 5 verified recipients; template approval; **policy bans debt collection** | 0.5–1 day + approval | Mock inbox + `wa.me` link |
-| X4 | capcom6 android-sms-gateway | SMS from a team SIM | github.com/capcom6/android-sms-gateway | Basic auth | SIM tariff; allow-list team phones; not DLT | 2–4 h | Logged mock |
+| X4 | capcom6 android-sms-gateway | SMS from a team SIM | github.com/capcom6/android-sms-gateway | Basic auth | SIM tariff; allow-list team phones; not [[G7 Rules That Protect Borrowers#DLT (Distributed Ledger Technology)\|DLT]] | 2–4 h | Logged mock |
 | X5 | Brevo | Email | help.brevo.com (free plan) | API key | 300/day | 2 h | Resend / Gmail SMTP |
 | X6 | IndicConformer 600M | STT | huggingface.co/ai4bharat/indic-conformer-600m-multilingual | Gated Hugging Face access | MIT; VRAM ⚠ (int8 repack ⚠) | 1 day | X16 Sarvam / Groq (disclose) |
 | X7 | Ollama + Gemma 3 4B | Sentiment labels | ollama.com/library/gemma3 | Local | 3.4 GB; batch only | 2 h | Fine-tuned MuRIL |
-| X8 | Home Credit Default Risk | Score v2 training/backtest | kaggle.com/competitions/home-credit-default-risk/data | Kaggle rules acceptance | Licence ⚠ check | 1 day | L&T (origination proxy) / scorecard only |
+| X8 | Home Credit Default Risk | Score v2 training/backtest | kaggle.com/competitions/home-credit-default-risk/data | Kaggle rules acceptance | Licence ⚠ check | 1 day | L&T (origination proxy) / [[G4 Collecting the Money#Risk Score and Scorecard\|scorecard]] only |
 | X9 | Faker `en_IN` | Synthetic cases | faker.readthedocs.io/en/master/locales/en_IN.html | — | MIT | 0.5 day | — |
 | X10 | Oracle Always Free | Hosting | docs.oracle.com (Always Free resources) | Account | A1 2 OCPU / 12 GB; idle reclaim; Indian capacity scarce | 0.5–3 days | Local Compose + zrok |
 | X11 | OSRM + Geofabrik Western India | Road distance | github.com/Project-OSRM/osrm-backend | — | Self-hosted; 211 MB extract | 0.5 day | Haversine |
@@ -82,13 +84,13 @@ flowchart LR
 | X15 | All India Pincode Directory | Pin-code centroids | data.gov.in/catalog/all-india-pincode-directory | — | Lat/long ⚠ (secondary sources) | 0.5 day | Geocode district centroids |
 | X16 | Sarvam AI | STT fallback | docs.sarvam.ai | API key | ₹100 credit (~200 min) | 1 h | Groq Whisper |
 | X17 | Expo SDK modules | Location, audio, SQLite, background task | docs.expo.dev | — | Background task floor 15 min, not guaranteed | — | Foreground sync on open |
-| X18 | 1600-series telephony provider | Production call bridge + recording | TRAI PR 135/2025 | — | Not used in the demo | — | Mock (F21) |
+| X18 | 1600-series telephony provider | Production call bridge + recording | [[G7 Rules That Protect Borrowers#TRAI and TCCCPR\|TRAI]] PR 135/2025 | — | Not used in the demo | — | Mock (F21) |
 
 ## Data model draft (fields in doc 04)
 | E-id | Entity | Key relations | Source |
 |---|---|---|---|
 | E1 | Lender | 1–n E2 | Seeded |
-| E2 | Portfolio (product) | n–1 E1; 1–n E7 | Seeded |
+| E2 | [[G1 Money and Loans#Portfolio\|Portfolio]] (product) | n–1 E1; 1–n E7 | Seeded |
 | E3 | Region / Branch | tree under E1 | Seeded |
 | E4 | User (role) | n–1 E3 | Seeded / admin |
 | E5 | AgentProfile | 1–1 E4 | Seeded |
@@ -101,12 +103,12 @@ flowchart LR
 | E12 | Visit | n–1 E8, E5 | F6 |
 | E13 | Note | n–1 E8; audio → E27 | F20 |
 | E14 | PromiseToPay | n–1 E8 | F11 |
-| E15 | PaymentLink | n–1 E8; unique reference_id | F9 |
+| E15 | PaymentLink | n–1 E8; unique [[G5 Paying Back#UTR (Unique Transaction Reference)\|reference_id]] | F9 |
 | E16 | Payment / LedgerEntry | n–1 E8 | F10 |
 | E17 | ProcessedWebhookEvent | unique event_id | F10 |
-| E18 | Receipt | 1–1 E16 | F9 |
-| E19 | Dispute | n–1 E8 | F11 |
-| E20 | Escalation | n–1 E8 | F11 |
+| E18 | [[G5 Paying Back#Receipt\|Receipt]] | 1–1 E16 | F9 |
+| E19 | [[G4 Collecting the Money#Dispute\|Dispute]] | n–1 E8 | F11 |
+| E20 | [[G4 Collecting the Money#Escalation\|Escalation]] | n–1 E8 | F11 |
 | E21 | ComplianceRule | n–1 E2 (per product) | F15 |
 | E22 | AuditEvent (hash chain) | references any entity | F16 |
 | E23 | SyncChange (idempotency record) | n–1 E4 device | F7 |
@@ -120,18 +122,18 @@ flowchart LR
 | Area | Requirement |
 |---|---|
 | Performance (demo scale) | 2,000 cases, 10 agents; queue loads < 2 s; webhook → PAID visible < 5 s; sync of 20 changes < 5 s on 4G |
-| Offline | All P1 actions except calling and QR payment work offline; outbox survives an app kill |
+| Offline | All P1 actions except calling and [[G5 Paying Back#QR Code Payment\|QR]] payment work offline; outbox survives an app kill |
 | Security | TLS; AES-GCM for PII + HMAC blind index; least privilege per role; unmasking audited |
-| Privacy / regulation | Data in an Indian region (Digital Lending 2025, 13(iv)); DPDP Rules 6–8: masking, logs ≥ 1 year, breach response; RBI para 100P: recordings 6 months; payments settle to the lender's account (9(ii)); WhatsApp policy disclosed |
+| Privacy / regulation | Data in an Indian region (Digital Lending 2025, 13(iv)); [[G7 Rules That Protect Borrowers#DPDP Act\|DPDP]] Rules 6–8: [[G7 Rules That Protect Borrowers#Data Masking\|masking]], logs ≥ 1 year, [[G7 Rules That Protect Borrowers#Data Breach Reporting\|breach]] response; [[G2 Who Lends and Who Sets the Rules#RBI (Reserve Bank of India)\|RBI]] para 100P: recordings 6 months; payments settle to the lender's account (9(ii)); [[G7 Rules That Protect Borrowers#WhatsApp Business Policy\|WhatsApp]] policy disclosed |
 | Accessibility | Agent UI in Hindi, Marathi and English; large touch targets; readable in sunlight (high contrast) |
 | Auditability | Every state change produces an E22 event; the chain is verifiable |
 
 ## AI component detail
 | Component | Model / pipeline | Verification | Cost per call | Fallback |
 |---|---|---|---|---|
-| Score v1 | Points scorecard (DPD, bounces, PTP history, contactability) → reasons | Fixture tests | ₹0 | — |
-| Score v2 | LightGBM on Home Credit instalment features; SHAP top 3 → reason templates; location features excluded | Backtest AUC on a held-out split (report it honestly); reason sanity review | ₹0 (local) | v1 |
-| Learning loop | Nightly predicted vs actual → weight or model proposal → manager approval; 5% random hold-out | Mechanism demo only (S4 policy) | ₹0 | Manual weight edit with approval |
+| Score v1 | Points scorecard ([[G3 When Payments Stop#DPD (Days Past Due)\|DPD]], [[G3 When Payments Stop#Bounce\|bounces]], PTP history, contactability) → reasons | Fixture tests | ₹0 | — |
+| Score v2 | LightGBM on Home Credit [[G1 Money and Loans#Instalment\|instalment]] features; SHAP top 3 → reason templates; location features excluded | Backtest AUC on a held-out split (report it honestly); reason sanity review | ₹0 (local) | v1 |
+| Learning loop | Nightly predicted vs actual → weight or model proposal → manager approval; 5% random [[G4 Collecting the Money#Uplift and Hold-Out Group\|hold-out]] | Mechanism demo only (S4 policy) | ₹0 | Manual weight edit with approval |
 | STT | IndicConformer multilingual; language picked by the agent | WER on ~50 real consented samples | ₹0 (local) | Sarvam / Groq (disclosed: data leaves the device) |
 | Sentiment | Gemma 3 4B prompt → {−1, 0, +1, reason} in batch | Spot-check 100 labels by hand | ₹0 | MuRIL fine-tune / keyword baseline |
 

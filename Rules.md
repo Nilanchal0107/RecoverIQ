@@ -8,6 +8,8 @@ tags: [hackathon, rules]
 
 # Quasar 5.0 2027: rules snapshot
 
+> 📖 New to a finance term? Linked words open the [[Glossary]].
+
 **Sources (fetched 2026-11-09):**
 - https://quasar-vppcoe.vercel.app/ (home, timeline, T&C, contact), plus `/tracks/t-1` to `/tracks/t-5`
 - https://quasar-vppcoe.vercel.app/api/problems/pdf, a combined problem-statements PDF saved as `sources/Quasar-5.0-all-problem-statements.pdf`
@@ -33,14 +35,14 @@ Quotes below are taken from the site. Lines marked *(summary)* are condensed by 
 | 1 Dec 2026 | PPT submissions open |
 | 25 Dec 2026 | Registrations close ("The final day to register a team…") **(the hero section says "Closes 31 December 2026")** |
 | 30 Dec 2026 | PPT submissions close ("Idea decks close at the end of the day. No late submissions.") |
-| 1 Jan 2027 | Round 1 PPT presentations begin ("Shortlisted teams present their idea decks to the review panel.") |
+| [[G7 Rules That Protect Borrowers#RBI Recovery-Agent Directions 2026\|1 Jan 2027]] | Round 1 PPT presentations begin ("Shortlisted teams present their idea decks to the review panel.") |
 | 10 Jan 2027 | Round 1 PPT presentations end |
 | 11 Jan 2027 | Round 1 results ("Selected teams are announced and move into the build phase.") |
 | 23 Jan 2027 | Day 1: "The build begins. Check-in, the opening brief, and the clock starts." |
 | 24 Jan 2027 | Day 2: "Final submissions, live demos, judging, and the awards." |
 
 ## Tracks (5 problem statements)
-1. FINTECH: "AI-Powered Debt Collections Platform for Banks and NBFCs" (RecoverIQ)
+1. FINTECH: "AI-Powered Debt Collections Platform for Banks and [[G2 Who Lends and Who Sets the Rules#NBFC (Non-Banking Financial Company)|NBFCs]]" (RecoverIQ)
 2. WASTE MANAGEMENT: "AI-Powered IoT-Enabled Smart Dustbin & Decentralized Organic Waste-to-Compost Platform"
 3. EDTECH: "Agentic Placement Intelligence Platform"
 4. VIBRATION ENERGY HARVESTING: "Vibration-Powered Supply for Low-Energy Truck Electronics"
@@ -51,7 +53,7 @@ Quotes below are taken from the site. Lines marked *(summary)* are condensed by 
 - **02 Registration & Submission:** Teams register on Unstop and submit the Round 1 "PowerPoint presentation using the official template before the announced deadline. Late or incomplete submissions may not be considered."
 - **03 Originality & Plagiarism:** "All submissions must be original." Teams "must acknowledge third-party resources used."
 - **04 Evaluation & Results:** Judges evaluate "based on innovation, problem understanding, technical feasibility, implementation, potential impact, and presentation quality. The judging panel's decisions will be final." **No weights are published.**
-- **05 Code of Conduct:** no harassment, cheating or unfair practices *(summary)*.
+- **05 [[G7 Rules That Protect Borrowers#Outsourcing Rules|Code of Conduct]]:** no [[G7 Rules That Protect Borrowers#Harsh Methods|harassment]], cheating or unfair practices *(summary)*.
 - **06 Intellectual Property:** Teams must respect IP, including "obtaining permission to use third-party code, datasets, APIs, and other resources. Any applicable ownership or licensing conditions will be communicated by the organisers."
 - **07 Communication:** Updates come via Unstop, email or designated channels *(summary)*.
 - **08 Organiser Rights:** The committee "may make reasonable changes to the event schedule, format, or arrangements when necessary."

@@ -7,9 +7,11 @@ Open this folder in Obsidian: **Open folder as vault** → pick `Quasar-Team`.
 2. [[Rules]] — event rules
 3. [[Research Report]] — the main report (read §2 primers first)
 4. [[Decision Log]] — what we decided and why
+5. [[Glossary]] — every finance term from first principles (DPD, SMA, NPA, PTP, NBFC, DLT…); linked words in every note open it
 
 ## Folders
 - `Primers/` — concept explainers to read before building (start with [[Loan Collections in India]])
+- `Glossary/` — the finance glossary: a hub ([[Glossary]]) plus 8 chapters (G1–G8), each term explained once
 - `research/` — detailed research notes behind the report
 - `Build Pack/` — Product, UX, Technical and API & Data briefs
 - `Frameworks/` — [[Judge Lens]], [[Idea Scoring]], [[Stress Tests]]

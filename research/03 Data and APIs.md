@@ -8,29 +8,31 @@ tags: [hackathon, research]
 
 # 03 Data and APIs: what actually works at ₹0
 
-Scope: the free and open-source data, APIs and infrastructure for a collections / overdue-account platform built by students on ₹0 budget, using Android phones and RTX 3050 laptops (4–6 GB VRAM).
+> 📖 New to a finance term? Linked words open the [[Glossary]].
+
+Scope: the free and open-source data, APIs and infrastructure for a collections / [[G3 When Payments Stop#Due Date and Overdue|overdue]]-account platform built by students on ₹0 budget, using Android phones and RTX 3050 laptops (4–6 GB VRAM).
 Method: official docs fetched 2026-11-09. **⚠ unverified** marks a claim that rests only on a secondary source or could not be confirmed on an official page. **"not stated"** means the official page does not give the figure.
-Setup times are **team estimates**, not vendor claims.
+Setup times are **team estimates**, not [[G8 Business and Market Words#Incumbent and Vendor|vendor]] claims.
 
 ---
 
 ## 1. Payment gateways (test or sandbox mode)
 
-| Option | What it gives | Free? / limits | Signup / KYC blocker | Setup est. | Docs |
+| Option | What it gives | Free? / limits | Signup / [[G7 Rules That Protect Borrowers#KYC (Know Your Customer)\|KYC]] blocker | Setup est. | Docs |
 |---|---|---|---|---|---|
-| **Razorpay Test Mode** | Payment Links API (`POST /v1/payment_links`), Orders/Checkout, webhooks, test UPI | Test mode is free. Rate limits not stated | Quickstart says "Start integration immediately without KYC completion" and lets you use test mode "during the KYC verification process". Live mode needs KYC (24–48 h). Test keys start with `rzp_test_`. | 0.5–1 day | https://razorpay.com/docs/payments/quickstart/ |
-| **Cashfree Sandbox** | PG orders, test UPI VPAs, webhooks ("mirrors production payment modes, refunds, webhooks") | Free. No time limit on test mode (from search snippet of quickstart/FAQ) | Docs snippet: sandbox keys "can be accessed immediately once your account is set up, even before production KYC". Keys start with `TEST_`. | 1 day | https://www.cashfree.com/docs/payments/online/resources/sandbox-environment · https://www.cashfree.com/docs/payments/quickstart-guide |
+| **[[G5 Paying Back#Payment Gateway\|Razorpay]] [[G5 Paying Back#Test Mode and Sandbox\|Test Mode]]** | [[G5 Paying Back#Payment Link\|Payment Links]] API (`POST /v1/payment_links`), Orders/Checkout, [[G5 Paying Back#Payment Confirmation\|webhooks]], test [[G5 Paying Back#UPI (Unified Payments Interface)\|UPI]] | Test mode is free. Rate limits not stated | Quickstart says "Start integration immediately without KYC completion" and lets you use test mode "during the KYC verification process". Live mode needs KYC (24–48 h). Test keys start with `rzp_test_`. | 0.5–1 day | https://razorpay.com/docs/payments/quickstart/ |
+| **Cashfree Sandbox** | PG orders, test UPI [[G5 Paying Back#VPA (UPI ID)\|VPAs]], webhooks ("mirrors production payment modes, refunds, webhooks") | Free. No time limit on test mode (from search snippet of quickstart/FAQ) | Docs snippet: sandbox keys "can be accessed immediately once your account is set up, even before production KYC". Keys start with `TEST_`. | 1 day | https://www.cashfree.com/docs/payments/online/resources/sandbox-environment · https://www.cashfree.com/docs/payments/quickstart-guide |
 | **PhonePe PG UAT** | Sandbox host `api-preprod.phonepe.com/apis/pg-sandbox` plus the PhonePe Simulator app | Free | The v1 UAT docs say to ask the PhonePe Integration team for a Merchant ID. Registration goes through business.phonepe.com/pg/register. **Likely needs a business to be onboarded ⚠ unverified** | Days (waiting on humans) | https://developer.phonepe.com/payment-gateway/uat-testing-go-live/uat-sandbox |
 | **Paytm staging** | Staging MID and keys, test wallet and cards | Free | Docs: "Generate your staging account credentials from the dashboard". Whether dashboard access needs KYC is **⚠ unverified** (a third-party guide says yes). The staging host differs between docs (securegw-stage.paytm.in vs securestage.paytmpayments.com). | 1–3 days | https://www.paytmpayments.com/docs/getting-started · https://paytmpayments.com/docs/testing-integration/ |
 | **Stripe India** | n/a | n/a | **Blocked:** "Stripe is available by invite only in India… businesses from India can't sign up… must request an invite". Accounts must be registered businesses, not individuals. | n/a | https://docs.stripe.com/india-accept-international-payments |
 
 ### Razorpay details (verified)
 - **Test UPI:** `success@razorpay` / `failure@razorpay`. Cancelling a test payment is recorded as success. https://razorpay.com/docs/payments/payments/test-upi-details/
-- **Payment Link params:** `reference_id` "Must be a unique number for each Payment Link". Max 40 characters. A duplicate returns 400 ("payment link creation with reference ID already attempted"). This gives creation-side idempotency for free: use `caseId-attemptNo` as the reference. `expire_by` defaults to 6 months, can't exceed 6 months, and must be at least 15 min in the future. `notify.sms/email` true means Razorpay sends the link, false means you do. `reminder_enable`. `callback_url`, with `callback_method=get`. Verify `razorpay_signature` on callback. https://razorpay.com/docs/api/payments/payment-links/create-standard/
+- **Payment Link params:** `reference_id` "Must be a unique number for each Payment Link". Max 40 characters. A duplicate returns 400 ("payment link creation with reference ID already attempted"). This gives creation-side [[G5 Paying Back#Double Posting and Idempotency|idempotency]] for free: use `caseId-attemptNo` as the reference. `expire_by` defaults to 6 months, can't exceed 6 months, and must be at least 15 min in the future. `notify.sms/email` true means Razorpay sends the link, false means you do. `reminder_enable`. `callback_url`, with `callback_method=get`. Verify `razorpay_signature` on callback. https://razorpay.com/docs/api/payments/payment-links/create-standard/
 - **Webhook events:** `payment_link.paid`, `payment_link.partially_paid` (Standard only), `payment_link.cancelled`, `payment_link.expired`. https://razorpay.com/docs/webhooks/payment-links/
 - **Webhook security and dedupe:** `X-Razorpay-Signature` is HMAC-SHA256 of the **raw body** with the webhook secret. "Your endpoint might receive the same webhook event multiple times". Dedupe on the `x-razorpay-event-id` header, which is "unique per event". https://razorpay.com/docs/webhooks/validate-test/
 - **Gotcha:** "You cannot use localhost directly". `ngrok.io`, `webhook.site` and `localhost` are blacklisted, and Razorpay suggests **zrok**. The test-mode webhook setup OTP is 754081. (same URL)
-- **No double posting:** a unique constraint on `gateway_event_id` and on `(gateway_payment_id)` in the payments table. The ledger posting runs in the same transaction as the event insert. Treat the webhook as source of truth and the callback as UX only.
+- **No double posting:** a unique constraint on `gateway_event_id` and on `(gateway_payment_id)` in the payments table. The [[G5 Paying Back#Ledger|ledger]] posting runs in the same transaction as the event insert. Treat the webhook as source of truth and the callback as UX only.
 
 ### Cashfree test VPAs
 `testsuccess@gocash` (success), `testfailure@gocash` (failed), `testinvalid@gocash` (invalid VPA). From search snippets of https://www.cashfree.com/docs/api-reference/payments/data-to-test-integration. Payment-link test behaviour is not stated.
@@ -60,8 +62,8 @@ Setup times are **team estimates**, not vendor claims.
 ### POLICY BLOCKER (official, https://whatsappbusiness.com/policy/)
 - Section 4 restricted goods and services: **"Payday loans, paycheck advances, peer-to-peer lending, debt collection, and bail bonds"**. "These prohibitions apply irrespective of the global or local licenses" held.
 - Section 3: don't ask people to share full card or financial account numbers.
-- Opt-in is required before contacting anyone.
-- **Implication:** a production debt-collection use of WhatsApp Business Platform is **prohibited by policy**. For the demo, frame WhatsApp as a **"payment reminder / account alert from the lender to its own opted-in customer"** using a Utility template, and say clearly to judges that production would need Meta/BSP policy review. The unofficial libraries violate ToS and risk a ban, so use them only on a throwaway number if at all. Twilio's India SMS page also lists "money/loan" content as prohibited (see §3).
+- [[G7 Rules That Protect Borrowers#Consent and Opt-In|Opt-in]] is required before contacting anyone.
+- **Implication:** a production debt-collection use of [[G7 Rules That Protect Borrowers#WhatsApp Business Policy|WhatsApp]] Business Platform is **prohibited by policy**. For the demo, frame WhatsApp as a **"payment reminder / account alert from the lender to its own opted-in customer"** using a Utility template, and say clearly to judges that production would need Meta/BSP policy review. The unofficial libraries violate ToS and risk a ban, so use them only on a throwaway number if at all. Twilio's India SMS page also lists "money/loan" content as prohibited (see §3).
 
 **Recommendation:** Cloud API test number, with 5 team phones as recipients and a `payment_reminder` Utility template, plus **policy disclosure in the pitch**. **Fallback:** a mocked WhatsApp channel (a simulated inbox UI) plus `wa.me/<number>?text=` click-to-chat deep links sent by the agent manually.
 
@@ -71,7 +73,7 @@ Setup times are **team estimates**, not vendor claims.
 
 | Option | What it gives | Free? / limits | Blocker | Setup est. | Docs |
 |---|---|---|---|---|---|
-| **capcom6 android-sms-gateway** ("SMS Gateway for Android") | Turns an Android phone into an SMS API. Local server mode (port 8080, basic auth), cloud mode, private server. Webhooks `sms:sent/delivered/failed`. Rate limiting per window. | Free, Apache-2.0. Android 5.0+. Normal SIM tariff applies | Uses a personal SIM. Not DLT-registered, so it sits outside the TRAI commercial-SMS framework. Fine for a 5-phone demo, not for production. | 2–4 h | https://github.com/capcom6/android-sms-gateway |
+| **capcom6 android-sms-gateway** ("SMS Gateway for Android") | Turns an Android phone into an SMS API. Local server mode (port 8080, basic auth), cloud mode, private server. Webhooks `sms:sent/delivered/failed`. Rate limiting per window. | Free, Apache-2.0. Android 5.0+. Normal SIM tariff applies | Uses a personal SIM. Not [[G7 Rules That Protect Borrowers#DLT (Distributed Ledger Technology)\|DLT]]-registered, so it sits outside the [[G7 Rules That Protect Borrowers#TRAI and TCCCPR\|TRAI]] commercial-SMS framework. Fine for a 5-phone demo, not for production. | 2–4 h | https://github.com/capcom6/android-sms-gateway |
 | Twilio trial | 100 SMS (trial free units), "only send to verified phone numbers (up to 5 per account)", "SMS and voice are limited to your sign-up country" | Free trial | India domestic needs DLT-registered sender IDs (10 business days). Long codes aren't supported for India. **"money/loan" content prohibited**. Shortened URLs not allowed. | 1 day+ | https://www.twilio.com/docs/usage/tutorials/how-to-use-your-free-trial-account · https://www.twilio.com/en-us/guidelines/in/sms |
 | Fast2SMS | Bulk SMS API | ₹50 signup credit (~200 SMS), per vendor pages, ⚠ vendor claim. Pay-as-you-go ₹0.25→₹0.11/SMS. | DLT entity registration is needed for DLT SMS. The vendor quotes ₹5,900 operator fee, **⚠ unverified**. Non-DLT "quick SMS" route status: not stated. | 1 day | https://www.fast2sms.com/bulk-sms-pricing |
 | MSG91 | SMS/OTP API | **not checked**: ⚠ unverified | DLT required | n/a | https://msg91.com |
@@ -132,7 +134,7 @@ Setup times are **team estimates**, not vendor claims.
 Note: labelled Indic/Hinglish sentiment datasets were not verified here. Plan: zero-shot label ~1–2k transcripts with Qwen3-4B or Gemma3-4B, then fine-tune MuRIL for fast batch inference.
 **Data-protection note:** don't send real PII to the Gemini free tier (data used for improvement). Mask before any cloud call.
 
-**Recommendation:** **MuRIL fine-tuned** (labels bootstrapped by a local Ollama Gemma3-4B/Qwen3-4B), aggregated in SQL by person/city/state. **Fallback:** the local LLM classifies directly (slower), or the Gemini free tier on masked text.
+**Recommendation:** **MuRIL fine-tuned** (labels bootstrapped by a local Ollama Gemma3-4B/Qwen3-4B), aggregated in SQL by person/city/state. **Fallback:** the local LLM classifies directly (slower), or the Gemini free tier on [[G7 Rules That Protect Borrowers#Data Masking|masked]] text.
 
 ---
 
@@ -162,7 +164,7 @@ Note: labelled Indic/Hinglish sentiment datasets were not verified here. Plan: z
 | OSRM demo server | Routing / distance | "reasonable, non-commercial" use, ≤1 req/s, no guarantees | https://github.com/Project-OSRM/osrm-backend/wiki/Demo-server |
 | Self-hosted OSRM (Docker) on a Geofabrik extract | Distance matrix | India 1.6 GB pbf. **Western Zone (Maharashtra) 211 MB**, which is laptop-friendly | https://download.geofabrik.de/asia/india.html |
 
-**Recommendation:** load the pincode CSV into MySQL (pincode→centroid). Allocation uses Haversine plus a DPD weight in SQL/Java. Run **self-hosted OSRM on the Western Zone extract** for the road distance/time `table` API. Leaflet with OSM tiles only for live viewing, with attribution. Android offline maps: don't cache OSM tiles. Show a list plus "navigate" intent instead. **Fallback:** Haversine-only distance (no OSRM), and the OSRM demo at ≤1 req/s.
+**Recommendation:** load the pincode CSV into MySQL (pincode→centroid). [[G4 Collecting the Money#Allocation|Allocation]] uses Haversine plus a [[G3 When Payments Stop#DPD (Days Past Due)|DPD]] weight in SQL/Java. Run **self-hosted OSRM on the Western Zone extract** for the road distance/time `table` API. Leaflet with OSM tiles only for live viewing, with attribution. Android offline maps: don't cache OSM tiles. Show a list plus "navigate" intent instead. **Fallback:** Haversine-only distance (no OSRM), and the OSRM demo at ≤1 req/s.
 
 ---
 
@@ -170,10 +172,10 @@ Note: labelled Indic/Hinglish sentiment datasets were not verified here. Plan: z
 
 | Source | Use | Licence / access | URL |
 |---|---|---|---|
-| **L&T Vehicle Loan Default (India)** | Predict default on first EMI. Bureau-like features, LTV, demographics. Indian context | Kaggle login. Licence not checked: ⚠ | https://www.kaggle.com/datasets/mamtadhaker/lt-vehicle-loan-default-prediction |
-| Home Credit Default Risk | Large multi-table default dataset incl. installment payment history (good for DPD features) | Kaggle competition rules (accept). The page didn't render: ⚠ details unverified | https://www.kaggle.com/competitions/home-credit-default-risk/data |
+| **L&T Vehicle [[G3 When Payments Stop#Default and Default Classification\|Loan Default]] (India)** | Predict default on first [[G1 Money and Loans#EMI (Equated Monthly Instalment)\|EMI]]. [[G2 Who Lends and Who Sets the Rules#Credit Bureau and Credit Score\|Bureau]]-like features, [[G1 Money and Loans#LTV (Loan-to-Value)\|LTV]], demographics. Indian context | Kaggle login. Licence not checked: ⚠ | https://www.kaggle.com/datasets/mamtadhaker/lt-vehicle-loan-default-prediction |
+| Home Credit Default Risk | Large multi-table default dataset incl. [[G1 Money and Loans#Instalment\|installment]] payment history (good for DPD features) | Kaggle competition rules (accept). The page didn't render: ⚠ details unverified | https://www.kaggle.com/competitions/home-credit-default-risk/data |
 | LendingClub | US loan-level data | not checked: ⚠ | n/a |
-| RBI Handbook of Statistics on Indian States (2024-25) | State-wise macro / banking tables to seed state-level priors | RBI, free download. DBIE portal at data.rbi.org.in | https://www.rbi.org.in/scripts/AnnualPublications.aspx?head=Handbook+of+Statistics+on+Indian+States |
+| [[G2 Who Lends and Who Sets the Rules#RBI (Reserve Bank of India)\|RBI]] Handbook of Statistics on Indian States (2024-25) | State-wise macro / banking tables to seed state-level priors | RBI, free download. DBIE portal at data.rbi.org.in | https://www.rbi.org.in/scripts/AnnualPublications.aspx?head=Handbook+of+Statistics+on+Indian+States |
 | **Faker `en_IN`** | Names, `pincode_in_state()`, `+91` phone, `aadhaar_id()`, `pan()`, `gstin()`, bank | MIT | https://faker.readthedocs.io/en/master/locales/en_IN.html |
 | SDV (DataCebo) | Tabular synthesizers | **Business Source License 1.1**: free use except a commercial "Synthetic Data Service". OK for a hackathon | https://github.com/sdv-dev/SDV/blob/main/LICENSE |
 
@@ -192,7 +194,7 @@ Note: labelled Indic/Hinglish sentiment datasets were not verified here. Plan: z
 | Supabase Free | 500 MB DB, 2 active projects, **paused after 1 week inactivity**, 5 GB egress, 1 GB storage | Postgres, not MySQL | https://supabase.com/pricing |
 | Neon Free | 1 GB/project, 100 projects, 100 CU-hours/project/month, scale-to-zero after 5 min | Postgres. Cold-start latency | https://neon.com/pricing |
 | Firebase Spark | Firestore 1 GiB, 50K reads / 20K writes / 20K deletes per day. **Cloud Storage and Functions not on Spark**. FCM free. Hosting 10 GB / 360 MB/day | Use only FCM (push-to-sync) and Hosting | https://firebase.google.com/pricing |
-| Azure for Students | **$100 credit, 12 months, no credit card**, full-time students with school email | Renewable yearly | https://azure.microsoft.com/en-us/free/students |
+| Azure for Students | **$100 credit, 12 months, no [[G1 Money and Loans#Credit Card and Revolving Credit\|credit card]]**, full-time students with school email | Renewable yearly | https://azure.microsoft.com/en-us/free/students |
 | GitHub Student Pack | Azure $100, **Heroku $13/month for 24 months**, MongoDB Atlas $50, free .tech / .me / Name.com domain, Datadog Pro 2 yrs | — | https://education.github.com/pack |
 | DigitalOcean (Student Pack) | Official landing page still says $200 / 1 year (card or PayPal required). **Community posts say redemption closed 31 Jul 2026, ⚠ unverified**. DO is not listed on the current Pack page | Likely unavailable | https://www.digitalocean.com/landing/github-students |
 
