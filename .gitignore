@@ -1,5 +1,41 @@
 # Obsidian per-user layout & plugin state (each teammate keeps their own)
-.obsidian/workspace*.json
-.obsidian/cache
+docs/.obsidian/workspace*.json
+docs/.obsidian/cache
 .trash/
+
+# OS and editor junk
 .DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
+
+# Secrets and local config (never commit keys or real customer data)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Dependencies and build output (for the application code to come)
+node_modules/
+dist/
+build/
+coverage/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.log
+
+# Local test and scratch output
+.pytest_cache/
+.scratchpad/
+tmp/
+
+# Claude Code
+CLAUDE.md
+.CLAUDE.md
+.claude/
