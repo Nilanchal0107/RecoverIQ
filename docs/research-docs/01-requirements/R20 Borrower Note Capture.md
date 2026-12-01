@@ -2,15 +2,15 @@
 type: requirement
 id: R20
 priority: must
-status: stub
-owner: 
-updated: 2026-11-13
+status: researching
+owner: AI
+updated: 2026-12-01
 tags: [requirement]
 ---
 
 # R20 Borrower Note Capture
 
-> **Status: stub. Do not build from this note yet.** Pre-filled on 2026-11-13 from the frozen [[Research Report]]. The "current plan" below is a draft until this note is `locked`. How to fill it in: [[Conventions]].
+> **Status: researching (drafted by AI, pending teammate review).** Pre-filled on 2026-11-13 from the frozen [[Research Report]]. The "current plan" below is a draft until this note is `locked`. How to fill it in: [[Conventions]].
 
 ## 1. What the problem statement says
 
@@ -18,15 +18,16 @@ tags: [requirement]
 
 Source: [[Brief#Scope (confirmed by owner, 2026-11-09)|Brief › Scope]], verbatim text in [[Original-Problem-Statement]].
 
-**Our reading:** _To research._
+**Our reading:** The agent records what the borrower actually said (why they have not paid, when they promise to pay, their circumstances) in the borrower's own words, by typing or by voice. Voice is turned into text in several local languages, and the note is saved to the case with a time stamp [[Original-Problem-Statement]]. **Why it matters:** a coded outcome ("refused", "PTP") loses the reason, and the next agent or manager needs the reason to choose the right action. The Fair Practices Code expects communication in the borrower's language [[Research Report#^src-17|17]], and field agents in India rarely type comfortably in English on the doorstep. These notes are also the richest input for sentiment ([[R19 Sentiment View|R19]], [[Assumptions#AS3 Sentiment source|AS3]]). **Not settled here:** launch languages, what happens to the audio, and transcript correction (section 11).
 
 ## 2. Users, trigger, inputs, outputs
 
 _Who uses it, what starts it, what goes in, what comes out._
 
-- Personas (from draft features): [[P1 Field Recovery Agent|P1]]
-
-_To research._
+- **Personas:** [[P1 Field Recovery Agent|P1]] captures typed or multilingual voice notes on `S18` (online or offline); [[P2 Level-2 Manager|P2]] and [[P3 Level-1 Manager|P3]] read timestamped notes/transcripts on `S4` to understand borrower reasons; [[P5 Borrower|P5]] has their actual explanation preserved accurately in their language ([[R19 Sentiment View|R19]], [[Feature Catalogue|F20]]).
+- **Trigger:** Agent opens `Borrower note` (`S18`) on a case (`S15`), types UTF-8 text or records audio with language selection (`O30`, `O31`), triggering server STT (`O40` in [[04 API & Data Brief#Operations|04 API & Data Brief]]).
+- **Inputs:** `case_id`, typed UTF-8 note text and/or audio recording (`expo-audio`), selected language code (`hi`, `mr`, `en`, etc.), `captured_at` timestamp, and client UUID (`E13`).
+- **Outputs:** Saved `Note` record (`E13`) with language tag, `captured_at`, stored audio reference (`E27`), transcribed text (`O40`), updated case timeline (`S4`, `S15`), and input into sentiment analysis (`R19`) ([[Feature Catalogue|F20]], [[04 API & Data Brief#Entities (key fields)|04 API & Data Brief › E13]]).
 
 ## 3. Business rules
 
@@ -44,19 +45,33 @@ _To research._
 
 _What can go wrong, and what the system does in each case._
 
-_To research._
+1. **4 GB RTX 3050 VRAM contention and unverified `int8` repack:** IndicConformer 600M fp32 encoder takes ~2.4 GB VRAM (plus Gemma 3.4 GB if resident simultaneously) and has no official published VRAM figure (`OQ-02` in [[Open Questions]]), risking OOM or slow CPU fallback during live stage transcription unless sentiment runs batch-only and the int8 ONNX encoder (~0.62 GB, community repack) is benchmarked in week 4 ([[04 Stress Test]] #13; [[Research Report#^src-56|56]]).
+2. **Audio blobs stalling `/sync/push` or exceeding payload limits (`413`):** Bundling voice files inside JSON sync blocks fast status updates and trips upload limits (`413 too large`); audio must queue and upload separately (`O31`) with a content-hash idempotency key ([[04 Stress Test]] #14; [[04 API & Data Brief#Operations|04 API & Data Brief › O31]]).
+3. **Cloud STT fallback moving borrower audio outside India (`CR-09`):** Falling back to Groq Whisper or non-resident APIs sends borrower audio off-device/outside India and lacks Odia support in Whisper [[Research Report#^src-57|57]]; any cloud fallback must be disclosed and stripped of PII ([[04 Stress Test]] #12).
+4. **Noisy doorstep speech, code-mixing, and unmeasured WER:** Real Indian borrower notes mix Hindi/Marathi/English under street noise; measuring WER on ~50 real consented voice notes proves baseline accuracy rather than guessing ([[04 Stress Test]] #9; [[Research Report#7a. Requirements coverage (Prescribed mode)|Research Report §7a]]).
+5. **Non-Latin script truncation and offline reassignment loss:** Typed Devanagari/regional scripts can corrupt without strict UTF-8 handling ([[04 API & Data Brief#Edge cases|04 API & Data Brief]]), and notes captured offline on a reassigned case must still be retained and routed to the new owner ([[04 Stress Test]] #14).
 
 ## 6. Compliance rules that apply
 
 _Link each rule in the [[Compliance Rules Register]] and say how this function obeys it._
 
-_To research._
+- [[Compliance Rules Register#CR-15 Vernacular borrower communication|CR-15]]: Captures and transcribes notes in Indian regional languages so borrower explanations are preserved in the borrower's own language [[Research Report#^src-17|17]][[Sources#^src-170|170]].
 
 ## 7. How competitors do it
 
 _Link notes in `03-competitors`. See [[Competitor Matrix]]._
 
-_To research._
+- [[Manual Spreadsheets and WhatsApp]]: **no** — Scattered text notes across spreadsheets/personal chats; no multilingual voice-to-text.
+- [[Credgenics]]: **partly** — `Swara` uses STT on borrower calls (vendor claim) [[Sources#^src-105|105]] and agents log visit remarks [[Sources#^src-104|104]]; field-agent multilingual voice-note STT is `unknown`.
+- [[Mobicule mCollect]]: **partly** — Voice logging and Bhashini voicebots exist (vendor claim) [[Sources#^src-124|124]]; offline field-agent multilingual voice-note STT capture is `unknown`.
+- [[Bank In-House Apps]]: **partly** — Typed visit feedback forms exist [[Research Report#^src-26|26]]; multilingual voice-to-text borrower note capture is `no`.
+- [[DPDzero]]: **partly** — Logs AI call transcripts and borrower intent (vendor claim) [[Sources#^src-108|108]]; field-agent multilingual voice-note STT is `unknown`.
+- [[Vymo CollectIQ]]: **partly** — Captures field customer feedback in CRM (vendor claim) [[Sources#^src-115|115]]; multilingual speech-to-text voice note capture is `unknown`.
+- [[Spocto X]]: **partly** — `YuCI` provides real-time call transcription (vendor claim) [[Sources#^src-114|114]]; offline field-agent multilingual voice-note capture is `unknown`.
+- [[Channel Vendors]]: **partly** — Transcribes phone calls [[Research Report#^src-32|32]]; no offline field-agent multilingual voice-note capture.
+- [[Enterprise Collections Suites]]: **partly** — `Maestro` transcribes and logs voice calls (vendor claim) [[Sources#^src-138|138]]; offline field-agent multilingual voice-note STT is `unknown`.
+
+See [[Competitor Matrix]].
 
 ## 8. Options and chosen approach
 
@@ -70,7 +85,19 @@ Typed or recorded on the phone (offline-capable; audio queued in the outbox) →
 
 **External services:** [[Integration - Speech-to-Text]]
 
-**Options considered:** _To research._
+**Options considered:**
+
+1. **Offline audio recording (`expo-audio`) + local FastAPI `IndicConformer 600M` (int8 where verified) on RTX 3050:**
+   - *Pros:* MIT licence, covers all 22 scheduled Indian languages including Marathi, Hindi, and Odia [[Research Report#^src-56|56]], runs at ₹0 without sending audio to external clouds, and pairs cleanly with offline outbox upload (`O31`) [[Research Report#5. Data and APIs|Research Report §5]].
+   - *Cons:* Hugging Face model is gated (`T&C 06` attribution needed), and exact 4 GB VRAM headroom / community int8 reliability remain unverified (`OQ-02` in [[Open Questions]]).
+2. **`faster-whisper large-v2/v3 int8` (or Groq Whisper free tier):**
+   - *Pros:* Verified ~2.9 GB int8 VRAM footprint on `faster-whisper` [[Research Report#^src-57|57]] and strong English/Hindi code-mix accuracy [[03 Data and APIs#5. Speech-to-text (Indian languages)|03 Data and APIs §5]].
+   - *Cons:* Whisper omits Odia (`or`) completely [[03 Data and APIs#5. Speech-to-text (Indian languages)|03 Data and APIs §5]]; Groq sends borrower audio outside India [[04 Stress Test]] #12.
+3. **On-device offline `Vosk` or Cloud Indian STT APIs (`Sarvam` ₹100 free credits / `Bhashini`):**
+   - *Pros:* `Vosk` gives instant offline Hindi/Gujarati/Telugu draft transcripts on-phone [[Research Report#^src-58|58]], and `Sarvam` provides ~200 min free credits for Indian languages [[Research Report#^src-59|59]].
+   - *Cons:* `Vosk` lacks Marathi, Bengali, Tamil, Kannada, and Odia [[03 Data and APIs#5. Speech-to-text (Indian languages)|03 Data and APIs §5]]; `Sarvam` is credit-capped and external cloud; `Bhashini` onboarding approval timelines are unverified [[03 Data and APIs#5. Speech-to-text (Indian languages)|03 Data and APIs §5]].
+
+Sources: [[Research Report#5. Data and APIs|Research Report §5]], [[Research Report#7a. Requirements coverage (Prescribed mode)|§7a]], [[03 Data and APIs#5. Speech-to-text (Indian languages)|03 Data and APIs §5]], [[04 Stress Test]] #12/#13/#14, [[Research Report#^src-56|56]]–[[Research Report#^src-59|59]].
 
 **Decision:** not yet recorded in [[Decision Log]].
 

@@ -2,15 +2,15 @@
 type: requirement
 id: R19
 priority: must
-status: stub
-owner: 
-updated: 2026-11-13
+status: researching
+owner: AI
+updated: 2026-12-01
 tags: [requirement]
 ---
 
 # R19 Sentiment View
 
-> **Status: stub. Do not build from this note yet.** Pre-filled on 2026-11-13 from the frozen [[Research Report]]. The "current plan" below is a draft until this note is `locked`. How to fill it in: [[Conventions]].
+> **Status: researching (drafted by AI, pending teammate review).** Pre-filled on 2026-11-13 from the frozen [[Research Report]]. The "current plan" below is a draft until this note is `locked`. How to fill it in: [[Conventions]].
 
 ## 1. What the problem statement says
 
@@ -18,7 +18,7 @@ tags: [requirement]
 
 Source: [[Brief#Scope (confirmed by owner, 2026-11-09)|Brief › Scope]], verbatim text in [[Original-Problem-Statement]].
 
-**Our reading:** _To research._
+**Our reading:** A view of borrower repayment mood, positive or negative, for each person and rolled up by city and by state [[Original-Problem-Statement]]. **Why it matters:** managers and executives can spot where stress is building, for example a state where many borrowers report crop loss, and plan before accounts roll into worse buckets. Regional stress is real: microfinance loans 31–180 days overdue rose from 2.1% to 6.4% of the portfolio between Mar and Dec 2024 [[Research Report#^src-6|6]]. The statement does not say where sentiment comes from [[Research Report#1. Problem decoded|Research Report §1]]; [[Assumptions#AS3 Sentiment source|AS3]] takes every borrower signal (notes, call and visit outcomes, nudge replies, PTP results), which ties this to [[R20 Borrower Note Capture|R20]]. **Not settled here:** inputs and scale, roll-up rules and minimum sample size, and what a viewer does with it (section 11).
 
 **Assumptions in force:** [[Assumptions#AS3 Sentiment source|AS3]]
 
@@ -26,9 +26,10 @@ Source: [[Brief#Scope (confirmed by owner, 2026-11-09)|Brief › Scope]], verbat
 
 _Who uses it, what starts it, what goes in, what comes out._
 
-- Personas (from draft features): [[P3 Level-1 Manager|P3]] · [[P4 Executive|P4]]
-
-_To research._
+- **Personas:** [[P4 Executive|P4]] inspects state/city repayment mood on the choropleth map (`S9`, `F19`); [[P3 Level-1 Manager|P3]] drills down to regional/city stress and grievance spikes (`S9`); [[P2 Level-2 Manager|P2]] inspects person-level sentiment and reasons on case detail (`S4`).
+- **Trigger:** Scheduled sentiment batch job (`O38`) classifies new text signals via the AI service (`O41`), or `P3`/`P4` drills down across geographic levels on `S9` (`O22` in [[04 API & Data Brief#Operations|04 API & Data Brief]]).
+- **Inputs:** Pseudonymised borrower signals per [[Assumptions#AS3 Sentiment source|AS3]] — captured borrower notes/transcripts (`E13`, [[R20 Borrower Note Capture|R20]]), call/visit outcomes (`E11`), nudge replies, and PTP kept/broken outcomes (`E14`) — joined with borrower `city` and `state` (`E6`).
+- **Outputs:** Person-level sentiment scores (`-1` / `0` / `+1`) with plain-language reason strings (`E13`), `SentimentAggregate` roll-ups by city and state (`E26`, showing `mean`, sample count `n`, and top reasons), and an interactive choropleth map (`S9`) badged `"demo data"` ([[Feature Catalogue|F19]], [[02 UX Brief#Screen inventory|02 UX Brief › S9]]).
 
 ## 3. Business rules
 
@@ -46,19 +47,33 @@ _To research._
 
 _What can go wrong, and what the system does in each case._
 
-_To research._
+1. **Synthetic sentiment "self-portrait" inventing real-state claims:** If an LLM generates synthetic notes and another LLM scores them, state views invent conclusions about real states (e.g., *"Maharashtra is negative"*); must seed priors from cited CRIF state delinquency data [[Research Report#^src-6|6]], display sample counts `n`, and badge the map `"demo data"` ([[04 Stress Test]] #9 / Quick checks).
+2. **4 GB RTX 3050 VRAM collision with STT:** Gemma 3 4B uses ~3.4 GB VRAM in Ollama [[Research Report#^src-61|61]] and cannot share 4 GB VRAM alongside live IndicConformer STT without OOM/CPU stalls; sentiment must run as a batch job with `keep_alive: 0` or CPU MuRIL ([[04 Stress Test]] #13).
+3. **Code-mixed Hinglish and Indic text misclassification:** Borrowers and agents mix Hindi, Marathi, and English scripts; benchmark accuracy must be checked manually rather than assuming zero-shot perfection ([[03 Data and APIs#6. Sentiment (Indian languages / Hinglish)|03 Data and APIs §6]]; [[Research Report#5. Data and APIs|Research Report §5]]).
+4. **Cloud LLM free-tier PII exposure:** Sending unmasked notes to Gemini's free tier leaks borrower context because Google docs state free-tier data is *"Used to improve our products"* [[03 Data and APIs#6. Sentiment (Indian languages / Hinglish)|03 Data and APIs §6]]; PII must stay local or masked ([[04 Stress Test]] #12).
+5. **Small-sample city noise and OSM tile limits:** Cities with only 1–2 notes skew averages unless minimum `n` is displayed or gated (open in §11), and web map tiles must carry OSM attribution without bulk caching [[Research Report#^src-66|66]].
 
 ## 6. Compliance rules that apply
 
 _Link each rule in the [[Compliance Rules Register]] and say how this function obeys it._
 
-_To research._
+- [[Compliance Rules Register#CR-23 Hackathon originality, IP and third-party attribution|CR-23]]: Requires labelling synthetic sentiment maps honestly as demo data (`S4`), attributing open models (`Gemma 3` / `MuRIL`) and seeded CRIF state sources, and avoiding invented performance claims [[Rules#Terms & Conditions (last updated 20 Oct 2026)|Rules › T&C]][[04 Stress Test]].
 
 ## 7. How competitors do it
 
 _Link notes in `03-competitors`. See [[Competitor Matrix]]._
 
-_To research._
+- [[Manual Spreadsheets and WhatsApp]]: **no** — No borrower sentiment tracking or geographic aggregation.
+- [[Credgenics]]: **partly** — `Swara` and analytics analyze call sentiment and intent (vendor claim) [[Sources#^src-105|105]]; city/state geographic sentiment aggregation is `unknown`.
+- [[Mobicule mCollect]]: **partly** — Vocal sentiment/tone analysis on voice calls triggers human escalation (vendor claim) [[Sources#^src-124|124]][[Sources#^src-125|125]]; city/state geographic sentiment aggregation is `unknown`.
+- [[Bank In-House Apps]]: **no** — No borrower sentiment analysis or city/state view documented.
+- [[DPDzero]]: **partly** — Voice AI detects live intent, refusal, and distress during calls (vendor claim) [[Sources#^src-108|108]]; city/state sentiment aggregation is `unknown`.
+- [[Vymo CollectIQ]]: **unknown** — No city/state borrower sentiment aggregation documented.
+- [[Spocto X]]: **partly** — `YuCI` monitors real-time conversational risk/tone (vendor claim) [[Sources#^src-114|114]]; city/state sentiment aggregation is `unknown`.
+- [[Channel Vendors]]: **partly** — Voicebots detect call tone/intent [[Research Report#^src-32|32]]; no geographic city/state borrower sentiment map.
+- [[Enterprise Collections Suites]]: **partly** — `Maestro` performs call-level emotion and intent detection (vendor claim) [[Sources#^src-138|138]]; city/state sentiment aggregation is `unknown`.
+
+See [[Competitor Matrix]].
 
 ## 8. Options and chosen approach
 
@@ -72,7 +87,19 @@ Every borrower note, call outcome and nudge reply is labelled −1 / 0 / +1 by t
 
 **External services:** [[Integration - Sentiment Model]]
 
-**Options considered:** _To research._
+**Options considered:**
+
+1. **Batch local Ollama Gemma 3 4B (`{−1, 0, +1, reason}`) → SQL person/city/state roll-up + Leaflet choropleth:**
+   - *Pros:* ₹0, keeps borrower text off external clouds, produces plain-language reasons alongside scores (`S9`), and supports over 140 languages within 3.4 GB VRAM when run in batch (`keep_alive: 0`) [[Research Report#5. Data and APIs|Research Report §5]][[Research Report#^src-61|61]][[04 Stress Test]].
+   - *Cons:* Slower batch throughput than encoder models and requires careful spot-checking on Hinglish/Indic notes (`03 Technical Brief` AI table).
+2. **Fine-tuned `MuRIL` (`google/muril-base-cased`) or `IndicBERT v2` classifier:**
+   - *Pros:* Apache-2.0 / MIT licence, fast batch and CPU-friendly inference (avoiding GPU contention with STT), and built for 17–23 Indian languages including transliterated Hinglish [[Research Report#^src-60|60]][[03 Data and APIs#6. Sentiment (Indian languages / Hinglish)|03 Data and APIs §6]].
+   - *Cons:* No labelled Indic debt-collections sentiment dataset exists off the shelf, requiring bootstrapping labels via Gemma/Qwen first [[03 Data and APIs#6. Sentiment (Indian languages / Hinglish)|03 Data and APIs §6]].
+3. **Cloud LLM free tier (`Gemini` / `Groq`) on masked text:**
+   - *Pros:* Zero local GPU VRAM pressure.
+   - *Cons:* Gemini free-tier inputs are used to improve Google products [[03 Data and APIs#6. Sentiment (Indian languages / Hinglish)|03 Data and APIs §6]], and external transit triggers data-residency concerns (`CR-09`, [[04 Stress Test]] #12).
+
+Sources: [[Research Report#5. Data and APIs|Research Report §5]], [[Research Report#7a. Requirements coverage (Prescribed mode)|§7a]], [[03 Data and APIs#6. Sentiment (Indian languages / Hinglish)|03 Data and APIs §6]], [[04 Stress Test]] #9/#13, [[Research Report#^src-60|60]][[Research Report#^src-61|61]].
 
 **Decision:** not yet recorded in [[Decision Log]].
 

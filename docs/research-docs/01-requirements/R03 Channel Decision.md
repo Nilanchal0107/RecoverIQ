@@ -2,15 +2,15 @@
 type: requirement
 id: R03
 priority: must
-status: stub
-owner: 
-updated: 2026-11-13
+status: researching
+owner: AI
+updated: 2026-12-01
 tags: [requirement]
 ---
 
 # R03 Channel Decision
 
-> **Status: stub. Do not build from this note yet.** Pre-filled on 2026-11-13 from the frozen [[Research Report]]. The "current plan" below is a draft until this note is `locked`. How to fill it in: [[Conventions]].
+> **Status: researching (drafted by AI, pending teammate review).** Pre-filled on 2026-11-13 from the frozen [[Research Report]]. The "current plan" below is a draft until this note is `locked`. How to fill it in: [[Conventions]].
 
 ## 1. What the problem statement says
 
@@ -18,15 +18,16 @@ tags: [requirement]
 
 Source: [[Brief#Scope (confirmed by owner, 2026-11-09)|Brief › Scope]], verbatim text in [[Original-Problem-Statement]].
 
-**Our reading:** _To research._
+**Our reading:** The score decides which track a case goes to: high-risk cases to a field agent who visits, low-risk cases to the digital [[G4 Collecting the Money#Self-Cure|self-cure]] track where reminders and payment links let the borrower pay without a visit [[Original-Problem-Statement]]. The Essentials table says "self-care"; it means self-cure [[Research Report#1. Problem decoded|Research Report §1]]. See [[G4 Collecting the Money#Channel Decision|channel decision]]. **Why it matters:** field visits are the most expensive channel, and the statement names high [[G6 Measuring Collections#Cost-to-Collect|cost-to-collect]] and "inefficient field efforts" as the problem [[Original-Problem-Statement]]. In industry practice, early (soft) buckets are worked by SMS, WhatsApp and calls and late (hard) buckets by field agents [[Research Report#2. Domain in 60 seconds|Research Report §2]]. **Not settled here:** the thresholds, whether a case can switch tracks, and whether a tele-calling middle track exists (section 11).
 
 ## 2. Users, trigger, inputs, outputs
 
 _Who uses it, what starts it, what goes in, what comes out._
 
-- Personas (from draft features): [[P2 Level-2 Manager|P2]]
-
-_To research._
+- **Personas:** [[P2 Level-2 Manager|P2]] reviews routed queues (`S3`) and logs manual channel overrides (`S4`, `O5`); [[P3 Level-1 Manager|P3]] sets portfolio channel thresholds (`S7`/`S8`); [[P5 Borrower|P5]] receives digital self-cure nudges instead of unnecessary visits when low-risk.
+- **Trigger:** Score calculation/update ([[R02 Risk Scoring and Ranked Queue|R2]]), portfolio threshold change, or manual manager channel override (`O5` in [[04 API & Data Brief#Operations|04 API & Data Brief]]).
+- **Inputs:** Case priority score (`R2`), portfolio-level channel threshold configuration (`E2`), current case channel/status (`E8`), and optional override payload (`channel`, `reason`).
+- **Outputs:** Case channel assignment (`FIELD` or `DIGITAL`), handoff to [[R04 Allocation|R4]] (`FIELD`) or [[R08 Digital Nudges|R8]] (`DIGITAL`), and an `AuditEvent` (`E22`) on every override ([[Feature Catalogue|F3]], [[04 API & Data Brief#Operations|04 API & Data Brief › O5]]).
 
 ## 3. Business rules
 
@@ -44,19 +45,33 @@ _To research._
 
 _What can go wrong, and what the system does in each case._
 
-_To research._
+1. **Working low-risk accounts with costly field visits:** Flat workflows chase self-curing borrowers with field agents, inflating cost-to-collect ([[Original-Problem-Statement]], [[Sources#^src-140|140]]).
+2. **Routing settled/auto-debit accounts into outbound harassment:** `CF Collections` borrower reviews document repeated recovery calls despite successful monthly auto-debit [[Sources#^src-128|128]] ([[Field App Review Themes]]); routing must check live confirmed ledger state (`R10`).
+3. **Geographic proxy bias in field routing:** If location features leak into scoring (`R2`), routing high-risk accounts to field visits can disproportionately target particular communities ([[04 Stress Test]] Quick checks).
+4. **Concurrent override race conditions:** Two managers overriding a case's channel in separate browser tabs risk silent overwrites without optimistic `version` locking (`409`) ([[04 Stress Test]] Edge cases; [[04 API & Data Brief#Operations|04 API & Data Brief › O5]]).
+5. **Unresponsive digital self-cure cases stalling:** Cases routed to `DIGITAL` that ignore reminders or break PTPs remain stuck unless escalation/re-scoring rules move them to `FIELD` (open in §11).
 
 ## 6. Compliance rules that apply
 
 _Link each rule in the [[Compliance Rules Register]] and say how this function obeys it._
 
-_To research._
+None directly named in [[Compliance Rules Register]] (channel-specific constraints attach at execution in [[R04 Allocation|R4]] and [[R08 Digital Nudges|R8]]).
 
 ## 7. How competitors do it
 
 _Link notes in `03-competitors`. See [[Competitor Matrix]]._
 
-_To research._
+- [[Manual Spreadsheets and WhatsApp]]: **no** — No automated low-risk self-cure vs high-risk field routing [[Sources#^src-139|139]].
+- [[Credgenics]]: **yes** — Analytics routes borrowers across digital, calling, and field channels (vendor claim) [[Sources#^src-101|101]][[Sources#^src-102|102]].
+- [[Mobicule mCollect]]: **yes** — Routes early buckets to digital nudges and voice bots before dispatching field visits (vendor claim) [[Sources#^src-121|121]][[Sources#^src-125|125]].
+- [[Bank In-House Apps]]: **no** — Purely field/employee apps; no automated risk-based digital self-cure vs field triage documented.
+- [[DPDzero]]: **yes** — Routes risk cohorts across digital nudges, Voice AI, human advisors, and field (vendor claim) [[Sources#^src-108|108]].
+- [[Vymo CollectIQ]]: **partly** — Playbooks coordinate field and tele/digital actions (vendor claim) [[Sources#^src-117|117]]; explicit automated high-risk-field vs low-risk-self-cure split is `unknown`.
+- [[Spocto X]]: **yes** — `Recommendation Guru` chooses digital, voice, or field channel per account (vendor claim) [[Sources#^src-111|111]].
+- [[Channel Vendors]]: **partly** — Runs bucket/timing outreach sequences inside telephony/messaging [[Sources#^src-132|132]], but lacks field-vs-digital risk routing.
+- [[Enterprise Collections Suites]]: **yes** — Rule-engine and agentic orchestration across digital, voice, tele-calling, and field (vendor claim) [[Sources#^src-136|136]][[Sources#^src-138|138]].
+
+See [[Competitor Matrix]].
 
 ## 8. Options and chosen approach
 
@@ -68,7 +83,19 @@ Configurable thresholds per portfolio; a manager can override, and the override 
 
 **In the demo:** Real
 
-**Options considered:** _To research._
+**Options considered:**
+
+1. **Static DPD-bucket split (e.g., 1–30 DPD → Digital, 31+ DPD → Field):**
+   - *Pros:* Easy to explain and mirrors traditional soft/hard bucket operations [[Research Report#2. Domain in 60 seconds|Research Report §2]].
+   - *Cons:* Ignores risk score (`R2`) and behavioural signals, misrouting low-risk older cases or high-risk fresh bounces.
+2. **Portfolio-configurable score thresholds + audited manager override (`O5`):**
+   - *Pros:* Ties `R2` dynamic scoring directly to `FIELD` vs `DIGITAL` self-cure (`R3` wording), accommodates product differences (`PL` vs `MFI`), and logs every manual override [[Research Report#7a. Requirements coverage (Prescribed mode)|Research Report §7a]][[04 API & Data Brief#Operations|04 API & Data Brief › O5]].
+   - *Cons:* Requires defining cutoff values and digital-to-field escalation triggers (open in §11).
+3. **Deep-RL / uplift-based next-best-channel policy:**
+   - *Pros:* Published research reports 49–60% fewer harsh actions with deep RL [[Research Report#^src-41|41]] and ~21% reward lift on next-best-action models [[Research Report#^src-42|42]].
+   - *Cons:* Needs real randomised treatment logs; evaluating uplift on synthetic outcomes yields circular claims ([[04 Stress Test]] #7, [[Differentiator Register#D3 Uplift Targeting|D3]]).
+
+Sources: [[Research Report#2. Domain in 60 seconds|Research Report §2]], [[Research Report#7a. Requirements coverage (Prescribed mode)|§7a]], [[Research Report#^src-41|41]][[Research Report#^src-42|42]], [[04 Stress Test]] #7, [[Differentiator Register#D3 Uplift Targeting|D3]].
 
 **Decision:** not yet recorded in [[Decision Log]].
 

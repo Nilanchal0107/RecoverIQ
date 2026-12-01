@@ -2,15 +2,15 @@
 type: requirement
 id: R01
 priority: must
-status: stub
-owner: 
-updated: 2026-11-13
+status: researching
+owner: AI
+updated: 2026-12-01
 tags: [requirement]
 ---
 
 # R01 Case Intake
 
-> **Status: stub. Do not build from this note yet.** Pre-filled on 2026-11-13 from the frozen [[Research Report]]. The "current plan" below is a draft until this note is `locked`. How to fill it in: [[Conventions]].
+> **Status: researching (drafted by AI, pending teammate review).** Pre-filled on 2026-11-13 from the frozen [[Research Report]]. The "current plan" below is a draft until this note is `locked`. How to fill it in: [[Conventions]].
 
 ## 1. What the problem statement says
 
@@ -18,7 +18,7 @@ tags: [requirement]
 
 Source: [[Brief#Scope (confirmed by owner, 2026-11-09)|Brief › Scope]], verbatim text in [[Original-Problem-Statement]].
 
-**Our reading:** _To research._
+**Our reading:** Every overdue loan account the lender hands over becomes exactly one [[G4 Collecting the Money#Case|case]] in RecoverIQ, and that case carries how long the account has been overdue ([[G3 When Payments Stop#DPD (Days Past Due)|DPD]]) [[Original-Problem-Statement]]. "Without duplicates" means that loading the same or a newer file again updates the existing case instead of adding a second one [[Original-Problem-Statement]]. **Why it matters:** every later step (score, queue, allocation, dashboards) counts and acts on cases, so a duplicate means two people chasing one borrower and inflated numbers. Today these lists live in spreadsheets with "poorly maintained data" [[Original-Problem-Statement]]. DPD is the number collections runs on: it sets the [[G3 When Payments Stop#SMA (Special Mention Account)|SMA]]/[[G3 When Payments Stop#NPA (Non-Performing Asset)|NPA]] tag and the [[G3 When Payments Stop#Bucket|bucket]] [[Research Report#^src-5|5]]. **Not settled here:** what identifies "an account" and which columns a file needs (section 11). Demo data is synthetic ([[Assumptions#AS6 Data|AS6]]).
 
 **Assumptions in force:** [[Assumptions#AS6 Data|AS6]]
 
@@ -26,9 +26,10 @@ Source: [[Brief#Scope (confirmed by owner, 2026-11-09)|Brief › Scope]], verbat
 
 _Who uses it, what starts it, what goes in, what comes out._
 
-- Personas (from draft features): [[P2 Level-2 Manager|P2]]
-
-_To research._
+- **Personas:** [[P2 Level-2 Manager|P2]] uploads and validates intake batches (`S12`); [[P6 Lender as Buyer|P6]] adopts CSV/JSON intake to start a one-branch pilot without core-banking API middleware ([[Feature Catalogue|F1]], [[P6 Lender as Buyer]]). Downstream [[P1 Field Recovery Agent|P1]], [[P3 Level-1 Manager|P3]], [[P4 Executive|P4]], and [[P5 Borrower|P5]] rely on the resulting deduplicated cases.
+- **Trigger:** [[P2 Level-2 Manager|P2]] uploads an overdue/bounce CSV or JSON file on `S12` (`O26` in [[04 API & Data Brief#Operations|04 API & Data Brief]]), or triggers synthetic demo seeding (`F23` / `O43`).
+- **Inputs:** Batch CSV/JSON rows carrying lender and portfolio identifiers, borrower details (name, phone, address, pin code, city, state, preferred language), loan account number, EMI amount, principal/interest/penal-charge breakdown, oldest unpaid due date, missed EMIs, and bounce count ([[04 API & Data Brief#Entities (key fields)|04 API & Data Brief › E6–E7]]). Required vs optional columns remain open in §11.
+- **Outputs:** Created or updated `LoanAccount` (`E7`) and deduplicated `Case` (`E8`) records with computed DPD and bucket (`SMA-0/1/2`, `NPA`), score calculation trigger ([[R02 Risk Scoring and Ranked Queue|R2]]), import counts (`created`, `updated`, `rejected[]`), and per-row rejection errors ([[04 API & Data Brief#Operations|04 API & Data Brief › O26]], [[Feature Catalogue|F1]]).
 
 ## 3. Business rules
 
@@ -46,19 +47,34 @@ _To research._
 
 _What can go wrong, and what the system does in each case._
 
-_To research._
+1. **Duplicate cases across re-imports or duplicate rows inside one file:** Re-importing overlapping daily LMS exports or duplicate account rows inside one CSV creates parallel cases and double-chases borrowers unless upserted on `(lender_id, loan_account_no)`; manual Excel agency handouts routinely produce duplicate and stale copies [[Manual Spreadsheets and WhatsApp]][[Sources#^src-139|139]][[Sources#^src-141|141]] ([[04 Stress Test]] Edge cases).
+2. **Random-IV encryption breaking unique deduplication:** Encrypting `loan_account_no` or `phone` with AES-GCM random IVs breaks database `UNIQUE` lookups unless paired with an HMAC blind-index column ([[04 Stress Test]] #17).
+3. **Devanagari text, malformed schemas, and oversized batch files:** Non-Latin borrower names, missing headers, or huge uploads can crash or corrupt imports without strict UTF-8 parsing, per-row rejection reporting, and a max-row cap ([[04 Stress Test]] Edge cases; [[04 API & Data Brief#Edge cases|04 API & Data Brief]]).
+4. **Changed DPD or settled accounts on re-import:** Re-importing a file where DPD changed or an account is no longer overdue can conflict with active case/payment truth (`PAID` via [[R10 Payment Confirmation|R10]]) if status rules are undefined ([[04 Stress Test]] Edge cases; open in §11).
+5. **Real PII or unlabelled synthetic test data:** Importing real borrower data or omitting synthetic labels risks violating data-privacy and hackathon originality rules ([[Assumptions#AS6 Data|AS6]]; [[04 Stress Test]] #21).
 
 ## 6. Compliance rules that apply
 
 _Link each rule in the [[Compliance Rules Register]] and say how this function obeys it._
 
-_To research._
+- [[Compliance Rules Register#CR-16 Penal charge transparency and no capitalisation|CR-16]]: Intake must preserve principal, normal interest, and penal charges separately without capitalising penal charges [[Research Report#^src-17|17]].
+- [[Compliance Rules Register#CR-23 Hackathon originality, IP and third-party attribution|CR-23]]: Prototype intake must use synthetic data only (labelled synthetic), with third-party data-generation libraries attributed [[Rules#Terms & Conditions (last updated 20 Oct 2026)|Rules › T&C]][[Assumptions#AS6 Data|AS6]].
 
 ## 7. How competitors do it
 
 _Link notes in `03-competitors`. See [[Competitor Matrix]]._
 
-_To research._
+- [[Manual Spreadsheets and WhatsApp]]: **no** — Static CSV/Excel exports create duplicate and stale copies across agencies [[Sources#^src-139|139]][[Sources#^src-141|141]].
+- [[Credgenics]]: **yes** — Ingests retail loan portfolios at scale via platform integrations and uploads (vendor claim) [[Research Report#^src-20|20]][[Sources#^src-102|102]].
+- [[Mobicule mCollect]]: **yes** — Ingests case data via APIs, SFTP, and file uploads (vendor claim) [[Sources#^src-121|121]].
+- [[Bank In-House Apps]]: **partly** — Wired to a single lender's internal CBS/LMS rather than a reusable multi-lender intake system [[Research Report#^src-27|27]][[Sources#^src-126|126]].
+- [[DPDzero]]: **yes** — Ingests lender overdue portfolios across early to 90+ DPD buckets (vendor claim) [[Sources#^src-108|108]].
+- [[Vymo CollectIQ]]: **yes** — Integrates with lender LMS/CRM systems to ingest overdue accounts (vendor claim) [[Sources#^src-116|116]][[Sources#^src-117|117]].
+- [[Spocto X]]: **yes** — Ingests allocation files directly to launch multi-channel campaigns (vendor claim) [[Sources#^src-111|111]].
+- [[Channel Vendors]]: **partly** — Accepts campaign lists or contact payloads via API/CSV, not a persistent loan-case ledger [[Research Report#^src-31|31]].
+- [[Enterprise Collections Suites]]: **yes** — Deep LOS/LMS/CBS APIs and batch intake across retail, corporate, and MFI books (vendor claim) [[Research Report#^src-33|33]][[Sources#^src-136|136]].
+
+See [[Competitor Matrix]].
 
 ## 8. Options and chosen approach
 
@@ -72,7 +88,19 @@ CSV/JSON import → upsert on `UNIQUE(lender_id, loan_account_no)`; DPD computed
 
 **External services:** [[Integration - Seed Data]]
 
-**Options considered:** _To research._
+**Options considered:**
+
+1. **Idempotent CSV/JSON batch upload with `(lender_id, loan_account_no)` upsert (plus HMAC blind index):**
+   - *Pros:* Enables a small NBFC or UCB to launch a 1-branch pilot in days without multi-month CBS/LOS API integration [[P6 Lender as Buyer]][[Research Report#9. Business and impact case|Research Report §9]]; prevents duplicate cases on re-import [[Original-Problem-Statement]].
+   - *Cons:* Batch lag between core LMS updates and file uploads; requires strict schema validation, UTF-8 parsing, and batch size limits [[04 API & Data Brief#Edge cases|04 API & Data Brief]].
+2. **Direct REST API / SFTP connector to lender CBS or LMS:**
+   - *Pros:* Near-real-time account sync without manual uploads, matching enterprise platforms [[Enterprise Collections Suites]][[Sources#^src-136|136]].
+   - *Cons:* Requires bespoke CBS integration at each lender, blocking rapid small-NBFC pilots [[P6 Lender as Buyer]] and out of scope for the hackathon [[01 Product Brief#Out of scope (Won't, this hackathon)|Out of scope]].
+3. **Simple append-only spreadsheet upload without deduplication key:**
+   - *Pros:* Zero schema mapping or blind-index complexity.
+   - *Cons:* Recreates duplicate cases and conflicting statuses across re-imports [[Manual Spreadsheets and WhatsApp]][[Sources#^src-141|141]].
+
+Sources: [[Research Report#7a. Requirements coverage (Prescribed mode)|Research Report §7a]], [[Research Report#9. Business and impact case|§9]], [[04 Stress Test]] #17, [[P6 Lender as Buyer]].
 
 **Decision:** not yet recorded in [[Decision Log]].
 
@@ -99,6 +127,7 @@ _Anything unanswered. Tick when answered and move the answer into the section ab
 - [ ] Which columns must an intake file contain, and which are optional?
 - [ ] What uniquely identifies an account when one borrower has several loans, or two lenders upload?
 - [ ] What happens to an existing case when a re-import shows the account is no longer overdue?
+- [ ] What is the maximum file size or row count allowed per intake batch?
 
 Vault-wide questions live in [[Open Questions]].
 

@@ -2,15 +2,15 @@
 type: quality-requirement
 id: R22
 priority: must
-status: stub
-owner: 
-updated: 2026-11-13
+status: researching
+owner: AI
+updated: 2026-12-01
 tags: [requirement]
 ---
 
 # R22 Mobile-First Auditable Scalable
 
-> **Status: stub. Do not build from this note yet.** Pre-filled on 2026-11-13 from the frozen [[Research Report]]. The "current plan" below is a draft until this note is `locked`. How to fill it in: [[Conventions]].
+> **Status: researching (drafted by AI, pending teammate review).** Pre-filled on 2026-11-13 from the frozen [[Research Report]]. The "current plan" below is a draft until this note is `locked`. How to fill it in: [[Conventions]].
 
 ## 1. What the problem statement says
 
@@ -18,13 +18,16 @@ tags: [requirement]
 
 Source: [[Brief#Scope (confirmed by owner, 2026-11-09)|Brief › Scope]], verbatim text in [[Original-Problem-Statement]].
 
-**Our reading:** _To research._
+**Our reading:** Four qualities the whole product must show: it is designed for the phone first, every action can be audited, compliance is built in, and it can grow from one branch [[G8 Business and Market Words#Pilot and Rollout|pilot]] to many regions and loan [[G1 Money and Loans#Portfolio|portfolios]] [[Original-Problem-Statement]]. **Why it matters:** these are the buyer's acceptance tests. A lender will not adopt a tool that works for one branch but must be rebuilt for the next, and the 2027 RBI rules make provable conduct a duty [[Research Report#^src-1|1]]. "Mobile-first" matters because the field is where work happens and current apps fail there [[Research Report#Low-star review themes (field-agent apps)|Research Report §4 review themes]]. This note is about the qualities; the functions that deliver them are [[R05 Agent Mobile App|R5]], [[R15 Audit and Compliance|R15]] and others (section 3). **Not settled here:** scale in numbers, the organisation hierarchy, and which parts are built versus shown as a plan (section 6).
 
 ## 2. What it means in practice
 
 _Turn the wording into something measurable or checkable._
 
-_To research._
+- **Mobile-first on constrained field devices:** Field execution runs in an offline-first Android app ([[R05 Agent Mobile App|R5]], [[R07 Offline Capability|R7]], [[Differentiator Register#D5 Field-Proof App|D5]]) targeting low-cost phones (`~₹8k` design assumption in [[02 UX Brief#Personas recap (UX traits)|02 UX Brief]], relevant as H1 2026 sub-₹10,000 phone price hikes `+32%` keep older devices in field service longer [[Sources#^src-164|164]]), with device-bound unlock (no OTP loops), foreground check-in GPS ([[R06 Visit and Location Tracking|R6]]), off-device AI processing (`[[04 Stress Test]]` #13), and Hindi/Marathi/English UI (`98%` Indic internet content usage [[Sources#^src-170|170]])—avoiding the slowness, phone heating, battery drain, and ANRs seen in `CG Collect`, `mCollect Prime`, `IDFC SmartCollect`, and `Vymo` reviews [[Research Report#^src-22|22]][[Research Report#^src-25|25]][[Research Report#^src-26|26]][[Sources#^src-118|118]][[Field App Review Themes]].
+- **Auditable and compliance-aware by architecture:** Every outbound action passes through the pre-action + sync Compliance Guard ([[Differentiator Register#D1 Compliance Guard|D1]], [[R15 Audit and Compliance|R15]]) enforcing RBI's **1 Jan 2027** directions [[Research Report#^src-1|1]][[Research Report#^src-2|2]], TRAI `1600`/DLT rules [[Research Report#^src-11|11]][[Research Report#^src-12|12]], India data residency (`[[Compliance Rules Register#CR-09 Data stored in India|CR-09]]`) [[Research Report#^src-8|8]], and DPDP retention/erasure (`[[Compliance Rules Register#CR-21 DPDP purpose notice, erasure and 90-day rights SLA|CR-21]]`) [[Research Report#^src-9|9]][[Sources#^src-173|173]]; emits tamper-evident hash-chained `AuditEvent` rows (`E22`) with tombstone-safe purges ([[04 Stress Test]] #17); and exports `PDF`/`JSON`/`CSV` evidence and exit packs supporting `[[Compliance Rules Register#CR-13 Published recovery agency list|CR-13]]` (`7`-day agency website updates [[Sources#^src-172|172]]) and `[[Compliance Rules Register#CR-24 RBI outsourcing due-diligence and exit portability|CR-24]]` ([[Sources#^src-168|168]]).
+- **Scalable branch pilot → multi-region, multi-portfolio by configuration:** Tenant and org hierarchy (`lender → portfolio → region → branch`, `E1`–`E3`) plus rule rows (`E21`, `E24`) let [[P6 Lender as Buyer|P6]] add branches, states (with state rule overlays [[Sources#^src-176|176]]), and products (`PL`, `TW`, `MFI` with distinct contact windows [[Research Report#^src-17|17]]) via configuration alone on stateless backend services hosted in India ([[Research Report#9. Business and impact case|Research Report §9]]).
+- **Checkable scale boundaries (open in §6):** Prototype demo scale is `2,000` cases and `10` agents (`< 2 s` queue load target in [[03 Technical Brief#Non-functional requirements|03 Technical Brief]]); scaling to `10k–100k+` cases requires addressing single-writer hash-chain contention, laptop GPU tunnel bottlenecks, per-lender MySQL partitioning, and per-message WhatsApp/DLT costs (`[[04 Stress Test]]` Scale test).
 
 ## 3. Which functions carry it
 

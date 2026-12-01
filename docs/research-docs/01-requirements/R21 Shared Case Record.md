@@ -2,15 +2,15 @@
 type: quality-requirement
 id: R21
 priority: must
-status: stub
-owner: 
-updated: 2026-11-13
+status: researching
+owner: AI
+updated: 2026-12-01
 tags: [requirement]
 ---
 
 # R21 Shared Case Record
 
-> **Status: stub. Do not build from this note yet.** Pre-filled on 2026-11-13 from the frozen [[Research Report]]. The "current plan" below is a draft until this note is `locked`. How to fill it in: [[Conventions]].
+> **Status: researching (drafted by AI, pending teammate review).** Pre-filled on 2026-11-13 from the frozen [[Research Report]]. The "current plan" below is a draft until this note is `locked`. How to fill it in: [[Conventions]].
 
 ## 1. What the problem statement says
 
@@ -18,13 +18,16 @@ tags: [requirement]
 
 Source: [[Brief#Scope (confirmed by owner, 2026-11-09)|Brief › Scope]], verbatim text in [[Original-Problem-Statement]].
 
-**Our reading:** _To research._
+**Our reading:** There is one record per case, and every session (an agent on a phone, a manager on the web, an executive dashboard) reads the same record and sees the same status. A case is never shown as paid or closed until the payment system confirms it [[Original-Problem-Statement]]. See [[G4 Collecting the Money#Case|case]]. **Why it matters:** the statement's core promise is "one case, one trail": the case "belongs to the portfolio, not to a device or an agent", so any channel can act on it [[Original-Problem-Statement]]. The root cause the research found is case data, field activity, contact and payments living in separate systems, so status is never trustworthy [[Research Report#1. Problem decoded|Research Report §1]]; stale payment and PTP status is a common agent complaint [[Research Report#Low-star review themes (field-agent apps)|Research Report §4 review themes]]. This is a quality the whole system must have, carried by [[R07 Offline Capability|R7]] and [[R10 Payment Confirmation|R10]] among others. **Not settled here:** the status list, update speed across sessions, and simultaneous edits (section 6).
 
 ## 2. What it means in practice
 
 _Turn the wording into something measurable or checkable._
 
-_To research._
+- **One canonical case record per loan account:** Every role — [[P1 Field Recovery Agent|P1]] (mobile `S14`–`S15`), [[P2 Level-2 Manager|P2]] (`S3`–`S6`), [[P3 Level-1 Manager|P3]], and [[P4 Executive|P4]] (`S2`) — reads and acts on the same `Case` (`E8`) tied 1:1 to an open `LoanAccount` (`E7`), eliminating diverging agency Excel sheets [[Manual Spreadsheets and WhatsApp]][[Sources#^src-139|139]][[Sources#^src-141|141]] and split `SWL`/`SMA`/`NPA` tabs (`Canara Loan Recovery` [[Research Report#^src-27|27]], [[Field App Review Themes]]).
+- **Consistent server-enforced status across sessions:** Case status (`PAID` via [[R10 Payment Confirmation|R10]], `BROKEN` PTP via [[R11 Promise-to-Pay and Escalation|R11]], channel updates via [[R03 Channel Decision|R3]]) changes exclusively through server commands (`O4`, `O10`, `O30`, `O33` in [[04 API & Data Brief#Operations|04 API & Data Brief]]) and pushes live updates (`SSE` / sync pull), preventing stale dispositions and balances reported in `Collections PWR` (*"not moving into PTP after dispo. payment status not updating live"* [[Sources#^src-127|127]]), `IDFC SmartCollect` [[Research Report#^src-26|26]], and `CF Collections` [[Sources#^src-128|128]].
+- **Conflict-safe concurrency and offline reassignment parity:** Concurrent manager web edits use optimistic `version` locking (`409` on conflict, `[[04 Stress Test]]` Edge cases); offline agent actions queue idempotently (`O30`, [[R07 Offline Capability|R7]]); and if a case is reassigned while an agent is offline, `/sync/push` returns `REJECTED_REASSIGNED`, flips the stale mobile copy read-only, and preserves captured notes for the new owner ([[04 Stress Test]] #14).
+- **Measurable target latencies (draft):** Draft non-functional targets in [[03 Technical Brief#Non-functional requirements|03 Technical Brief]] set `webhook → PAID` visibility `< 5 s` and syncing `20` offline changes `< 5 s` on 4G (exact status list, sync SLA, and simultaneous-edit rules remain open in §6).
 
 ## 3. Which functions carry it
 

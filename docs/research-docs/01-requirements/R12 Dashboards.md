@@ -2,15 +2,15 @@
 type: requirement
 id: R12
 priority: must
-status: stub
-owner: 
-updated: 2026-11-13
+status: researching
+owner: AI
+updated: 2026-12-01
 tags: [requirement]
 ---
 
 # R12 Dashboards
 
-> **Status: stub. Do not build from this note yet.** Pre-filled on 2026-11-13 from the frozen [[Research Report]]. The "current plan" below is a draft until this note is `locked`. How to fill it in: [[Conventions]].
+> **Status: researching (drafted by AI, pending teammate review).** Pre-filled on 2026-11-13 from the frozen [[Research Report]]. The "current plan" below is a draft until this note is `locked`. How to fill it in: [[Conventions]].
 
 ## 1. What the problem statement says
 
@@ -18,15 +18,16 @@ tags: [requirement]
 
 Source: [[Brief#Scope (confirmed by owner, 2026-11-09)|Brief › Scope]], verbatim text in [[Original-Problem-Statement]].
 
-**Our reading:** _To research._
+**Our reading:** Live screens for managers and executives showing [[G6 Measuring Collections#Collection Efficiency|collection rate]], [[G3 When Payments Stop#Ageing|ageing]], cost per recovery, agent performance and today's field activity, with each role seeing only its own scope [[Original-Problem-Statement]]. See [[Collections Metrics]]. **Why it matters:** the third pillar of the statement is "one live view of recovery" for managers and executives [[Original-Problem-Statement]]; today that view is assembled from spreadsheets and WhatsApp after the fact [[Research Report#1. Problem decoded|Research Report §1]]. These are the measures a collections team already runs on [[Research Report#2. Domain in 60 seconds|Research Report §2]], so using them correctly shows domain understanding to judges. **Not settled here:** formulas, role scopes, and refresh rate (section 11). Who sees what depends on [[R17 Role Permissions|R17]].
 
 ## 2. Users, trigger, inputs, outputs
 
 _Who uses it, what starts it, what goes in, what comes out._
 
-- Personas (from draft features): [[P2 Level-2 Manager|P2]] · [[P3 Level-1 Manager|P3]] · [[P4 Executive|P4]]
-
-_To research._
+- **Personas:** [[P2 Level-2 Manager|P2]] views branch/team KPIs and live check-ins (`S2`, `F12`); [[P3 Level-1 Manager|P3]] inspects regional collections, agency performance, and compliance exceptions; [[P4 Executive|P4]] monitors multi-region portfolio health (`S2`); [[P6 Lender as Buyer|P6]] evaluates measurable recovery ROI.
+- **Trigger:** User opens `S2` after web login (`O1`), adjusts scope filters (`lender`, `portfolio`, `region`, `branch`, `O42`), or receives live case/payment updates (`O2` in [[04 API & Data Brief#Operations|04 API & Data Brief]]).
+- **Inputs:** Scoped `Case` ageing buckets (`E8`), confirmed `Payment` ledger totals (`E16`), logged `ContactAttempt` and `Visit` activity (`E11`, `E12`), configurable per-action unit cost defaults (`A8` / `OQ-09`), and agent performance aggregates (`E5`).
+- **Outputs:** Role-scoped views of collection rate, bucket ageing (`SMA-0/1/2`, `NPA`), cost per recovery, agent performance summaries, live map of today's field check-ins (`Leaflet` + OSM), and explicit `"synthetic data"` demo badges (`S2`) ([[Feature Catalogue|F12]], [[02 UX Brief#Screen inventory|02 UX Brief › S2]]).
 
 ## 3. Business rules
 
@@ -44,19 +45,34 @@ _To research._
 
 _What can go wrong, and what the system does in each case._
 
-_To research._
+1. **Lagging MIS hiding regional delinquency spikes:** Static monthly MIS decks delay action when a portfolio spikes—such as MFI PAR 31–180 tripling from `2.1%` to `6.4%` in 2024 [[Research Report#^src-6|6]]—and `Canara Loan Recovery` reviews complain *"real-time recovery is not visible"* [[Research Report#^src-27|27]] ([[P4 Executive]], [[Field App Review Themes]]).
+2. **Stale payment status distorting dashboard numbers:** `IDFC SmartCollect` and `Collections PWR` reviews document stale payment balances and slow syncs [[Research Report#^src-26|26]][[Sources#^src-127|127]]; dashboard collection rate must aggregate strictly from confirmed ledger posts (`R10`).
+3. **Out-of-scope tenant/branch data leakage (`403`):** Without strict server-side role and org-unit scoping (`O2`), a branch manager (`P2`) could inspect another branch's cases or an executive (`P4`) could view unmasked PII ([[04 API & Data Brief#Operations|04 API & Data Brief › O2, Auth and roles]]).
+4. **Unvalidated `"cost per recovery"` unit-cost assumptions:** Computing cost per recovery depends on assumed per-action costs (SMS, WhatsApp, tele-call, field visit) where exact lender rates are unverified (`A8` in [[01 Product Brief#Assumptions and open questions|01 Product Brief]]; `OQ-09` in [[Open Questions]]); formulas must stay transparent and configurable.
+5. **Synthetic demo metrics mistaken for real lender results:** Showing 2,000 synthetic cases without clear `"synthetic data"` labels risks failing judge honesty scrutiny ([[04 Stress Test]] #7/#9; `S4` in [[Open Questions]]).
+6. **Map tile scraping / rate-limit blocks:** Prefetching or caching OpenStreetMap tiles for the live field map violates OSM's tile usage policy [[Research Report#^src-66|66]] ([[03 Data and APIs#8. Maps / geo|03 Data and APIs §8]]).
 
 ## 6. Compliance rules that apply
 
 _Link each rule in the [[Compliance Rules Register]] and say how this function obeys it._
 
-_To research._
+None directly named in [[Compliance Rules Register]] (role scoping and data masking on dashboards are governed through [[R17 Role Permissions|R17]] and [[Compliance Rules Register#CR-10 Masking, logs and breach reporting|CR-10]]).
 
 ## 7. How competitors do it
 
 _Link notes in `03-competitors`. See [[Competitor Matrix]]._
 
-_To research._
+- [[Manual Spreadsheets and WhatsApp]]: **no** — Delayed manual tallying; no live collection rate, ageing, or cost-per-recovery visibility [[Research Report#^src-28|28]].
+- [[Credgenics]]: **yes** — Centralized dashboards for portfolio metrics and touchpoint analytics (vendor claim) [[Sources#^src-101|101]].
+- [[Mobicule mCollect]]: **yes** — Live KPI, attendance, and field-location dashboards (`Neeti`) (vendor claim) [[Sources#^src-123|123]].
+- [[Bank In-House Apps]]: **partly** — Supervisor monitoring exists in `IDBI`/`Canara` descriptions [[Sources#^src-126|126]], but `Canara` agents note real-time recovery is not visible [[Research Report#^src-27|27]].
+- [[DPDzero]]: **yes** — Centralized dashboards tracking collection efficiency, flow rates, and portfolio health (vendor claim) [[Sources#^src-108|108]].
+- [[Vymo CollectIQ]]: **yes** — Supervisor and CXO dashboards tracking recovery rates and field visibility (vendor claim) [[Research Report#^src-29|29]][[Sources#^src-117|117]].
+- [[Spocto X]]: **yes** — Centralized dashboards track agency performance, calls, and field visits (vendor claim) [[Sources#^src-111|111]][[Sources#^src-112|112]].
+- [[Channel Vendors]]: **partly** — Shows connectivity, call, and delivery analytics [[Sources#^src-129|129]]; lacks ageing, field activity, and cost-per-recovery BI.
+- [[Enterprise Collections Suites]]: **yes** — Enterprise portfolio, agency, ageing, and forecasting dashboards (vendor claim) [[Sources#^src-135|135]][[Sources#^src-137|137]].
+
+See [[Competitor Matrix]].
 
 ## 8. Options and chosen approach
 
@@ -68,7 +84,19 @@ React web app; metric definitions from [[Collections Metrics]]; cost per recover
 
 **In the demo:** Real
 
-**Options considered:** _To research._
+**Options considered:**
+
+1. **Custom React + Vite + Recharts + Leaflet (OSM live tiles) backed by Spring Boot scoped aggregation queries (`O2`):**
+   - *Pros:* Full control over 4-tier RBAC scoping (`R17`), metric definitions from [[Collections Metrics]], live event updates, and lightweight UI matching team React skills [[Research Report#7c. Architecture|Research Report §7c]][[Research Report#^src-66|66]].
+   - *Cons:* Team builds charts, filter trees, and map components manually rather than using an off-the-shelf BI embed.
+2. **Embedded external BI tool (Metabase / Power BI / Superset):**
+   - *Pros:* Rich pre-built chart widgets (like `priyanka-insights` Power BI repo [[Past Hackathon and Open-Source Projects]]).
+   - *Cons:* Hard to enforce dynamic multi-tier `lender → portfolio → region → branch` RBAC (`R17`), live SSE updates (`R21`), and interactive action links back into RecoverIQ case queues within ₹0 hosting constraints.
+3. **Server-rendered static reports / scheduled CSV email summaries:**
+   - *Pros:* Lowest frontend build effort.
+   - *Cons:* Fails the requirement for live field-activity and real-time recovery visibility [[Original-Problem-Statement]].
+
+Sources: [[Research Report#7a. Requirements coverage (Prescribed mode)|Research Report §7a]], [[Research Report#7c. Architecture|§7c]], [[Collections Metrics]], [[Past Hackathon and Open-Source Projects]], [[Research Report#^src-66|66]].
 
 **Decision:** not yet recorded in [[Decision Log]].
 

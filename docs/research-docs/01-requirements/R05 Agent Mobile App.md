@@ -2,15 +2,15 @@
 type: requirement
 id: R05
 priority: must
-status: stub
-owner: 
-updated: 2026-11-13
+status: researching
+owner: AI
+updated: 2026-12-01
 tags: [requirement]
 ---
 
 # R05 Agent Mobile App
 
-> **Status: stub. Do not build from this note yet.** Pre-filled on 2026-11-13 from the frozen [[Research Report]]. The "current plan" below is a draft until this note is `locked`. How to fill it in: [[Conventions]].
+> **Status: researching (drafted by AI, pending teammate review).** Pre-filled on 2026-11-13 from the frozen [[Research Report]]. The "current plan" below is a draft until this note is `locked`. How to fill it in: [[Conventions]].
 
 ## 1. What the problem statement says
 
@@ -18,15 +18,16 @@ tags: [requirement]
 
 Source: [[Brief#Scope (confirmed by owner, 2026-11-09)|Brief › Scope]], verbatim text in [[Original-Problem-Statement]].
 
-**Our reading:** _To research._
+**Our reading:** The field agent's phone app: a prioritised list of today's cases, the full history of each case, and a log of every call and visit, working on weak networks [[Original-Problem-Statement]]. See [[G4 Collecting the Money#Field Agent|field agent]]. **Why it matters:** this is where real products fail. Low-star reviews of Indian field-collection apps repeat login loops, forced OTP logouts, slowness and phones heating up on cheap devices [[Research Report#^src-22|22]][[Research Report#^src-25|25]][[Research Report#^src-26|26]][[Research Report#^src-27|27]] ([[Research Report#Low-star review themes (field-agent apps)|Research Report §4 review themes]]; [[Field App Review Themes]]). Bank apps split SMA and NPA lists across tabs instead of one worklist [[Research Report#^src-27|27]]. Without history on the phone, an agent visits blind. **Not settled here:** what a worklist row shows, allowed actions, and outcome codes (section 11).
 
 ## 2. Users, trigger, inputs, outputs
 
 _Who uses it, what starts it, what goes in, what comes out._
 
-- Personas (from draft features): [[P1 Field Recovery Agent|P1]]
-
-_To research._
+- **Personas:** [[P1 Field Recovery Agent|P1]] operates the Android app on daily beats (`S13`–`S22`, `F5`); [[P2 Level-2 Manager|P2]] views synced call/visit logs and updated case timelines (`S4`); [[P5 Borrower|P5]] benefits from informed visits, vernacular alignment, and masked phone numbers.
+- **Trigger:** Agent unlocks the device-bound session with PIN/biometric (`S13`, `O27`), pulls assigned work (`S14`, `O28`), and opens a case (`S15`, `O4`) to initiate a bridged call (`S17`), visit check-in (`S16`), note (`S18`), payment (`S19`), or PTP (`S20`).
+- **Inputs:** Pulled assigned `Case` records (`E8`), `Score` + top-3 reasons (`E9`), masked `Borrower` profile (`E6`), timeline history (`E11`–`E16`, `E19`, `E27`), device compliance rule table (`E21`), and agent-entered call/visit outcomes (`S15`, `S17`).
+- **Outputs:** Unified SMA+NPA worklist ordered by priority score and distance (`S14`), `"visitable from"` chips (`CR-03`), full per-case event timeline (`S15`), queued/synced call and visit logs (`E11`, `E12`), and read-only lock if reassigned (`[[Feature Catalogue|F5]]`, `[[02 UX Brief#Screen inventory|02 UX Brief › S13–S17]]`).
 
 ## 3. Business rules
 
@@ -44,19 +45,37 @@ _To research._
 
 _What can go wrong, and what the system does in each case._
 
-_To research._
+1. **Forced OTP logout loops and rapid session timeouts:** Play Store reviews cite `CG Collect` (2★ Jan 2026: infinite login loop) [[Research Report#^src-22|22]], `Canara Loan Recovery` (1★ Aug 2026: *"Everytime fresh login with otp is required"* / *"logs out too quickly"*) [[Research Report#^src-27|27]], `IDFC SmartCollect` (1★ Aug 2026: repeated logouts replaying training videos) [[Research Report#^src-26|26]], and `Vymo` weak-network login loops [[Sources#^src-118|118]] ([[Field App Review Themes]]).
+2. **Heating, battery drain, memory bloat, and ANRs on low-end Android phones:** `CG Collect` draws *"Not fast… Mobile Phone Veryy Hot"* [[Research Report#^src-22|22]], `mCollect Prime` draws memory/battery bloat and ANRs [[Research Report#^src-25|25]], and `IDFC SmartCollect` forces frequent memory clears [[Research Report#^src-26|26]]; sub-₹10,000 smartphone price inflation (`+32%` H1 2026 [[Sources#^src-164|164]]) keeps older budget handsets in field use longer ([[Field App Review Themes]], [[P1 Field Recovery Agent]]).
+3. **Fragmented portfolio tabs and stale live status:** `Canara Loan Recovery` splits SWL, NPA, and SMA across separate tabs without live recovery visibility [[Research Report#^src-27|27]], while `Collections PWR` reviews cite stale status (*"not moving into PTP after dispo. payment status not updating live"*) and slow in-app call prompts [[Sources#^src-127|127]] ([[Field App Review Themes]]).
+4. **Android OS blocking local call recording vs RBI para 100P (`CR-02`) and phone masking:** Android 10 blocked mic call recording and Google Play banned Accessibility-API call recording in May 2022 [[Research Report#^src-80|80]]; opening the phone's native dialer produces zero audio recordings and leaks raw borrower phone numbers in dialer history ([[04 Stress Test]] #1/#2).
+5. **English-only UI friction for Indic-first field staff:** Nearly 98% of India's internet users consume Indic content [[Sources#^src-170|170]] and IIBF DRA exams run across regional languages [[Sources#^src-167|167]]; shipping without Hindi/Marathi i18n and outside field testing creates usability blockers ([[04 Stress Test]] #20; `OQ-12` in [[Open Questions]]).
+6. **Multi-device logins and offline call prompts:** Allowing concurrent logins across devices risks duplicate sessions (`E4` enforces one active device per agent), while tapping "Call" offline must queue a `"call when online"` reminder rather than failing or falling back to an unmasked personal dialer ([[02 UX Brief#Journeys|02 UX Brief › J2]], [[04 API & Data Brief#Entities (key fields)|04 API & Data Brief › E4]]).
 
 ## 6. Compliance rules that apply
 
 _Link each rule in the [[Compliance Rules Register]] and say how this function obeys it._
 
-_To research._
+- [[Compliance Rules Register#CR-02 Call recording and retention|CR-02]]: In-app calling (`S17`) routes through the `TelephonyProvider` bridge (`F21`) with recording-consent notification and retention tracking rather than unrecorded personal dialer calls [[Research Report#^src-1|1]][[04 Stress Test]].
+- [[Compliance Rules Register#CR-15 Vernacular borrower communication|CR-15]]: Supports regional agent UI (`en`/`hi`/`mr`) and displays borrower `preferred_language` so field interactions align with borrower comprehension [[Research Report#^src-17|17]][[04 Stress Test]].
+- [[Compliance Rules Register#CR-17 Agent ID, authorisation and customer confidentiality|CR-17]]: Displays the agent's authorisation letter and ID card reference on-device and protects borrower/guarantor confidentiality via masked views [[Research Report#^src-17|17]].
+- [[Compliance Rules Register#CR-20 Digital-lending pre-contact agent disclosure and data minimisation|CR-20]]: Limits app permissions strictly to foreground check-in GPS, camera (receipts), and mic (consented notes), barring access to phone contacts, call logs, or media [[Research Report#^src-8|8]].
 
 ## 7. How competitors do it
 
 _Link notes in `03-competitors`. See [[Competitor Matrix]]._
 
-_To research._
+- [[Manual Spreadsheets and WhatsApp]]: **no** — Agents rely on personal phones, spreadsheets, and ad-hoc messaging [[Research Report#^src-28|28]][[Sources#^src-140|140]].
+- [[Credgenics]]: **yes** — `CG Collect` mobile app for field agents in 22+ languages (vendor claim) [[Research Report#^src-22|22]][[Sources#^src-104|104]].
+- [[Mobicule mCollect]]: **yes** — Dedicated Android field app (`mCollect Bank`, `mCollect Prime`) [[Research Report#^src-24|24]][[Research Report#^src-25|25]][[Sources#^src-122|122]].
+- [[Bank In-House Apps]]: **yes** — Dedicated Android apps for viewing cases, calling, logging visits, and capturing feedback [[Research Report#^src-26|26]][[Sources#^src-126|126]].
+- [[DPDzero]]: **unknown** — Markets digitally tracked field advisors [[Sources#^src-108|108]], but no public Play Store listing or lender-usable agent app was found.
+- [[Vymo CollectIQ]]: **yes** — Mobile-first pocket CRM with customer context, call/visit auto-logging, and nudges (vendor claim) [[Sources#^src-115|115]][[Sources#^src-117|117]].
+- [[Spocto X]]: **partly** — `Field Plus` equips field officers with case prioritization and visit updates [[Sources#^src-112|112]], but no public Play Store listing was found to verify mobile UX.
+- [[Channel Vendors]]: **no** — No field recovery agent mobile app.
+- [[Enterprise Collections Suites]]: **yes** — Nucleus includes its `mCollect` mobile field app; CreditNirvana includes field routing/modules (vendor claim) [[Sources#^src-136|136]][[Sources#^src-138|138]].
+
+See [[Competitor Matrix]].
 
 ## 8. Options and chosen approach
 
@@ -70,7 +89,19 @@ React Native app; worklist ordered by score and distance; timeline of every even
 
 **Differentiators involved:** [[Differentiator Register#D5 Field-Proof App|D5]]
 
-**Options considered:** _To research._
+**Options considered:**
+
+1. **React Native (Expo dev build) + `expo-sqlite` + device-bound PIN/biometric session:**
+   - *Pros:* Matches the team's TypeScript/React skills, builds a real installable Android APK with native SQLite, GPS (`expo-location`), audio (`expo-audio`), and background tasks [[Research Report#6a. Implementation options for the open decisions|Research Report §6a]][[Research Report#^src-82|82]].
+   - *Cons:* Expo WorkManager background sync enforces a 15-minute minimum interval on Android [[Research Report#^src-82|82]]; requires discipline to keep UI lightweight on low-RAM ₹8k phones.
+2. **Native Android (Kotlin + Room + WorkManager):**
+   - *Pros:* Google's reference offline-first architecture [[Research Report#^src-62|62]] with tightest battery and memory control on low-end Android devices.
+   - *Cons:* No team member has demonstrated Kotlin Android experience, threatening delivery across 23 requirements in 7 weeks [[Research Report#6a. Implementation options for the open decisions|Research Report §6a]].
+3. **Progressive Web App (React PWA + IndexedDB + Service Worker):**
+   - *Pros:* Single codebase shared with web dashboards; fastest initial UI build.
+   - *Cons:* Weak browser GPS, audio capture, and background sync on budget Android browsers, and judges may not view a browser tab as a dedicated field app [[Research Report#6a. Implementation options for the open decisions|Research Report §6a]].
+
+Sources: [[Research Report#6a. Implementation options for the open decisions|Research Report §6a]], [[Research Report#^src-62|62]], [[Research Report#^src-82|82]], [[04 Stress Test]] #1/#2/#20.
 
 **Decision:** not yet recorded in [[Decision Log]].
 

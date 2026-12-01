@@ -2,15 +2,15 @@
 type: requirement
 id: R15
 priority: must
-status: stub
-owner: 
-updated: 2026-11-13
+status: researching
+owner: AI
+updated: 2026-12-01
 tags: [requirement]
 ---
 
 # R15 Audit and Compliance
 
-> **Status: stub. Do not build from this note yet.** Pre-filled on 2026-11-13 from the frozen [[Research Report]]. The "current plan" below is a draft until this note is `locked`. How to fill it in: [[Conventions]].
+> **Status: researching (drafted by AI, pending teammate review).** Pre-filled on 2026-11-13 from the frozen [[Research Report]]. The "current plan" below is a draft until this note is `locked`. How to fill it in: [[Conventions]].
 
 ## 1. What the problem statement says
 
@@ -18,15 +18,16 @@ tags: [requirement]
 
 Source: [[Brief#Scope (confirmed by owner, 2026-11-09)|Brief › Scope]], verbatim text in [[Original-Problem-Statement]].
 
-**Our reading:** _To research._
+**Our reading:** Every action on a case is recorded, and the system itself stops actions that break contact-time or fair-practice rules rather than relying on people to remember them [[Original-Problem-Statement]]. See [[G7 Rules That Protect Borrowers#Audit Trail and Evidence Pack|audit trail]] and [[G7 Rules That Protect Borrowers#Fair Practices Code|Fair Practices Code]]. **Why it matters:** the statement says compliance is currently "difficult to prove" [[Original-Problem-Statement]]. The RBI recovery directions take effect on 1 Jan 2027 [[Research Report#^src-1|1]][[Research Report#^src-2|2]][[Research Report#^src-3|3]]: contact only 08:00–19:00 ([[Compliance Rules Register#CR-01 Contact window|CR-01]]), recorded calls kept six months ([[Compliance Rules Register#CR-02 Call recording and retention|CR-02]]), notice before the first visit ([[Compliance Rules Register#CR-03 Pre-visit notice|CR-03]]), no harsh methods ([[Compliance Rules Register#CR-06 No harsh methods|CR-06]]). Karnataka and Tamil Nadu have also criminalised coercive recovery [[Research Report#^src-14|14]][[Research Report#^src-15|15]]. A log that can be edited proves nothing, so it must be trustworthy, not just present. **Not settled here:** what is logged, which rules block vs warn, and evidence-pack contents (section 11). Rule texts live in the [[Compliance Rules Register]]; see [[RBI Recovery Rules 2026]].
 
 ## 2. Users, trigger, inputs, outputs
 
 _Who uses it, what starts it, what goes in, what comes out._
 
-- Personas (from draft features): [[P1 Field Recovery Agent|P1]] · [[P2 Level-2 Manager|P2]] · [[P3 Level-1 Manager|P3]]
-
-_To research._
+- **Personas:** [[P3 Level-1 Manager|P3]] configures rules (`S7`, `O17`), verifies hash chains (`S11`, `O25`), and reviews late compliance violations; [[P2 Level-2 Manager|P2]] inspects blocked actions and downloads 1-click case evidence packs (`S4`, `O8`); [[P1 Field Recovery Agent|P1]] executes actions checked by local rules (`S16`, `S17`) and sees `"visitable from"` / rule-block reasons; [[P4 Executive|P4]] spot-checks audit verification read-only; [[P5 Borrower|P5]] and [[P6 Lender as Buyer|P6]] benefit from pre-action protection and audit-ready proof.
+- **Trigger:** Every outbound action (nudge `O6`, bridged call `O29`, visit check-in `O30`, field allocation `O11`), compliance rule edit (`O17`), state change (`AuditEvent`), chain verify request (`O25`), or evidence-pack export (`O8` in [[04 API & Data Brief#Operations|04 API & Data Brief]]).
+- **Inputs:** Portfolio `ComplianceRule` rows (`E21`), action payload (`case_id`, borrower ID, agent profile `E5`, timestamp / `gps_time`, channel, message template `E28`), and optional call/visit consent audio (`E27`).
+- **Outputs:** Pre-action `ALLOW` / `BLOCK` decision with exact RBI paragraph reference, `FLAGGED_VIOLATION` + `Escalation` (`E20`) on late offline violations, append-only hash-chained `AuditEvent` (`E22`), `Recording` metadata (`E27`), hash verification result (`O25`), and downloadable PDF/JSON case evidence pack (`O8`) ([[Feature Catalogue|F15–F16, F21]], [[Differentiator Register#D1 Compliance Guard|D1]]).
 
 ## 3. Business rules
 
@@ -44,21 +45,49 @@ _To research._
 
 _What can go wrong, and what the system does in each case._
 
-_To research._
+1. **Ordinary Android apps unable to record recovery calls (`CR-02`):** Android 10 blocked microphone call-audio capture and Google Play banned Accessibility-API call recording in May 2022 [[Research Report#^src-80|80]], leaving personal-dialer workflows with zero call recordings unless calls route through a `TelephonyProvider` bridge (`F21`, pending `S2`) ([[04 Stress Test]] #1).
+2. **Offline Compliance Guard bypass via user-editable phone clocks:** An offline agent can turn the device clock back to bypass local `08:00–19:00` checks unless rules replicate on pull, actions stamp GPS fix time + monotonic uptime, and `/sync/push` re-checks and flags `FLAGGED_VIOLATION` ([[04 Stress Test]] #3).
+3. **Retention purges breaking the tamper-evident hash chain:** Deleting call recordings or borrower rows under `CR-02` / `CR-21` breaks consecutive hash verification unless purges replace payload contents with cryptographic tombstones preserving `payload_hash` ([[04 Stress Test]] #17).
+4. **Demo clock tampering polluting hash-chained audit logs:** Shifting a global demo clock writes fake timestamps into `AuditEvent` rows; live contact-window blocks must be demoed by editing the rule live (`O17`), and PTP ageing must log `simulated_now` alongside real time (`O44`) ([[04 Stress Test]] #10).
+5. **Per-account caps harassing multi-loan borrowers:** Counting frequency caps per loan rather than per borrower multiplies contacts on multi-loan borrowers (`6.6%` PAR 31–180 for MFI borrowers with `>3` lenders [[Sources#^src-165|165]]) ([[04 Stress Test]] #18).
+6. **Over-strict IIBF filtering and unexplained 24 h visit blocks:** Ignoring the 1-year grace period removes existing NBFC agents, while hiding `"visitable from"` blocks same-day work without explanation ([[04 Stress Test]] #19).
+7. **Concurrent single-writer hash chain bottleneck at scale:** Hashing sequential `prev_hash` links in one global table bottlenecks at 10k+ concurrent writes unless scoped or batched cleanly ([[04 Stress Test]] Scale test).
 
 ## 6. Compliance rules that apply
 
 _Link each rule in the [[Compliance Rules Register]] and say how this function obeys it._
 
-- [[Compliance Rules Register#CR-01 Contact window|CR-01]]: _To research._
-- [[Compliance Rules Register#CR-02 Call recording and retention|CR-02]]: _To research._
-- [[Compliance Rules Register#CR-03 Pre-visit notice|CR-03]]: _To research._
+- [[Compliance Rules Register#CR-01 Contact window|CR-01]]: Compliance Guard blocks outbound calls, nudges, and visits outside active portfolio hours online and flags sync-time violations offline [[Research Report#^src-1|1]][[04 Stress Test]].
+- [[Compliance Rules Register#CR-02 Call recording and retention|CR-02]]: Routes recovery calls through `TelephonyProvider` (`F21`) with consent notification, call-count logging, retention tracking, and `legal_hold` suspension [[Research Report#^src-1|1]][[04 Stress Test]].
+- [[Compliance Rules Register#CR-03 Pre-visit notice|CR-03]]: Enforces prior agency notice dispatch at allocation and blocks first-visit check-in before `"visitable from"` [[Research Report#^src-1|1]][[04 Stress Test]].
+- [[Compliance Rules Register#CR-04 Certified agents only|CR-04]]: Blocks uncertified agent assignments while tracking legacy NBFC grace expiry dates [[Research Report#^src-1|1]][[04 Stress Test]].
+- [[Compliance Rules Register#CR-06 No harsh methods|CR-06]]: Enforces template-only messages, identifiable bridge caller IDs, and per-borrower cross-loan frequency caps [[Research Report#^src-1|1]][[04 Stress Test]].
+- [[Compliance Rules Register#CR-07 Grievance mechanism|CR-07]]: Enforces mandatory GRO footers on outbound templates and pauses nudges while disputes stay `OPEN` [[Research Report#^src-1|1]][[Assumptions#AS5 Promise-to-pay routing|AS5]].
+- [[Compliance Rules Register#CR-10 Masking, logs and breach reporting|CR-10]]: Preserves hash-chained processing/audit logs beyond the minimum statutory period and audits PII unmasking [[Research Report#^src-9|9]][[Sources#^src-173|173]].
+- [[Compliance Rules Register#CR-13 Published recovery agency list|CR-13]]: Requires maintaining agency master metadata and timely updates for the lender's public agency list [[Sources#^src-172|172]][[Feature Catalogue]].
+- [[Compliance Rules Register#CR-14 Microfinance designated-place collection|CR-14]]: Enforces MFI designated-place rules and consecutive-miss checks before home/work visits [[Sources#^src-172|172]][[Feature Catalogue]].
+- [[Compliance Rules Register#CR-17 Agent ID, authorisation and customer confidentiality|CR-17]]: Audits agent authorisation/ID prerequisites and prohibits third-party contact flows [[Research Report#^src-17|17]].
+- [[Compliance Rules Register#CR-18 State coercive-recovery overlays|CR-18]]: Evaluates borrower-state overlays (such as Tamil Nadu strict anti-coercion tagging) inside the Guard rule table [[Sources#^src-176|176]].
+- [[Compliance Rules Register#CR-19 Statutory cash-receipt limit|CR-19]]: Logs and hard-enforces the statutory cash-receipt ceiling across app and API [[Sources#^src-175|175]][[04 Stress Test]].
+- [[Compliance Rules Register#CR-21 DPDP purpose notice, erasure and 90-day rights SLA|CR-21]]: Retains tombstones when statutory/DPDP erasure purges payloads so hash verification stays intact and tracks rights SLAs [[Sources#^src-173|173]][[04 Stress Test]].
+- [[Compliance Rules Register#CR-22 TRAI 1600-series BFSI calling and UCC enforcement|CR-22]]: Logs production `1600`-series CLI/provider identity on bridged calls alongside RBI contact-window checks [[Research Report#^src-11|11]][[Sources#^src-174|174]].
+- [[Compliance Rules Register#CR-24 RBI outsourcing due-diligence and exit portability|CR-24]]: Exports tamper-evident evidence packs and audit logs (`PDF`/`JSON`/`CSV`) supporting RBI inspection rights and vendor exit portability [[Sources#^src-168|168]].
 
 ## 7. How competitors do it
 
 _Link notes in `03-competitors`. See [[Competitor Matrix]]._
 
-_To research._
+- [[Manual Spreadsheets and WhatsApp]]: **no** — Cannot prove 08:00–19:00 contact window ([[Compliance Rules Register#CR-01 Contact window|CR-01]]), 6-month call recordings ([[Compliance Rules Register#CR-02 Call recording and retention|CR-02]]), or 24 h visit notice ([[Compliance Rules Register#CR-03 Pre-visit notice|CR-03]]).
+- [[Credgenics]]: **partly** — Logs visits, communications, and user policies (vendor claim) [[Sources#^src-104|104]]; automated 24 h pre-visit lock ([[Compliance Rules Register#CR-03 Pre-visit notice|CR-03]]) and hash-chained evidence packs are `unknown`.
+- [[Mobicule mCollect]]: **yes** — Markets audit trails, cash limits, and RBI/TRAI/DPDP alignment (vendor claim) [[Sources#^src-120|120]][[Sources#^src-122|122]]; 24 h pre-visit lock ([[Compliance Rules Register#CR-03 Pre-visit notice|CR-03]]) is `unknown`.
+- [[Bank In-House Apps]]: **partly** — Captures geo-tags, OTPs, and visit reports [[Research Report#^src-26|26]][[Sources#^src-126|126]]; automated Jan 2027 RBI window blocks ([[Compliance Rules Register#CR-01 Contact window|CR-01]]), 24 h notices ([[Compliance Rules Register#CR-03 Pre-visit notice|CR-03]]), and evidence packs are `no` / `unknown`.
+- [[DPDzero]]: **yes** — Pre-send enforcement of calling hours, global frequency caps, DNC, TRAI 160-series, and immutable call/transcript logs (vendor claim) [[Sources#^src-108|108]]; 24 h pre-visit notice lock is `unknown`.
+- [[Vymo CollectIQ]]: **partly** — Auto-logs activities and tracks live compliance (vendor claim) [[Sources#^src-117|117]]; RBI 2026 rules (08:00–19:00 block, 24 h notice, 6-month call recording) are `unknown`.
+- [[Spocto X]]: **yes** — `Vigil` + `YuCI` transcribe calls, flag compliance breaches in real time, and retain audit logs (vendor claim) [[Sources#^src-113|113]][[Sources#^src-114|114]]; 24 h pre-visit lock ([[Compliance Rules Register#CR-03 Pre-visit notice|CR-03]]) is `unknown`.
+- [[Channel Vendors]]: **partly** — `Exotel` offers calling-hour, DND, and consent checks + call recording (vendor claim) [[Sources#^src-132|132]]; lacks 24 h visit notice ([[Compliance Rules Register#CR-03 Pre-visit notice|CR-03]]), IIBF gating ([[Compliance Rules Register#CR-04 Certified agents only|CR-04]]), and field evidence packs.
+- [[Enterprise Collections Suites]]: **yes** — Enterprise credit-policy rule engines, RBI compliance guardrails, and audit trails (vendor claim) [[Sources#^src-135|135]][[Sources#^src-138|138]]; Jan 2027 24 h pre-visit lock is `unknown`.
+
+See [[Competitor Matrix]].
 
 ## 8. Options and chosen approach
 
@@ -78,7 +107,19 @@ Append-only, hash-chained audit log (tamper-evident; retention purges leave a to
 
 **Differentiators involved:** [[Differentiator Register#D1 Compliance Guard|D1]]
 
-**Options considered:** _To research._
+**Options considered:**
+
+1. **Pre-action Compliance Guard (`D1`) with data-driven rules (`E21`), device rule replication + GPS-time verification, `TelephonyProvider` bridge (`F21`), and tombstone-safe hash-chained `AuditEvent` log (`E22`):**
+   - *Pros:* Prevents breaches before dispatch (not merely post-hoc alerts), proves "rules are data" live (`K7`), survives offline operation cleanly (`K2`), handles `CR-02` Android recording blocks honestly (`K1`), and exports verifiable 1-click evidence packs (`O8`) [[Research Report#7a. Requirements coverage (Prescribed mode)|Research Report §7a]][[04 Stress Test]].
+   - *Cons:* Adds device rule sync + re-check logic, `TelephonyProvider` bridge abstraction (pending `S2`), and tombstone purge care (`K17`).
+2. **Post-hoc audit log & compliance dashboard only (no pre-action blocking):**
+   - *Pros:* Simpler CRUD implementation without blocking workflows or replicating rules to mobile.
+   - *Cons:* Only detects RBI breaches after harassment occurs (same weakness as spreadsheets and post-hoc monitors [[P3 Level-1 Manager]]), forfeiting our #1 headline differentiator (`D1`, `4.67/5`) [[Research Report#6c. Weighted scoring (top 6)|Research Report §6c]].
+3. **Hard-coded compliance constants + plain mutable SQL activity table:**
+   - *Pros:* Fastest initial coding.
+   - *Cons:* Cannot adapt to portfolio-specific rules (such as MFI `09:00–18:00` [[Research Report#^src-17|17]] or state overlays [[Sources#^src-176|176]]) without deploys, and mutable logs fail tamper-evidence scrutiny [[R15 Audit and Compliance]].
+
+Sources: [[Research Report#6c. Weighted scoring (top 6)|Research Report §6c]], [[Research Report#7a. Requirements coverage (Prescribed mode)|§7a]], [[04 Stress Test]] #1/#3/#10/#17–#19, [[Differentiator Register#D1 Compliance Guard|D1]], [[Research Report#^src-1|1]][[Research Report#^src-17|17]][[Research Report#^src-80|80]].
 
 **Decision:** not yet recorded in [[Decision Log]].
 
@@ -109,6 +150,7 @@ _Anything unanswered. Tick when answered and move the answer into the section ab
 - [ ] Which actions are logged, and what does each log entry contain?
 - [ ] Which rules are hard blocks and which are warnings?
 - [ ] What goes into an evidence pack, and who may export it?
+- [ ] Which candidate research additions (CR-13 7-day agency list export, CR-14 MFI designated-place miss tracking, CR-18 state coercive overlays) belong in R15 v1 vs later rollout?
 
 Vault-wide questions live in [[Open Questions]].
 

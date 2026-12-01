@@ -2,15 +2,15 @@
 type: quality-requirement
 id: R24
 priority: bonus
-status: stub
-owner: 
-updated: 2026-11-13
+status: researching
+owner: AI
+updated: 2026-12-01
 tags: [requirement]
 ---
 
 # R24 AI-Driven Approach
 
-> **Status: stub. Do not build from this note yet.** Pre-filled on 2026-11-13 from the frozen [[Research Report]]. The "current plan" below is a draft until this note is `locked`. How to fill it in: [[Conventions]].
+> **Status: researching (drafted by AI, pending teammate review).** Pre-filled on 2026-11-13 from the frozen [[Research Report]]. The "current plan" below is a draft until this note is `locked`. How to fill it in: [[Conventions]].
 
 ## 1. What the problem statement says
 
@@ -18,13 +18,19 @@ tags: [requirement]
 
 Source: [[Brief#Scope (confirmed by owner, 2026-11-09)|Brief › Scope]], verbatim text in [[Original-Problem-Statement]].
 
-**Our reading:** _To research._
+**Our reading:** Using AI (machine learning, speech recognition, language models) is encouraged but not required: rule-based logic is "equally acceptable" [[Original-Problem-Statement]]. It is the one bonus requirement; the other 23 are musts ([[Brief#Scope (confirmed by owner, 2026-11-09)|Brief › Scope]]). **Why it matters:** AI can add points for innovation, but in lending it must be explainable and must not be the only path, because a manager has to justify each decision and a demo must still work if a model fails. The research found most student entries stop at "Kaggle model + dashboard + SMS" [[Research Report#^src-35|35]][[Research Report#^src-36|36]], so AI on its own does not stand out. Places where the statement already invites AI: scoring ([[R02 Risk Scoring and Ranked Queue|R2]]), the learning loop ([[R14 Learning Loop|R14]]), speech-to-text ([[R20 Borrower Note Capture|R20]]) and sentiment ([[R19 Sentiment View|R19]]). **Not settled here:** where AI is used, its fallbacks, and what accuracy is claimed (section 6).
 
 ## 2. What it means in practice
 
 _Turn the wording into something measurable or checkable._
 
-_To research._
+- **Focused AI in four concrete workflow steps (excluding cut bloat):** Restricts AI to scoring (`[[R02 Risk Scoring and Ranked Queue|R2]]`), learning feedback (`[[R14 Learning Loop|R14]]`), multilingual voice-note STT (`[[R20 Borrower Note Capture|R20]]`), and borrower sentiment (`[[R19 Sentiment View|R19]]`), while cutting out-of-scope LLM voice negotiation (`D7`, `CR-02`/`CR-06` risks) and pre-delinquency (`D10`) ([[Differentiator Register]]):
+  - *Propensity scoring:* LightGBM trained on `Home Credit` instalment-lateness behaviour [[Research Report#^src-70|70]] (not origination-only `L&T` [[Research Report#^src-69|69]]) emitting top-3 plain-language SHAP reasons (`[[Differentiator Register#D8 Plain-Language Reason Codes|D8]]`) with pin-code/city features excluded (`[[04 Stress Test]]` #20).
+  - *Multilingual STT:* `IndicConformer 600M` (22 scheduled Indian languages [[Research Report#^src-56|56]]) running off-handset on the FastAPI GPU service, verified by measuring WER on `~50` real consented Hindi/Marathi/English recordings (`[[04 Stress Test]]` #9).
+  - *Sentiment extraction:* Batch local `Gemma 3 4B` (`keep_alive: 0`) or fine-tuned `MuRIL` [[Research Report#^src-60|60]][[Research Report#^src-61|61]] emitting `{−1, 0, +1, reason}` over `[[Assumptions#AS3 Sentiment source|AS3]]` signals without sending unmasked PII to cloud free tiers that train on inputs (`[[03 Data and APIs#6. Sentiment (Indian languages / Hinglish)|03 Data and APIs §6]]`).
+  - *Governed learning loop:* Nightly predicted-vs-actual comparison proposing explainable updates alongside a `5%` random hold-out [[Research Report#^src-43|43]], gated on `[[P3 Level-1 Manager|P3]]` approval (`O20`).
+- **Rule-based parity & graceful degradation (`[[Original-Problem-Statement]]`):** Because rule-based logic is *"equally acceptable"* [[Original-Problem-Statement]], every AI endpoint (`O39`–`O41` in [[04 API & Data Brief#Operations|04 API & Data Brief]]) falls back cleanly (deterministic scorecard v1 on `503`, typed notes if STT fails, batch retry on sentiment), and batch sentiment avoids 4 GB RTX 3050 VRAM collisions with STT (`[[04 Stress Test]]` #13) while keeping budget Android phones light (`[[Field App Review Themes]]`).
+- **Honest measurement & licences:** Under `S4` (`[[Open Questions]]`), the prototype demonstrates mechanisms without claiming lift percentages from synthetic outcomes (`[[04 Stress Test]]` #7/#9), backtests scoring on `Home Credit` real history, and verifies dataset/model licences (`OQ-01`, `OQ-02`, `[[04 Stress Test]]` #21).
 
 ## 3. Which functions carry it
 

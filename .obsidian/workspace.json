@@ -1,0 +1,277 @@
+{
+  "main": {
+    "id": "f607c0c32994ff0e",
+    "type": "split",
+    "children": [
+      {
+        "id": "e066250455c2783d",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "0313dbe580b0a474",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "docs/research-docs/01-requirements/R02 Risk Scoring and Ranked Queue.md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "R02 Risk Scoring and Ranked Queue"
+            }
+          },
+          {
+            "id": "0f74aec19f3403cf",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "docs/Home.md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "Home"
+            }
+          },
+          {
+            "id": "bc262d23e6ab31db",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "docs/research-docs/glossary/Glossary.md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "Glossary"
+            }
+          },
+          {
+            "id": "cf5da7f60208df60",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "docs/research-docs/05-usp-and-features/Differentiator Register.md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "Differentiator Register"
+            }
+          },
+          {
+            "id": "e623301e27896221",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "docs/research-docs/05-usp-and-features/USP Statement.md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "USP Statement"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "vertical"
+  },
+  "left": {
+    "id": "889313bba502a15c",
+    "type": "split",
+    "children": [
+      {
+        "id": "92f80381d979ad58",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "4c575053f3c56866",
+            "type": "leaf",
+            "state": {
+              "type": "file-explorer",
+              "state": {
+                "sortOrder": "alphabetical",
+                "autoReveal": false,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-folder-closed",
+              "title": "Files"
+            }
+          },
+          {
+            "id": "32d11113c677341c",
+            "type": "leaf",
+            "state": {
+              "type": "search",
+              "state": {
+                "query": "",
+                "matchingCase": false,
+                "explainSearch": false,
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical"
+              },
+              "icon": "lucide-search",
+              "title": "Search"
+            }
+          },
+          {
+            "id": "f3a47024e92e575f",
+            "type": "leaf",
+            "state": {
+              "type": "bookmarks",
+              "state": {
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-bookmark",
+              "title": "Bookmarks"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300
+  },
+  "right": {
+    "id": "9aa4890c608bb5d8",
+    "type": "split",
+    "children": [
+      {
+        "id": "2b824b95b849f009",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "9c59135ab0cbcc13",
+            "type": "leaf",
+            "state": {
+              "type": "backlink",
+              "state": {
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical",
+                "showSearch": false,
+                "searchQuery": "",
+                "backlinkCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-coming-in",
+              "title": "Backlinks"
+            }
+          },
+          {
+            "id": "a953d0aa9592d26f",
+            "type": "leaf",
+            "state": {
+              "type": "outgoing-link",
+              "state": {
+                "linksCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-going-out",
+              "title": "Outgoing links"
+            }
+          },
+          {
+            "id": "63dee8523df2fe43",
+            "type": "leaf",
+            "state": {
+              "type": "tag",
+              "state": {
+                "sortOrder": "frequency",
+                "useHierarchy": true,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-tags",
+              "title": "Tags"
+            }
+          },
+          {
+            "id": "97a99c5c5cf262ef",
+            "type": "leaf",
+            "state": {
+              "type": "all-properties",
+              "state": {
+                "sortOrder": "frequency",
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-archive",
+              "title": "All properties"
+            }
+          },
+          {
+            "id": "61f431fa0e55f2bf",
+            "type": "leaf",
+            "state": {
+              "type": "outline",
+              "state": {
+                "followCursor": false,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-list",
+              "title": "Outline"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300,
+    "collapsed": true
+  },
+  "left-ribbon": {
+    "hiddenItems": {
+      "switcher:Open quick switcher": false,
+      "graph:Open graph view": false,
+      "canvas:Create new canvas": false,
+      "daily-notes:Open today's daily note": false,
+      "templates:Insert template": false,
+      "command-palette:Open command palette": false,
+      "bases:Create new base": false
+    }
+  },
+  "active": "0313dbe580b0a474",
+  "lastOpenFiles": [
+    "docs/research-docs/01-requirements/R01 Case Intake.md",
+    "docs/research-docs/01-requirements/R03 Channel Decision.md",
+    "docs/research-docs/00-foundation/Research Report.md",
+    "docs/research-docs/references/Quasar_5.0_Idea_Submission_Template.pptx",
+    "Quasar_5.0_Idea_Submission_Template.pptx",
+    "Unconfirmed 56273.crdownload",
+    "docs/research-docs/06-data-and-integrations/Integration - Email.md",
+    "docs/research-docs/06-data-and-integrations/Integration - Seed Data.md",
+    "docs/research-docs/06-data-and-integrations/Integration - Maps and Distance.md",
+    "docs/research-docs/06-data-and-integrations/Integration - WhatsApp.md",
+    "docs/research-docs/04-rules-and-compliance/Rulebook - DPDP Rules 2025.md",
+    "docs/research-docs/05-usp-and-features/Differentiator Register.md",
+    "docs/research-docs/04-rules-and-compliance/Compliance Rules Register.md",
+    "docs/research-docs/references/Sources.md",
+    "docs/Home.md",
+    "docs/Open Questions.md",
+    "docs/research-docs/01-requirements/Requirements Index.md.tmp.5747.cae32fd0e402",
+    "docs/research-docs/glossary/G3 When Payments Stop.md",
+    "docs/research-docs/05-usp-and-features/USP Statement.md",
+    "docs/research-docs/05-usp-and-features/Feature Catalogue.md",
+    "docs/technical-docs/build-pack/01 Product Brief.md",
+    "docs/research-docs/glossary/Glossary.md",
+    "docs/research-docs/glossary/G8 Business and Market Words.md",
+    "docs/research-docs/primers/Idempotency and Webhooks.md",
+    "docs/research-docs/primers/Calling AI APIs over REST.md",
+    "docs/research-docs/glossary/G7 Rules That Protect Borrowers.md",
+    "docs/research-docs/01-requirements/Requirements Index.md",
+    "docs/research-docs/00-foundation/Rules.md",
+    "docs/research-docs/00-foundation/Brief.md",
+    "docs/Domain Language.md"
+  ]
+}

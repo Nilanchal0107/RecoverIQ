@@ -2,15 +2,15 @@
 type: quality-requirement
 id: R23
 priority: must
-status: stub
-owner: 
-updated: 2026-11-13
+status: researching
+owner: AI
+updated: 2026-12-01
 tags: [requirement]
 ---
 
 # R23 Prototype and Pilot-to-Scale
 
-> **Status: stub. Do not build from this note yet.** Pre-filled on 2026-11-13 from the frozen [[Research Report]]. The "current plan" below is a draft until this note is `locked`. How to fill it in: [[Conventions]].
+> **Status: researching (drafted by AI, pending teammate review).** Pre-filled on 2026-11-13 from the frozen [[Research Report]]. The "current plan" below is a draft until this note is `locked`. How to fill it in: [[Conventions]].
 
 ## 1. What the problem statement says
 
@@ -18,13 +18,16 @@ tags: [requirement]
 
 Source: [[Brief#Scope (confirmed by owner, 2026-11-09)|Brief › Scope]], verbatim text in [[Original-Problem-Statement]].
 
-**Our reading:** _To research._
+**Our reading:** The team must show a working prototype that can be demonstrated, not slides alone, and a believable plan for going from a small pilot to a large rollout [[Original-Problem-Statement]]. The prototype should show an overdue case being prioritised, acted on and tracked from start to resolution [[Original-Problem-Statement]]. **Why it matters:** this is how the entry is judged. Judges score innovation, problem understanding, technical feasibility, implementation, impact and presentation [[Research Report#^src-73|73]]; at a college event that rewards a live demo that works and a clear story [[Research Report#1. Problem decoded|Research Report §1]]. A pilot-to-scale path is what makes a lender-facing product credible beyond the hackathon. **Not settled here:** the demo path, the pilot's size and success measure, and the finals deliverable (section 6; organiser question Q6 in [[Open Questions]]).
 
 ## 2. What it means in practice
 
 _Turn the wording into something measurable or checkable._
 
-_To research._
+- **Demonstrable end-to-end prototype (`J1`):** Shows one live overdue-account flow from deduplicated intake ([[R01 Case Intake|R1]]), explainable scoring ([[R02 Risk Scoring and Ranked Queue|R2]]), and channel routing ([[R03 Channel Decision|R3]]) through live Compliance Guard rule editing ([[R15 Audit and Compliance|R15]]), Razorpay test-mode webhook `PAID` + instant receipt ([[R09 Payment Collection and Receipt|R9]], [[R10 Payment Confirmation|R10]]), airplane-mode mobile check-in/voice note/PTP + sync ([[R05 Agent Mobile App|R5]]–[[R07 Offline Capability|R7]], [[R20 Borrower Note Capture|R20]]), broken-PTP escalation ([[R11 Promise-to-Pay and Escalation|R11]]), 1-click evidence pack, sentiment map ([[R19 Sentiment View|R19]]), leaderboard ([[R13 Agent Leaderboard|R13]]), and manager-reviewed learning loop ([[R14 Learning Loop|R14]])—differentiating from README/CRUD or Kaggle-dashboard-only student entries [[Past Hackathon and Open-Source Projects]][[Research Report#^src-35|35]][[Research Report#^src-36|36]].
+- **Honest demo disclosure & third-party attribution (`[[Compliance Rules Register#CR-23 Hackathon originality, IP and third-party attribution|CR-23]]`):** Explicitly labels synthetic borrowers (`AS6`, Faker `en_IN` [[Research Report#^src-71|71]]), Razorpay test mode [[Research Report#^src-44|44]], allow-listed non-DLT demo SMS (`[[Compliance Rules Register#CR-11 SMS template registration|CR-11]]`) [[Research Report#^src-52|52]][[Sources#^src-174|174]], WhatsApp Cloud API 5-number test mode (policy ban disclosed [[Research Report#^src-7|7]][[Research Report#^src-50|50]]), mock `TelephonyProvider` recordings (`S2`), and scoped `simulated_now` (`O44`, [[04 Stress Test]] #10), with a dedicated third-party licences/datasets slide (`[[04 Stress Test]]` #21).
+- **Credible 4-phase pilot-to-scale path for `[[P6 Lender as Buyer|P6]]`:** Targets small/mid-size NBFCs (`656` middle-layer NBFCs [[Research Report#^src-74|74]]) and `1,457` Urban Co-op Banks (`458` in Maharashtra [[Sources#^src-169|169]]) facing the **1 Jan 2027** RBI deadline [[Research Report#^src-1|1]] via [[Research Report#9. Business and impact case|Research Report §9]]: **Phase 0 Pilot** (`1` branch, `~10` agents, `4` weeks via CSV `R1`, evaluated honestly via PTP kept & cure rate against the `5%` hold-out `R14`) → **Phase 1 Lender** (all branches, DLT/WABA/1600-series onboarding, internal audit pass) → **Phase 2 Multi-portfolio** (rule-row configuration per product) → **Phase 3 Multi-lender SaaS** (`lender_id` isolation, `[[Compliance Rules Register#CR-24 RBI outsourcing due-diligence and exit portability|CR-24]]` outsourcing due diligence & exit portability [[Sources#^src-168|168]]).
+- **Hackathon submission & finals readiness (`[[Rulebook - Hackathon Rules]]`):** Round 0 PPT on official template due `2026-12-30` with embedded `≤ 90 s` demo video (`[[04 Stress Test]]` #21; [[Sources#^src-178|178]]), Round 1 online presentation, and offline 36-hour finals (`23–24 Jan 2027` at VPPCOE) contingent on resolving `Q6` / owner decision `S1` (plans `(a)` vs `(b)` in [[Open Questions]]).
 
 ## 3. Which functions carry it
 

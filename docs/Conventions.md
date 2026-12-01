@@ -1,6 +1,6 @@
 ---
 type: conventions
-updated: 2026-11-13
+updated: 2026-11-18
 tags: [conventions]
 ---
 
@@ -16,12 +16,13 @@ Each rule, number or definition lives in exactly one note. Every other note link
 - An assumption lives in [[Assumptions]].
 - A decision lives in [[Decision Log]].
 - A business rule for a function lives in that requirement's note.
+- The agreed word for a project term lives in [[Domain Language]]. Its full explanation lives in the glossary chapters (G1–G8).
 
 If you find the same fact in two live notes, keep one and replace the other with a link.
 
 ## 2. Frozen and live notes
 
-Everything in `research-docs/00-foundation` and `technical-docs/build-pack` is the first research pass, frozen on 2026-11-10. Read it, link to it and cite it, but do not edit it. `glossary` and `primers` are reference material; fix mistakes, but new research does not go there.
+Everything in `research-docs/00-foundation` and `technical-docs/build-pack` is the first research pass, frozen on 2026-11-10. Read it, link to it and cite it, but do not edit it. `glossary` and `primers` are reference material; fix mistakes, but new research does not go there. AI skills write new terms to [[Domain Language]], never to `glossary` and never to a `GLOSSARY.md` file.
 
 New research goes into the live notes (folders `01` to `07` and the registers). Where a live note disagrees with a frozen one, the live note wins.
 

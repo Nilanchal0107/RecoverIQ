@@ -2,15 +2,15 @@
 type: requirement
 id: R06
 priority: must
-status: stub
-owner: 
-updated: 2026-11-13
+status: researching
+owner: AI
+updated: 2026-12-01
 tags: [requirement]
 ---
 
 # R06 Visit and Location Tracking
 
-> **Status: stub. Do not build from this note yet.** Pre-filled on 2026-11-13 from the frozen [[Research Report]]. The "current plan" below is a draft until this note is `locked`. How to fill it in: [[Conventions]].
+> **Status: researching (drafted by AI, pending teammate review).** Pre-filled on 2026-11-13 from the frozen [[Research Report]]. The "current plan" below is a draft until this note is `locked`. How to fill it in: [[Conventions]].
 
 ## 1. What the problem statement says
 
@@ -18,15 +18,16 @@ tags: [requirement]
 
 Source: [[Brief#Scope (confirmed by owner, 2026-11-09)|Brief › Scope]], verbatim text in [[Original-Problem-Statement]].
 
-**Our reading:** _To research._
+**Our reading:** When an agent checks in at a visit, the app records the time and the phone's GPS position, so a manager can confirm the visit happened where and when it was claimed [[Original-Problem-Statement]]. **Why it matters:** the statement cites "limited visibility into field activity" [[Original-Problem-Statement]]; without a stamp, a visit is the agent's word. The 2026 RBI directions contain **no** GPS or geo-tagging duty, so this is a design strength that proves conduct, not a legal requirement [[Research Report#The rules that bind RecoverIQ|Research Report §2 rules table]][[Research Report#^src-1|1]]. Continuous background tracking draws battery and privacy complaints in agent reviews ([[Field App Review Themes]]); the requirement asks only for a stamp at check-in [[Original-Problem-Statement]]. **Not settled here:** acceptable accuracy, what happens with no fix, and what distance counts as suspicious (section 11).
 
 ## 2. Users, trigger, inputs, outputs
 
 _Who uses it, what starts it, what goes in, what comes out._
 
-- Personas (from draft features): [[P1 Field Recovery Agent|P1]] · [[P2 Level-2 Manager|P2]]
-
-_To research._
+- **Personas:** [[P1 Field Recovery Agent|P1]] captures GPS and time check-ins at borrower visits (`S16`, `F6`); [[P2 Level-2 Manager|P2]] verifies live field activity on `S2` and reviews flagged distance anomalies on `S6` ([[Differentiator Register#D9 Visit Authenticity Check|D9]]); [[P3 Level-1 Manager|P3]] reviews late compliance flags (`S11`).
+- **Trigger:** Agent taps "Check in" on a case (`S16`), creating an offline-capable `Visit` action queued for `/sync/push` (`O30` in [[04 API & Data Brief#Operations|04 API & Data Brief]]).
+- **Inputs:** `case_id`, `agent_id`, device GPS reading (`lat`, `lng`, `accuracy_m`, `gps_time`), device wall clock + monotonic uptime ([[04 Stress Test]] #3), optional consented visit-recording flag ([[Compliance Rules Register#CR-02 Call recording and retention|CR-02]]), and borrower pin-code centroid coordinates.
+- **Outputs:** Append-only `Visit` record (`E12`) with GPS coordinates, accuracy, GPS timestamp, distance from borrower pin-code centroid, `flagged` indicator (`D9`), optional `Recording` (`E27`), `AuditEvent` (`E22`), and `Escalation` (`E20`) if flagged (`[[Feature Catalogue|F6]]`, `[[04 API & Data Brief#Entities (key fields)|04 API & Data Brief › E12, E20]]`).
 
 ## 3. Business rules
 
@@ -44,19 +45,36 @@ _To research._
 
 _What can go wrong, and what the system does in each case._
 
-_To research._
+1. **Indoor GPS dead zones blocking visit check-in:** Shops, basements, and rural homes frequently lose GPS fixes; `mCollect` web summaries note strict GPS locks blocking agents indoors [[Sources#^src-122|122]] (must use last-known fix with an explicit accuracy flag, never blocking or faking [[Research Report#7f. Demo safety|Research Report §7f]]).
+2. **Continuous `"Always Allow"` GPS draining battery and causing privacy pushback:** `Vymo` Play reviews cite heavy battery drain and resentment over `"Always Allow"` background location permissions outside work hours [[Sources#^src-118|118]], and `CG Collect` reviews cite severe phone heating [[Research Report#^src-22|22]] ([[Field App Review Themes]]).
+3. **Offline phone-clock tampering to bypass `CR-01`:** An offline agent could roll back the device clock from 21:00 to 18:00; stamping `gps_time` plus monotonic uptime and re-checking on `/sync/push` catches and flags late violations ([[04 Stress Test]] #3).
+4. **Imprecise pin-code centroids flagging legitimate visits:** `data.gov.in` All India Pincode Directory lat/long columns are unverified on the official portal (HTTP 403) and reportedly imprecise in places [[03 Data and APIs#8. Maps / geo|03 Data and APIs §8]], risking false distance flags on large rural pin codes.
+5. **Double-tapping check-in on laggy devices:** Tapping check-in twice during UI lag creates duplicate visit records unless client UUIDs and idempotency keys deduplicate the action ([[04 Stress Test]] Edge cases).
+6. **Misrepresenting GPS check-in as an RBI legal mandate:** RBI's final 6 Aug 2026 directions do **not** require geo-tagging [[Research Report#^src-1|1]]; pitching it as statutory rather than voluntary proof of conduct invites judge correction ([[Research Report#The rules that bind RecoverIQ|Research Report §2]]).
 
 ## 6. Compliance rules that apply
 
 _Link each rule in the [[Compliance Rules Register]] and say how this function obeys it._
 
-_To research._
+- [[Compliance Rules Register#CR-01 Contact window|CR-01]]: Visit check-in evaluates the replicated portfolio contact-window rule locally using GPS fix time and re-checks on sync, flagging violations [[Research Report#^src-1|1]][[04 Stress Test]].
+- [[Compliance Rules Register#CR-03 Pre-visit notice|CR-03]]: First-visit check-in stays blocked until the `"visitable from"` timestamp following prior agency intimation passes [[Research Report#^src-1|1]][[04 Stress Test]].
+- [[Compliance Rules Register#CR-14 Microfinance designated-place collection|CR-14]]: Microfinance home/workplace visit check-ins stay blocked until consecutive missed designated-place appearances are recorded [[01 Domain and Regulation#2.1 RBI recovery-agent directions 2026 (final; effective 1 Jan 2027). THE core rulebook|01 Domain §2.1]][[Sources#^src-172|172]].
 
 ## 7. How competitors do it
 
 _Link notes in `03-competitors`. See [[Competitor Matrix]]._
 
-_To research._
+- [[Manual Spreadsheets and WhatsApp]]: **no** — No verified GPS or timestamped check-in at borrower premises.
+- [[Credgenics]]: **yes** — Geo-tagging, geofencing, and live collector tracking in `CG Collect` (vendor claim) [[Sources#^src-104|104]].
+- [[Mobicule mCollect]]: **yes** — Geo-tagging, geo-fencing, and liveness face verification (vendor claim) [[Research Report#^src-23|23]][[Sources#^src-122|122]].
+- [[Bank In-House Apps]]: **yes** — Geo-tagging visits and map navigation documented in `IDFC SmartCollect` and `IDBI Collect` [[Research Report#^src-26|26]][[Sources#^src-126|126]].
+- [[DPDzero]]: **partly** — Claims geo-optimized field routing and real-time tracking (vendor claim) [[Sources#^src-108|108]]; unverified by independent app docs.
+- [[Vymo CollectIQ]]: **yes** — Geo-verification, live location visibility, and route tracking (vendor claim) [[Research Report#^src-29|29]][[Sources#^src-117|117]].
+- [[Spocto X]]: **yes** — `Field Plus` includes geo-tagging and real-time location tracking (vendor claim) [[Sources#^src-112|112]].
+- [[Channel Vendors]]: **no** — No field visit GPS/timestamp check-in.
+- [[Enterprise Collections Suites]]: **yes** — Nucleus mobile app tracks locations and geo-tags visits (vendor claim) [[Sources#^src-136|136]].
+
+See [[Competitor Matrix]].
 
 ## 8. Options and chosen approach
 
@@ -70,7 +88,19 @@ _What we considered, what we chose, and why._
 
 **Differentiators involved:** [[Differentiator Register#D9 Visit Authenticity Check|D9]]
 
-**Options considered:** _To research._
+**Options considered:**
+
+1. **Foreground check-in-time GPS (`expo-location`) + accuracy + pin-code centroid distance flag (`D9`):**
+   - *Pros:* Meets the problem statement ("stamped with time and GPS location at check-in") without `"Always Allow"` background tracking, battery drain, or agent privacy backlash [[Field App Review Themes]][[Sources#^src-118|118]], and avoids paid geocoding APIs [[03 Data and APIs#8. Maps / geo|03 Data and APIs §8]].
+   - *Cons:* Does not capture movement paths between visits, and pin-code centroid distances are coarse in large rural pin codes [[03 Data and APIs#8. Maps / geo|03 Data and APIs §8]].
+2. **Continuous background GPS polling + strict indoor geofence lock:**
+   - *Pros:* Provides breadcrumb routes and hard perimeter blocks.
+   - *Cons:* Causes battery/heating complaints (`Vymo`, `CG Collect`) and blocks indoor check-ins when GPS drops (`mCollect`) [[Field App Review Themes]][[Sources#^src-118|118]][[Sources#^src-122|122]].
+3. **Check-in GPS + mandatory selfie liveness verification (like `Mobicule`):**
+   - *Pros:* Adds visual identity proof at the doorstep [[Research Report#^src-23|23]].
+   - *Cons:* Adds friction, image upload overhead on weak 4G, and facial-biometric DPDP privacy concerns beyond what the requirement asks.
+
+Sources: [[Research Report#7a. Requirements coverage (Prescribed mode)|Research Report §7a]], [[Field App Review Themes]], [[Differentiator Register#D9 Visit Authenticity Check|D9]], [[03 Data and APIs#8. Maps / geo|03 Data and APIs §8]], [[04 Stress Test]] #3.
 
 **Decision:** not yet recorded in [[Decision Log]].
 
@@ -97,6 +127,7 @@ _Anything unanswered. Tick when answered and move the answer into the section ab
 - [ ] What GPS accuracy is acceptable, and what happens when no fix is available?
 - [ ] How far from the borrower's location counts as suspicious when we only hold a pin code?
 - [ ] What does a manager see in order to verify a visit?
+- [ ] Does R6 v1 enforce the [[Compliance Rules Register#CR-14 Microfinance designated-place collection|CR-14]] microfinance two-missed-meetings gate before allowing home check-ins (`OQ-16` in [[Open Questions]])?
 
 Vault-wide questions live in [[Open Questions]].
 

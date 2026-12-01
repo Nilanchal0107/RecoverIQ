@@ -1,33 +1,82 @@
 ---
 type: usp
-status: stub
-owner: 
-updated: 2026-11-13
+status: researching
+owner: AI
+updated: 2026-12-01
 tags: [usp]
 ---
 
 # USP Statement
 
-> **Status: stub.** To be worked on after the requirement, customer and competitor notes.
+> **Status: researching (drafted by AI on 2026-12-01, pending teammate review).** Synthesised after completing [[Customers Index|customer research (`P1–P6`)]] and [[Competitor Matrix|competitor research (`03-competitors`)]]. Cannot move to `locked` until the underlying persona/competitor/requirement notes lock and open items (`S1`–`S4`, `Q5`, `Q6`, practitioner interviews in [[04 Stress Test]] #20) are resolved.
 
 ## Current one-liner
 
 > "One case, one trail: an RBI-2027-compliant collections platform whose field app works offline."
 
-Source: [[Research Report#11. Go/No-Go and open questions|Research Report §11]], gate 1.
+Source: [[Research Report#11. Go/No-Go and open questions|Research Report §11]], gate 1 (echoing `"One case. One trail. Full visibility."` in [[Original-Problem-Statement]]).
+
+- **Buyer-facing positioning ([[Research Report#9. Business and impact case|Research Report §9]]):** *"RBI-2027-ready collections for small and mid-size lenders, live in one branch in a week."*
+- **Core thesis:** RecoverIQ unifies risk-ranked triage ([[R02 Risk Scoring and Ranked Queue|R2]], [[Differentiator Register#D8 Plain-Language Reason Codes|D8]]), digital self-cure ([[R03 Channel Decision|R3]], [[R08 Digital Nudges|R8]]), offline-resilient field execution ([[R05 Agent Mobile App|R5]], [[R07 Offline Capability|R7]], [[Differentiator Register#D5 Field-Proof App|D5]]), and gateway-confirmed payment truth ([[R10 Payment Confirmation|R10]], [[Differentiator Register#D2 Payment Truth|D2]]) around **one shared case record** ([[R21 Shared Case Record|R21]]), with a pre-action + on-sync **Compliance Guard** ([[Differentiator Register#D1 Compliance Guard|D1]], [[R15 Audit and Compliance|R15]]) built directly for the [[G7 Rules That Protect Borrowers#RBI Recovery-Agent Directions 2026|1 Jan 2027 RBI directions]] [[Research Report#^src-1|1]][[Research Report#^src-2|2]].
 
 ## Who it is for, and the pain it removes
 
-_To research._
+Synthesised from [[Customers Index]] (`P1`–`P6`). Role seniority follows [[Assumptions#AS2 Manager seniority|AS2]] (pending `Q5` in [[Open Questions]]).
+
+| Stakeholder | Who they are | Evidenced pain removed | What RecoverIQ delivers |
+|---|---|---|---|
+| **[[P6 Lender as Buyer\|P6]] Buyer** | Middle-layer (`656`) and base-layer (`~8,300+`) NBFCs [[Research Report#^src-74\|74]][[Research Report#^src-75\|75]], plus `1,457` Urban Co-operative Banks (`458` in Maharashtra) [[Sources#^src-169\|169]] | Enterprise SaaS priced/scoped above mid-tier lenders ahead of the **1 Jan 2027** RBI recovery deadline [[Research Report#^src-1\|1]] and **10 Apr 2026** RBI Outsourcing transition (`RBI/DOR/2025-26/363`, `293`, `171`) [[Sources#^src-168\|168]]; multi-month CBS integration waits; `40–60%` late-bucket agency payouts vs `12–15%` offline efficiency [[Sources#^src-139\|139]] | Day-1 CSV intake without CBS wait ([[R01 Case Intake\|R1]]), 1-week branch [[G8 Business and Market Words#Pilot and Rollout\|pilot]] (`R23`), India data residency (`CR-09`), direct-to-RE settlement (`CR-08`), transparent target SaaS assumption (`₹500–₹1,000`/agent/mo, `OQ-03`) [[Research Report#9. Business and impact case\|Research Report §9]] |
+| **[[P1 Field Recovery Agent\|P1]] Field agent** | In-house or agency FOS agents (often 30–100-agent agencies [[Research Report#^src-28\|28]], ~3,00,000 IIBF-trained [[Research Report#^src-19\|19]]) on budget Android handsets [[02 UX Brief#Personas recap (UX traits)\|02 UX Brief]] | Forced OTP logout loops (`Canara` 2.3★, `IDFC` 3.9★, `CG Collect` 4.1★), daily sync errors (`mCollect Bank` 4.2★), heating/battery/memory bloat (`mCollect Prime` 4.0★, `Vymo`), split SMA/NPA tabs, `"Always Allow"` GPS drain, and `₹39,000` cash-attribution fights (`Collections PWR`) [[Field App Review Themes]][[Sources#^src-127\|127]] | Device-bound quick unlock (`D5`), unified priority queue with `"visitable from"` notice state (`CR-03`), SQLite outbox with visible sync status (`R7`), check-in GPS (`D9`), masked bridged calling (`S2`), multilingual voice notes (`R20`), difficulty-adjusted progress (`D4`) |
+| **[[P2 Level-2 Manager\|P2]] & [[P3 Level-1 Manager\|P3]] Managers** | Branch/team supervisors (`P2`) and regional policy/governance heads (`P3`) | Unprotected Excel/VLOOKUP chaos (`~60%` manual agency work [[Research Report#^src-28\|28]]), blind field activity, unflagged broken PTPs, EOD cash lag, >50% telecaller attrition [[Sources#^src-140\|140]], opaque black-box vendor AI, and principal liability for fines/bans (`Bajaj` ₹2.5 cr [[Research Report#^src-81\|81]], `RBL` ₹2.27 cr [[01 Domain and Regulation#2.10 Enforcement precedents (RBI)\|01 Domain §2.10]], `Mahindra` ban [[Research Report#^src-16\|16]]) | Deduplicated intake (`R1`), explainable scores (`D8`), pin-code+DPD+IIBF allocation (`AS1`, `CR-04`), broken-PTP & dispute inbox (`R11`), branch cash deposit confirmation (`O32`), L1-only learning approval (`R14`), hash-chained audit logs + 1-click evidence packs (`D1`) |
+| **[[P4 Executive\|P4]] Executive** | CRO / COO / Head of Collections | Lagging monthly MIS decks hiding rapid slippage (e.g. MFI PAR 31–180 `2.1% → 6.4%` in 2024 [[Research Report#^src-6\|6]]), unsecured efficiency pressure (`88%` [[Research Report#^src-18\|18]]), unverified vendor lift claims, and state-level distress blind spots (`>3`-lender MFI `6.6%` PAR [[Sources#^src-165\|165]]) | Live multi-portfolio KPIs (`R12`), city/state sentiment view with reasons (`R19`, `AS3`, labelled demo data), read-only audit/evidence assurance without PII unmasking (`R16`), 5% hold-out pilot metrics (`R14`) |
+| **[[P5 Borrower\|P5]] Borrower** | Overdue retail / TW / PL / card / MFI borrowers (`6.4 cr` MFI [[Sources#^src-165\|165]], `10.7 cr` cards [[01 Domain and Regulation#3. Market size and pain numbers\|01 Domain §3]]) | Odd-hour and post-auto-debit call harassment (`CF Collections` [[Sources#^src-128\|128]]), `61%` extortion/harassment/data misuse in instant-loan apps [[Sources#^src-162\|162]], anonymous callers instead of `1600`-series lines [[Research Report#^src-11\|11]], `13,34,244` RBI Ombudsman complaints (`29.25%` loans [[Research Report#^src-13\|13]]), English-only fee notices | `08:00–19:00` guard (`CR-01`), `24 h` pre-visit notice (`CR-03`), per-borrower caps (`CR-06`), vernacular templates (`FPC ¶10` [[Research Report#^src-17\|17]]), GRO footer (`CR-07`), direct-to-lender UPI (`CR-08`), instant receipt + nudge auto-stop (`D2`) |
 
 ## Why us and not the alternatives
 
-_Link [[Competitor Matrix]] and [[Differentiator Register]]._
+Grounded in [[Competitor Matrix]], [[Field App Review Themes]], and [[Past Hackathon and Open-Source Projects]] (evaluated across all 24 requirements `R1`–`R24`):
 
-_To research._
+1. **Against [[Manual Spreadsheets and WhatsApp]] (the status quo in small NBFCs & 30–100-agent agencies):**
+   Manual workflows score `no` on 20 of 23 applicable requirements in [[Competitor Matrix]]: raw PII circulates in unprotected Excel sheets [[Sources#^src-139|139]], ~60% of agency work stays manual [[Research Report#^src-28|28]], EOD reconciliation lags trigger follow-up calls after payment [[Sources#^src-141|141]], and there is zero audit proof for `CR-01`–`CR-04`. RecoverIQ preserves day-1 CSV simplicity (`R1`) while adding scored prioritisation, shared case truth (`R21`), and pre-action compliance proof (`D1`).
+2. **Against commercial field-capable SaaS ([[Credgenics]], [[Mobicule mCollect]], [[Vymo CollectIQ]]):**
+   These platforms offer broad enterprise stacks (`Credgenics` 150+ lenders / ₹220 Cr FY25 [[Research Report#^src-20|20]][[Research Report#^src-21|21]]; `Mobicule` phygital + `Neeti` [[Sources#^src-119|119]]; `Vymo` 350+ Clix agents [[Sources#^src-115|115]]). Yet public Play Store evidence ([[Field App Review Themes]]) reveals recurring field-app breakdowns (`CG Collect` 4.1★ login loops/heating, `mCollect Bank` 4.2★ daily sync errors, `mCollect Prime` 4.0★ slowness/battery/ANRs, `Vymo` continuous-GPS battery/privacy friction), and none publicly documents strict webhook-only payment truth (`R10`: `unknown`), offline field voice-note STT (`R20`), or automated 24 h pre-visit blocks (`CR-03`). RecoverIQ solves these directly with `D5`, `D1`, and `D2`, plus transparent small-lender branch onboarding (`R23`).
+3. **Against heavyweight suites & AI-claim platforms ([[Enterprise Collections Suites]], [[Spocto X]]):**
+   `Nucleus FinnOne Neo` and `Perfios / CreditNirvana Maestro` target Tier-1 lenders (200+ FIs / `$9B+` portfolios, twice-yearly Nucleus releases [[02 Landscape and Prior Art]]) with quote-only contracts. `Spocto X` claims strong PSB lifts (`60%` recovery boost, SMA `8% → 3%` [[Research Report#^src-30|30]]) without independent controlled trials or public `Field Plus` Play Store reviews [[02 Landscape and Prior Art]]. RecoverIQ replaces black-box claims with plain-language reason codes (`D8`, location excluded), L1-approved learning (`R14`) with a 5% hold-out, and a 1-week CSV branch pilot (`R22`/`R23`).
+4. **Against service, captive, and pipe-only options ([[DPDzero]], [[Bank In-House Apps]], [[Channel Vendors]]):**
+   - `DPDzero` (`$7M` Series A [[Sources#^src-107|107]]) runs **Collection-as-a-Service** (an agency replacement) with no public lender-operated field app; RecoverIQ lets the lender keep its own data, staff, and case ownership (`R21`).
+   - `Bank In-House Apps` (`Canara` 2.3★, `IDFC` 3.9★, `IDBI` 4.1★, `Collections PWR` 4.5★) are captive single-lender tools drawing OTP logout, split-tab, stale-status, and cash-attribution complaints [[Field App Review Themes]].
+   - `Channel Vendors` (`Gnani.ai`, `Exotel`, `Gupshup`) supply voice/messaging pipes (`no` on `R2`, `R4`–`R7`, `R13`, `R17`, `R18`, `R21` in [[Competitor Matrix]]); RecoverIQ unifies channels inside one case record (`R21`) so payment on one channel cancels reminders everywhere (`D2`).
+5. **Against [[Past Hackathon and Open-Source Projects]] (the likely Quasar 5.0 rival build):**
+   All OSS repos reviewed peak at 55★ and converge on one pattern: *"Kaggle default classifier → risk dashboard → tiered SMS/email (+ optional voice bot)"* (`Smart-Loan-Recovery-System`, `intellidebt`, `Vaani`), missing field apps, offline outbox sync, gateway-confirmed `PAID` truth, PTP state machines, and RBI 2026 rules (`D1 + D5`) [[Past Hackathon and Open-Source Projects]]. Only `Lejit` includes explainable scoring (`D8` parallel), on secured legal notices only [[Research Report#^src-37|37]].
+
+**Honest moat and limits ([[04 Stress Test#Quick checks|04 Stress Test]] · [[Research Report#10. Judge prep|Research Report §10]]):**
+RBI rules are public and large incumbents can add rule tables quickly. RecoverIQ's real edge is **speed to 1 Jan 2027 compliance for overlooked base/middle-layer NBFCs and UCBs** (`P6`), **field ergonomics built around documented Play Store failure modes** (`D5`), and **auditable, open mechanisms** rather than opaque vendor percentages.
 
 ## Proof points
 
-_Each claim needs something a judge can see or a source._
+Every claim maps either to a cited external source or to a live, verifiable prototype mechanism in golden path `J1` ([[Research Report#7b. Golden path (J1, about 5 minutes, first aha within 60 s)|Research Report §7b]] · [[02 UX Brief#Journeys|02 UX Brief › J1]]).
 
-_To research._
+### 1. Sourced regulatory & market anchor points
+- **Statutory deadline in event month:** RBI Recovery-Agent Directions (`RBI/2026-27/223`, `/230`, 6 Aug 2026) take effect **1 Jan 2027** — `08:00–19:00` hours (`para 100Y(4)`), `6`-month call recordings (`100P`), `24 h` pre-visit notice (`100L`), `IIBF` certification (`100I` with 1-yr grace), prompt receipts (`100Y(9)`), no harsh methods (`100Z`), GRO details (`100AA`) [[Research Report#^src-1|1]][[Research Report#^src-2|2]].
+- **Precedents & complaint pressure:** Mahindra Finance 3rd-party recovery ban (2022) [[Research Report#^src-16|16]], Bajaj Finance ₹2.5 cr penalty (2021) [[Research Report#^src-81|81]], RBL ₹2.27 cr, HDFC ₹1 cr, Navi Finserv (2026) [[01 Domain and Regulation#2.10 Enforcement precedents (RBI)|01 Domain §2.10]]; **13,34,244** RBI Ombudsman complaints in FY25 (`29.25%` Loans/Advances) [[Research Report#^src-13|13]]; **61%** instant-loan-app users reporting harassment/extortion/data misuse [[Sources#^src-162|162]].
+- **Underserved segment size:** ~9,000 NBFCs (`656` middle-layer [[Research Report#^src-74|74]][[Research Report#^src-75|75]]) + `1,457` UCBs (`458` in Maharashtra [[Sources#^src-169|169]]), bound by **RBI Outsourcing Directions 2025** (`RBI/DOR/2025-26/363`, `293`, `171`, transition ending 10 Apr 2026) [[Sources#^src-168|168]] and **DPDP Rules 2025** (`Rules 6–8` [[Research Report#^src-9|9]]).
+- **Competitor & research anchor points:** `CG Collect` 4.1★, `mCollect` 4.2★/4.0★, `IDFC` 3.9★, `Canara` 2.3★, `CF Collections` 2.9★, `Collections PWR` ₹39k cash dispute [[Field App Review Themes]]; Yang et al. (2023) `49–60%` fewer harsh actions [[Research Report#^src-41|41]]; Tala `5%` permanent hold-out [[Research Report#^src-43|43]].
+
+### 2. What a judge sees live in `J1` (≤ 5 minutes)
+- **Zero-duplicate CSV intake (`J1` step 2 · `R1`):** Re-importing the 2,000-account synthetic portfolio creates `0` new cases and updates DPD cleanly.
+- **Explainable priority & fairness (`J1` step 3 · `R2`, `D8`):** Queue shows numeric score + top-3 plain-language reasons (location features excluded per [[04 Stress Test]] #20) and `FIELD` vs `DIGITAL` routing (`R3`).
+- **Pre-action Compliance Guard block (`J1` step 4 · **Aha #1 ≤ 60 s**, `D1`, `R15`):** Real SMS/email/test-WhatsApp nudges arrive on a team phone; editing the portfolio window rule live (`S7`) blocks the next send with `RBI para 100Y(4)` and logs both the rule change and blocked attempt in the hash-chained audit trail (`F16`).
+- **Gateway-only Payment Truth (`J1` step 5 · `R9`, `R10`, `D2`):** Judge pays via Razorpay test UPI `success@razorpay` → HMAC-verified, deduplicated webhook (`O33`) flips the case to `PAID`, issues a receipt (`CR-05`), and cancels pending nudges live.
+- **Field-proof airplane-mode sync & multilingual STT (`J1` steps 6–7 · **Aha #2**, `D5`, `R7`, `R20`):** Agent turns on airplane mode, stamps GPS check-in (`D9`, `R6`), records a Hindi/Marathi voice note, and logs a PTP (`3 pending` visible in outbox `S21`); reconnecting syncs idempotently (`O30`) and displays the IndicConformer transcript on the manager's shared case screen (`R21`).
+- **Closed-loop PTP escalation & 1-click evidence pack (`J1` steps 8–9 · `R11`, `D1`):** Scoped `simulated_now` (shown beside real time) flags the broken PTP in L2's escalation queue (`S6`), and the manager exports the PDF/JSON case evidence pack (`O8`) with hash-chain verification (`O25`).
+- **Governance close (`J1` step 10 · `R12`–`R14`, `R19`):** Difficulty/conduct-adjusted leaderboard (`D4`), state/city sentiment choropleth (`R19`, labelled demo data), and L1 learning-loop proposal (`R14`, 5% hold-out) awaiting explicit approval.
+
+### 3. Honest boundaries & unverified proof items ([[Decision Log]] · [[04 Stress Test]] · `S1`–`S4`)
+- **Synthetic & sandbox disclosure (pending `S4`):** All borrower accounts (`AS6`), sentiment maps (`R19`), and learning-loop outcomes (`R14`) run on synthetic data (`"synthetic data"` / `"demo data"` badges on screen); RecoverIQ demonstrates **mechanisms**, never claimed recovery lift from synthetic outcomes. Model backtest AUC uses real `Home Credit` instalment history (licence `OQ-01` pending) and STT WER is measured on ~50 real consented voice notes (`R20`).
+- **Channel & telephony limits ([[Decision Log]] · `AS4` · `S2`):** Meta's WhatsApp policy prohibits debt collection (`CR-12` [[Research Report#^src-7|7]]), so WhatsApp runs as an opt-in utility reminder behind a per-channel kill switch and is disclosed openly; demo SMS uses an allow-listed team SIM (not DLT-registered `CR-11`); call recording (`CR-02`) uses a `TelephonyProvider` mock bridge (`F21`, pending `S2`) until paired with a lender's `1600`-series provider in production.
+- **Pending external validation:** Primary field-agent/manager/lender interviews ([[04 Stress Test]] #20, `OQ-03`, `OQ-04`) and week-6 outside-tester usability runs (`K15`) have not yet been conducted.
+
+## Open questions
+
+- [ ] Complete 3–5 field agent, 2–3 branch manager, 1–2 regional compliance, and ≥ 1 NBFC/UCB buyer discovery calls ([[04 Stress Test]] #20, `OQ-03`, `OQ-04`) to validate USP resonance and willingness-to-pay (`₹500–₹1,000`/agent/month).
+- [ ] Confirm owner decisions `S1` (finals strategy / `D6`), `S2` (telephony bridge framing), `S3` (7 Dec gate), and `S4` (mechanism-only claim policy) in [[Open Questions]].
+- [ ] Verify `OQ-01` (Home Credit dataset licence), `OQ-02` (IndicConformer VRAM), `OQ-05` (cash-limit section under Income-tax Act 2025), and canonical `rbi.org.in` / `pib.gov.in` URLs (`^src-167`–`^src-170` in [[Sources]]).

@@ -2,15 +2,15 @@
 type: requirement
 id: R09
 priority: must
-status: stub
-owner: 
-updated: 2026-11-13
+status: researching
+owner: AI
+updated: 2026-12-01
 tags: [requirement]
 ---
 
 # R09 Payment Collection and Receipt
 
-> **Status: stub. Do not build from this note yet.** Pre-filled on 2026-11-13 from the frozen [[Research Report]]. The "current plan" below is a draft until this note is `locked`. How to fill it in: [[Conventions]].
+> **Status: researching (drafted by AI, pending teammate review).** Pre-filled on 2026-11-13 from the frozen [[Research Report]]. The "current plan" below is a draft until this note is `locked`. How to fill it in: [[Conventions]].
 
 ## 1. What the problem statement says
 
@@ -18,7 +18,7 @@ tags: [requirement]
 
 Source: [[Brief#Scope (confirmed by owner, 2026-11-09)|Brief › Scope]], verbatim text in [[Original-Problem-Statement]].
 
-**Our reading:** _To research._
+**Our reading:** An agent can take payment there and then (on the spot) or send the borrower a payment link, and the borrower gets a digital [[G5 Paying Back#Receipt|receipt]] straight away [[Original-Problem-Statement]]. See [[G5 Paying Back#QR Code Payment|QR payment]] and [[G5 Paying Back#Cash Collection Rules|cash rules]]. **Why it matters:** a willing borrower in front of an agent is the best moment to collect. RBI requires a prompt receipt ([[Compliance Rules Register#CR-05 Prompt receipt|CR-05]]), and repayment must land directly in the lender's account, never a third party's ([[Compliance Rules Register#CR-08 Repayment direct to the lender|CR-08]]) [[Research Report#The rules that bind RecoverIQ|Research Report §2 rules table]]. Agent reviews report cash wrongly attributed (a ₹39,000 entry against the wrong agent, ⚠ single review) [[Research Report#Low-star review themes (field-agent apps)|Research Report §4 review themes]]. **Not settled here:** supported modes, receipt content, provisional vs final receipts, and partial payments (section 11). This note covers taking money; [[R10 Payment Confirmation|R10]] covers when it counts as paid.
 
 **Assumptions in force:** [[Assumptions#AS4 Live versus simulated channels|AS4]]
 
@@ -26,9 +26,10 @@ Source: [[Brief#Scope (confirmed by owner, 2026-11-09)|Brief › Scope]], verbat
 
 _Who uses it, what starts it, what goes in, what comes out._
 
-- Personas (from draft features): [[P1 Field Recovery Agent|P1]] · [[P5 Borrower|P5]]
-
-_To research._
+- **Personas:** [[P1 Field Recovery Agent|P1]] displays on-spot QR or records cash on `S19` (`F9`); [[P5 Borrower|P5]] pays on the Razorpay checkout link (`X1`, `J3`) or hands over cash and receives a receipt (`S23`, [[Compliance Rules Register#CR-05 Prompt receipt|CR-05]]); [[P2 Level-2 Manager|P2]] generates links on `S4` (`O7`) and verifies branch cash deposits (`O32`).
+- **Trigger:** Agent taps "Collect payment" (`S19`), manager creates a link on `S4` (`O7`), digital nudge embeds a link ([[R08 Digital Nudges|R8]]), or agent records an on-spot cash collection (`S19`, `O30`).
+- **Inputs:** `case_id`, due amount and principal/interest/penal breakdown (`CR-16`), unique `reference_id` (≤ 40 chars) for payment-link creation (`E15`), or cash capture fields (amount < ₹2,00,000, GPS stamp, receipt photo, borrower language `E6`).
+- **Outputs:** `PaymentLink` (`E15`) with `short_url` / QR payload (`O7`), `PROVISIONAL` cash `Payment` (`E16`) + immediate provisional `Receipt` (`E18`) + immediate nudge pause, or final digital `Receipt` (`E18`) via SMS/email on confirmation ([[R10 Payment Confirmation|R10]]); hard rejection at `>= ₹2,00,000` cash (`CR-19`) ([[Feature Catalogue|F9]], [[04 Stress Test]] #11).
 
 ## 3. Business rules
 
@@ -46,20 +47,37 @@ _To research._
 
 _What can go wrong, and what the system does in each case._
 
-_To research._
+1. **Cash payment ambiguity causing attribution disputes or continued harassment:** `Collections PWR` (1★ Sep 2026) documents a field agent disputing *"a ₹39,000 cash payment/collection that has been shown under my name"* [[Sources#^src-127|127]]; leaving cash provisional without pausing nudges harasses paying borrowers, while marking `PAID` without deposit confirmation enables cash leakage ([[04 Stress Test]] #11; [[Field App Review Themes]]).
+2. **Cash collection reaching ₹2,00,000 statutory cap:** Merely flagging cash `>= ₹2,00,000` exposes non-exempt NBFCs to a 100% penalty (`CR-19` — Income-tax Act 2025 `s.186`/`s.451` replacing `s.269ST` [[Sources#^src-175|175]], `OQ-05`); app and API must hard-block at the threshold ([[04 Stress Test]] #11).
+3. **Offline QR generation failure:** Creating a dynamic Razorpay payment link/QR on `S19` requires network access and fails indoors or offline unless `S19` marks QR unavailable offline and guides to cash provisional capture or online retry ([[02 UX Brief#Screen inventory|02 UX Brief › S19]]).
+4. **Duplicate `reference_id` rejection or premature link expiry:** Reusing a `reference_id` (>40 chars or already attempted) returns HTTP `400`/`409` from Razorpay [[Research Report#^src-45|45]], and `expire_by` must sit ≥ 15 min in the future ([[03 Data and APIs#1. Payment gateways (test or sandbox mode)|03 Data and APIs §1]]).
+5. **Pooled fund settlement breach & sandbox KYC blockers:** Collecting into a RecoverIQ/LSP pool account breaches `CR-08` [[Research Report#^src-8|8]], while Stripe India (invite-only) and PhonePe/Paytm merchant onboarding block ₹0 student demos compared to Razorpay/Cashfree test modes [[Research Report#^src-44|44]][[Research Report#^src-49|49]] ([[03 Data and APIs#1. Payment gateways (test or sandbox mode)|03 Data and APIs §1]]).
 
 ## 6. Compliance rules that apply
 
 _Link each rule in the [[Compliance Rules Register]] and say how this function obeys it._
 
-- [[Compliance Rules Register#CR-05 Prompt receipt|CR-05]]: _To research._
-- [[Compliance Rules Register#CR-08 Repayment direct to the lender|CR-08]]: _To research._
+- [[Compliance Rules Register#CR-05 Prompt receipt|CR-05]]: Issues a provisional receipt immediately on cash capture (pausing nudges) and an instant digital receipt upon confirmed digital/deposit payment [[Research Report#^src-1|1]][[04 Stress Test]].
+- [[Compliance Rules Register#CR-08 Repayment direct to the lender|CR-08]]: Generates payment links and QR codes directly on the lender's own gateway/bank account without any intermediary pool account [[Research Report#^src-8|8]].
+- [[Compliance Rules Register#CR-15 Vernacular borrower communication|CR-15]]: Sends payment link messages and receipts in the borrower's preferred language [[Research Report#^src-17|17]].
+- [[Compliance Rules Register#CR-16 Penal charge transparency and no capitalisation|CR-16]]: Discloses principal, normal interest, and any penal charge quantum/reason cleanly without capitalisation [[Research Report#^src-17|17]].
+- [[Compliance Rules Register#CR-19 Statutory cash-receipt limit|CR-19]]: Enforces a hard block in app and API at the configurable statutory cash-receipt threshold (`OQ-05`) [[Sources#^src-175|175]][[04 Stress Test]].
 
 ## 7. How competitors do it
 
 _Link notes in `03-competitors`. See [[Competitor Matrix]]._
 
-_To research._
+- [[Manual Spreadsheets and WhatsApp]]: **partly** — Cash and ad-hoc QR screenshots lack standardized instant digital receipts ([[Compliance Rules Register#CR-05 Prompt receipt|CR-05]]) [[Sources#^src-141|141]].
+- [[Credgenics]]: **yes** — Digital receipt generation in `CG Collect` and payment links during calls (vendor claim) [[Sources#^src-104|104]][[Sources#^src-105|105]].
+- [[Mobicule mCollect]]: **yes** — Dynamic UPI QR, payment links, cash-in-hand limits, and instant PDF/SMS receipts (vendor claim) [[Research Report#^src-23|23]][[Sources#^src-122|122]].
+- [[Bank In-House Apps]]: **yes** — Issues digital receipts across payment modes and receipt batches (`IDFC SmartCollect`, `IDBI Collect`) [[Research Report#^src-26|26]][[Sources#^src-126|126]].
+- [[DPDzero]]: **partly** — Sends payment links across digital and voice journeys (vendor claim) [[Sources#^src-108|108]]; field-agent cash/QR receipt workflows are `unknown`.
+- [[Vymo CollectIQ]]: **yes** — On-the-spot digital payment gateway integration during visits (vendor claim) [[Research Report#^src-29|29]][[Sources#^src-116|116]]; cash receipt flow is `unknown`.
+- [[Spocto X]]: **partly** — Supports digital payment links and `Smart Settle` (vendor claim) [[Sources#^src-111|111]]; field-agent cash/receipt handling is `unknown`.
+- [[Channel Vendors]]: **yes** — In-call UPI links/collect (`Gnani` + Razorpay) and 1-click chat UPI bill pay (`Gupshup`) (vendor claim) [[Sources#^src-133|133]].
+- [[Enterprise Collections Suites]]: **yes** — UPI/QR/payment links, digital receipts, and eNACH representation (`Garner`) (vendor claim) [[Research Report#^src-34|34]][[Sources#^src-136|136]].
+
+See [[Competitor Matrix]].
 
 ## 8. Options and chosen approach
 
@@ -73,7 +91,19 @@ Razorpay test-mode payment link (`reference_id` = instalment ID) [[Research Repo
 
 **External services:** [[Integration - Payments]]
 
-**Options considered:** _To research._
+**Options considered:**
+
+1. **Razorpay test mode Payment Links + on-screen dynamic QR + provisional cash path (`< ₹2,00,000` hard block):**
+   - *Pros:* Pre-KYC test mode (`rzp_test_`) works at ₹0 [[Research Report#^src-44|44]], unique `reference_id` prevents duplicate link creation [[Research Report#^src-45|45]], settlement flows directly into the lender's gateway (`CR-08`), and the provisional cash flow handles field cash safely (`K8`) [[04 Stress Test]].
+   - *Cons:* Test UPI (`success@razorpay`) simulates settlement [[Research Report#^src-48|48]], and Razorpay requires public HTTPS rather than `localhost`/`ngrok` [[Research Report#^src-47|47]].
+2. **Cashfree Sandbox or PhonePe/Paytm UAT:**
+   - *Pros:* Cashfree provides a pre-KYC sandbox with test VPAs as an easy fallback [[Research Report#^src-49|49]].
+   - *Cons:* PhonePe and Paytm UAT sandboxes likely require merchant onboarding, blocking student setups [[03 Data and APIs#1. Payment gateways (test or sandbox mode)|03 Data and APIs §1]].
+3. **Static UPI QR (`upi://pay`) or self-built mock gateway only:**
+   - *Pros:* Static QR works offline with zero gateway onboarding.
+   - *Cons:* Static UPI QRs lack reliable per-instalment webhook confirmation ([[R10 Payment Confirmation|R10]]), and mock-only flows underdeliver against `AS4` real-sandbox goals [[Research Report#5. Data and APIs|Research Report §5]].
+
+Sources: [[Research Report#5. Data and APIs|Research Report §5]], [[Research Report#7a. Requirements coverage (Prescribed mode)|§7a]], [[03 Data and APIs#1. Payment gateways (test or sandbox mode)|03 Data and APIs §1]], [[04 Stress Test]] #11, [[Research Report#^src-44|44]]–[[Research Report#^src-49|49]].
 
 **Decision:** not yet recorded in [[Decision Log]].
 
