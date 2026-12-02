@@ -17,8 +17,10 @@ Where the material for the deck and the judges lives. Nothing new is written her
 - Weak points found: [[04 Stress Test]]
 - Our edge: [[USP Statement]] · [[Differentiator Register]]
 
+- Deck content, slide by slide, with sources: [[Deck Outline]] (draft)
+
 ## To add later
 
-- Deck outline on the official template (see Q3 in [[Open Questions]])
+- Final slides on the official template (see Q3 in [[Open Questions]])
 - Demo script
 - Question-and-answer bank

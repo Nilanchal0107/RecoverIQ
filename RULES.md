@@ -14,7 +14,7 @@ A debt-collections platform for banks and NBFCs, built for the Quasar 5.0 hackat
 
 - **Check `status` in a note's front matter.** Only `locked` notes are specifications. `stub`, `researching` and `reviewed` notes are not; text under "Current plan (draft)" in a stub is a proposal copied from earlier research.
 - **Do not fill gaps with assumptions.** If a fact needed for code or a document is missing, unlabelled, or only in a non-locked note, stop and ask, and record the question in the note's "Open questions" section or in `Open Questions.md`.
-- **Live notes beat frozen ones.** `research-docs/00-foundation/` and `technical-docs/build-pack/` are a frozen first pass (2026-11-10). Do not edit them. Where they disagree with a live note, the live note wins.
+- **Live notes win.** Where `research-docs/00-foundation/` or `technical-docs/build-pack/` disagrees with a live note, the live note wins.
 - **One fact, one place.** Link to a rule, assumption or decision; do not restate it.
 - **Cite IDs** (`R4`, `R04-BR2`, `CR-01`, `AS1`, `D1`) in code comments, commit messages and documents so work traces back to the vault.
 - **Never rename or move notes with shell commands** unless every link to them is updated in the same change. Note names must stay unique across the vault.

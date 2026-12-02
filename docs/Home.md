@@ -1,6 +1,6 @@
 ---
 type: home
-updated: 2026-11-13
+updated: 2026-12-02
 tags: [home]
 ---
 
@@ -47,4 +47,4 @@ These hold facts that many notes depend on. Edit them here and link to them from
 
 ## Technical docs
 
-Not started. [[Technical Docs Index]] lists what will be written and which research feeds each document. The four draft briefs from the first pass are in `technical-docs/build-pack`.
+Skeletons only, not written yet. [[Technical Docs Index]] lists each document and which research feeds each document. The four draft briefs from the first pass are in `technical-docs/build-pack`.

@@ -61,4 +61,4 @@ Items surfaced by [[Customers Index|customer]], [[01 Domain and Regulation|regul
 ## Out of scope & open questions
 
 - **Out of scope:** See [[01 Product Brief#Out of scope (Won't, this hackathon)|01 Product Brief › Out of scope]] and [[Decision Log]].
-- **Open questions:** Confirm `S1`–`S4`, `Q4`–`Q6`, `Q8`, and `OQ-01`–`OQ-05` in [[Open Questions]]; resolve per-requirement questions in `01-requirements/` ([[Research Split Draft]]).
+- **Open questions:** Confirm `S1`–`S4`, `Q4`–`Q6`, `Q8`, and `OQ-01`–`OQ-05` in [[Open Questions]]; resolve per-requirement questions in `01-requirements/`.
