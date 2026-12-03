@@ -2,11 +2,13 @@
 type: pitch
 status: draft
 owner:
-updated: 2026-12-02
+updated: 2026-12-04
 tags: [pitch, deck]
 ---
 
 # Deck Outline
+
+> **Superseded 2026-12-04.** The official template allows exactly 5 content slides plus Slide 0, so this 13-slide plan no longer fits. Slide content now lives in [[PP Content Index]]. Keep this note for its criterion mapping only.
 
 Round 1 idea deck, on the official template. Due 30 Dec 2026 ([[Rules]]). This note decides what each slide says and where its facts come from. It holds no facts of its own: every claim links to the research or technical note that owns it.
 
