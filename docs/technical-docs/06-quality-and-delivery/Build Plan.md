@@ -3,7 +3,7 @@ type: technical-doc
 doc: 19
 status: stub
 owner: 
-updated: 2026-12-02
+updated: 2026-12-06
 tags: [technical]
 ---
 
@@ -28,6 +28,22 @@ _Cover: What works at each checkpoint, with a date._
 ## 3. Task list
 
 _Cover: Table: task, requirement IDs, depends on, owner, due, status._
+
+**Team tasks moved here from research notes (2026-12-06, lock rule in [[Conventions]] §4).** Owners and dates are set when this plan is written.
+
+| ID | Task | From |
+|---|---|---|
+| T-01 | Create the Azure for Students subscription; read its Allowed locations and B-family quota; if India is not allowed, stop and ask ([[Compliance Rules Register#CR-09 Data stored in India\|CR-09]]) | [[Integration - Hosting]] |
+| T-02 | Read disk, public IP and egress prices for the chosen setup in the Azure pricing calculator; check against the credit | [[Integration - Hosting]] |
+| T-03 | Download the data.gov.in pin-code directory with coordinates in a browser; record row count and missing-coordinate rate | [[Integration - Maps and Distance]] |
+| T-04 | Run the `OQ-02` speech-to-text CPU benchmark (incl. the int8/ONNX build and sentiment CPU time per 1,000 notes) | [[Integration - Speech-to-Text]] · [[Integration - Sentiment Model]] |
+| T-05 | Write the labelled sentiment test set (Hindi, Marathi, English, Hinglish), labelled synthetic | [[Integration - Sentiment Model]] |
+| T-06 | Copy the Home Credit column definitions once `OQ-01` clears | [[Integration - Risk Model Training Data]] |
+| T-07 | Set up the WhatsApp test number; record the recipient limit and test-number terms shown in the dashboard | [[Integration - WhatsApp]] |
+| T-08 | Send a 20-message burst through the SMS gateway; record any rate limit | [[Integration - SMS]] |
+| T-09 | Hindi and Marathi wording sessions with outside testers | [[P1 Field Recovery Agent]] |
+| T-10 | One-page breach runbook (72-hour board report, borrower notice) | [[Compliance Rules Register#CR-10 Masking, logs and breach reporting\|CR-10]] |
+| T-11 | Register the team's free student domain (held by a teammate, name not recorded); point it at the VM; authenticate it in Brevo | [[Integration - Hosting]] · [[Integration - Email]] |
 
 ## 4. Order of work
 

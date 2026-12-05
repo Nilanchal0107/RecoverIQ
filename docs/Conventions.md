@@ -49,7 +49,7 @@ Every live note has a `status` field in its properties.
 | `reviewed` | Complete, and a second teammate has read it | No |
 | `locked` | The team agreed it; no open questions remain | Yes |
 
-A note can be `locked` only when every section is filled in or says "Not applicable", and its open questions are all ticked. To change a locked note, tell the team, set it back to `reviewed`, make the change, and add a line to [[Decision Log]].
+A note can be `locked` only when every section is filled in or says "Not applicable", and its open questions are all ticked. A question the team cannot answer from its own desk is ticked as moved, not left open: a **team task** (something to build, measure or download) moves to [[Build Plan]] §3 with its ID; a question that needs **an outsider** (organisers, field interviews, a pilot lender, legal advice, a logged-in account) moves to [[Open Questions]] and is covered by a named assumption in [[Assumptions]]. Owner decisions and public facts must be answered before locking (decided 2026-12-06). To change a locked note, tell the team, set it back to `reviewed`, make the change, and add a line to [[Decision Log]].
 
 Update the `updated` date whenever you change a note's content.
 

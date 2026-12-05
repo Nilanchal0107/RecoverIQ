@@ -1,6 +1,6 @@
 ---
 type: index
-updated: 2026-11-13
+updated: 2026-12-06
 tags: [index, integration]
 ---
 
@@ -19,3 +19,4 @@ One note per outside service or dataset the product depends on.
 - [[Integration - Risk Model Training Data]]
 - [[Integration - Seed Data]]
 - [[Integration - Hosting]]
+- [[Integration - Telephony]]

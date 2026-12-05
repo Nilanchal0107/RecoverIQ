@@ -1,15 +1,15 @@
 ---
 type: customer
 id: P4
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-01
+updated: 2026-12-06
 tags: [customer]
 ---
 
 # P4 Executive
 
-> **Status: researching (drafted by AI, pending teammate review).** Expands the stub copied from [[01 Product Brief#Personas|Product Brief › Personas]] using RBI macro asset-quality data, ICRA benchmarks, and RecoverIQ's executive scope in [[04 API & Data Brief#Auth and roles|API & Data Brief › Auth and roles]].
+> **Status: locked (2026-12-06, wave 5 grilling sitting, [[Decision Log]]).** Owner decisions are recorded below; questions only a teammate or an outsider can answer were moved out under the lock rule in [[Conventions]] §4. Change it only through that section's change process.
 
 ## 1. Snapshot
 
@@ -67,9 +67,9 @@ Requirements whose draft features in [[01 Product Brief#Features|Product Brief �
 
 ## 8. Open questions
 
-- [ ] Validate default unit-cost assumptions (`A8` in [[01 Product Brief#Assumptions and open questions|01 Product Brief]]) for SMS, WhatsApp, tele-calling, and field visits used in the `"cost per recovery"` dashboard metric (`R12`).
-- [ ] Confirm which exact executive KPIs (`Collection Efficiency`, `Roll Rate`, `Cure Rate`, `PAR`, `Ageing`) should sit above the fold on screen `S2` (feeds [[R12 Dashboards]]).
-- [ ] Confirm owner claim policy `S4` in [[Open Questions]] (showing mechanisms only vs any synthetic-data KPIs in executive views `S2` and `S9`).
+- [x] Unit-cost defaults: demo values in [[R12 Dashboards|R12]]-BR1 (decided 2026-12-06); product defaults stay `OQ-09`.
+- [x] KPIs above the fold on `S2`: collection rate, resolution rate, ageing with roll rate, cost per recovery, in that order; agent performance and the map below (decided 2026-12-06).
+- [x] Claim policy `S4`: confirmed 2026-12-04 ([[Decision Log]]); mechanisms, not synthetic results.
 
 ## Sources
 

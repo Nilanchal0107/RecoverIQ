@@ -1,15 +1,15 @@
 ---
 type: customer
 id: P5
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-01
+updated: 2026-12-06
 tags: [customer]
 ---
 
 # P5 Borrower
 
-> **Status: researching (drafted by AI, pending teammate review).** Expands the stub copied from [[01 Product Brief#Personas|Product Brief › Personas]] using RBI Ombudsman data, borrower-app reviews, LocalCircles survey findings, NPCI/IAMAI usage data, and statutory borrower protections.
+> **Status: locked (2026-12-06, wave 5 grilling sitting, [[Decision Log]]).** Owner decisions are recorded below; questions only a teammate or an outsider can answer were moved out under the lock rule in [[Conventions]] §4. Change it only through that section's change process.
 
 ## 1. Snapshot
 
@@ -68,9 +68,9 @@ Requirements whose draft features in [[01 Product Brief#Features|Product Brief �
 
 ## 8. Open questions
 
-- [ ] Evaluate after Round 1 / for the 36-hour finals (`S1` plan (a) in [[Research Report#7e. Build order (owner plan, everything working before Round 1)|Research Report §7e]]) whether to promote `D6` ([[Differentiator Register#D6 Borrower Self-Cure Page|Borrower Self-Cure Page]]) so `P5` can also view dues, request a PTP, or file a dispute directly in their language without speaking to an agent.
-- [ ] Validate how `P5` borrowers with multiple loans across one lender prefer bundled vs per-loan reminders when per-borrower frequency caps ([[04 Stress Test]] #18) throttle contacts.
-- [ ] Check borrower-facing template translations (`S23`) in Hindi, Marathi, and English with native speakers before the 21 Dec freeze ([[04 Stress Test]] #20).
+- [x] [[Differentiator Register#D6 Borrower Self-Cure Page|D6]] self-cure page: waits on `S1` / `Q6`, covered by [[Assumptions#AS8 Finals format|AS8]].
+- [x] Several loans: reminders go per loan in v1, throttled by the cross-loan caps ([[R15 Audit and Compliance|R15]]-BR5); bundling is a Phase 1 idea (decided 2026-12-06). Borrower preference moved to `OQ-06` in [[Open Questions]], covered by [[Assumptions#AS7 Field practice|AS7]].
+- [x] Template translations: native-speaker check `OQ-12`; until then the demo may run in English ([[R08 Digital Nudges|R8]]-BR5).
 
 ## Sources
 

@@ -1,14 +1,14 @@
 ---
 type: integration
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-05
+updated: 2026-12-06
 tags: [integration]
 ---
 
 # Integration - Seed Data
 
-> **Status: researching.** Wave 1 research of 2026-12-05 ([[Technical Research Plan]]). Facts below are sourced; anything marked **Proposal** waits for the owner. Not a specification until `locked`.
+> **Status: locked (2026-12-06, wave 5 grilling sitting, [[Decision Log]]).** Owner decisions are recorded below; questions only a teammate or an outsider can answer were moved out under the lock rule in [[Conventions]] §4. Change it only through that section's change process.
 
 ## 1. Snapshot
 
@@ -39,14 +39,14 @@ Facts from the `en_IN` address provider source [[Sources#^src-203|203]]:
 
 So a pin code from Faker is in the right range for its state but is not guaranteed to be a real, assigned pin code, and has no coordinates.
 
-**Proposal (owner to confirm):** draw (pin code, city, district, state, coordinates) together from a real pin-code directory (the same dataset [[Integration - Maps and Distance]] needs), and use Faker only for people and street text.
+**Decided 2026-12-06:** draw (pin code, city, district, state, coordinates) together from a real pin-code directory (the same dataset [[Integration - Maps and Distance]] needs), and use Faker only for people and street text.
 
 ## 4. Limits, quotas and cost
 
 | Item | Value | Source |
 |---|---|---|
 | Cost | ₹0 | [[Sources#^src-203\|203]] |
-| Size | Ours to choose; open question | — |
+| Size | 2 regions, 4 branches, 10 agents, 2,000 cases ([[R22 Mobile-First Auditable Scalable\|R22]]-BR1); states Maharashtra, Uttar Pradesh, Tamil Nadu | — |
 | Licence | MIT | [[Sources#^src-203\|203]] |
 
 ## 5. Account, keys and setup steps
@@ -64,7 +64,7 @@ Not applicable (local library). Field mapping to our schema waits for the data m
 
 | Failure | Handling |
 |---|---|
-| Pin code does not match state or city | Proposal above (real directory), or `pincode_in_state` at minimum [[Sources#^src-203\|203]] |
+| Pin code does not match state or city | Real directory (§3), or `pincode_in_state` at minimum [[Sources#^src-203\|203]] |
 | A generated phone number belongs to a real person | Nudges are sent only to the team allow-list ([[Integration - SMS]], [[Integration - WhatsApp]]) |
 | Data looks real in screenshots | Synthetic label on every screen and export |
 
@@ -77,10 +77,10 @@ _The event's terms require permission for third-party APIs and datasets ([[Rules
 
 ## 9. Open questions
 
-- [ ] Owner: how many cases, agents and branches, and which states (Maharashtra only, or several)?
-- [ ] The synthetic-label rule: where exactly it shows (each screen, each export, each record field `is_synthetic`). Decide with [[R01 Case Intake|R1]]. Proposal in R01-BR9 (wave 2).
-- [ ] Which pin-code directory (shared with [[Integration - Maps and Distance]]).
-- [ ] What payment-history patterns to simulate so the risk score and learning loop have something to learn ([[R02 Risk Scoring and Ranked Queue|R2]], [[R14 Learning Loop|R14]]).
+- [x] Size and states: 2 regions, 4 branches, 10 agents, 2,000 cases ([[R22 Mobile-First Auditable Scalable|R22]]-BR1). States: **Maharashtra** (Marathi, the MFI portfolio, most cases), **Uttar Pradesh** (Hindi), **Tamil Nadu** (the [[Compliance Rules Register#CR-18 State coercive-recovery overlays|CR-18]] overlay; English templates). Each state has enough borrowers for the `n` ≥ 10 rule of [[R19 Sentiment View|R19]]-BR3 (decided 2026-12-06).
+- [x] Synthetic label: [[R01 Case Intake|R1]]-BR9.
+- [x] Pin-code directory: shared with [[Integration - Maps and Distance]] (data.gov.in, GODL); only pin codes with real coordinates are seeded.
+- [x] Payment patterns, five: always on time; sometimes late; chronically late; recent shock (new bounces); stopped after the first EMIs. The seeded chance of paying falls as risk rises, so [[R02 Risk Scoring and Ranked Queue|R2]] and [[R14 Learning Loop|R14]] have a signal to learn (decided 2026-12-06).
 
 ## Sources
 

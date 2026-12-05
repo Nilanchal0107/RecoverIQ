@@ -1,14 +1,14 @@
 ---
 type: integration
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-05
+updated: 2026-12-06
 tags: [integration]
 ---
 
 # Integration - Email
 
-> **Status: researching.** Wave 1 research of 2026-12-05 ([[Technical Research Plan]]). Facts below are sourced; anything marked **Proposal** waits for the owner. Not a specification until `locked`.
+> **Status: locked (2026-12-06, wave 5 grilling sitting, [[Decision Log]]).** Owner decisions are recorded below; questions only a teammate or an outsider can answer were moved out under the lock rule in [[Conventions]] §4. Change it only through that section's change process.
 
 ## 1. Snapshot
 
@@ -27,7 +27,7 @@ tags: [integration]
 
 ## 3. Chosen provider and why
 
-**Brevo** transactional API (candidate from the Research Report; owner to confirm).
+**Brevo** transactional API (decided 2026-12-06, [[Decision Log]]).
 
 - Simple REST send with an `api-key` header and a `messageId` back [[Sources#^src-197|197]].
 - Webhooks for `delivered`, `hard_bounce`, `soft_bounce`, `blocked` and more [[Sources#^src-198|198]].
@@ -50,7 +50,7 @@ Resend is the fallback: free plan 3,000 emails a month, **100 a day**, 3 custom 
 _Steps only. Never put a key or password in the vault._
 
 1. Create a Brevo account; create an API key; keep it in the server's environment only.
-2. Verify a sender address or domain (exact free-plan rule not confirmed; open question).
+2. Authenticate the team's free student domain in Brevo (GitHub Student Developer Pack, held by a teammate, name not recorded) [[Sources#^src-217|217]]; if that fails, a single verified sender address.
 3. Add a transactional webhook pointing at our API for `delivered`, `hard_bounce`, `soft_bounce`, `blocked`, `error` [[Sources#^src-198|198]].
 
 ## 6. Requests and responses we rely on
@@ -76,7 +76,7 @@ Response `201`: `messageId` [[Sources#^src-197|197]].
 | Daily cap reached | Queue until next day; switch the adapter to Resend |
 | Hard bounce | Mark the address bad on the borrower record; stop email nudges to it |
 | Unsubscribe | Stop email nudges for that borrower |
-| Lands in spam (no own domain) | Open question below |
+| Lands in spam | Send from the authenticated student domain; in the demo only team inboxes receive email |
 
 ## 8. Licence and permission
 
@@ -87,9 +87,9 @@ _The event's terms require permission for third-party APIs and datasets ([[Rules
 
 ## 9. Open questions
 
-- [ ] Re-confirm Brevo's free-plan daily limit and whether free emails carry Brevo branding (help page 403 on 2026-12-05).
-- [ ] Do we need our own domain for sender verification? A domain is not free; budget is ₹0. Check whether a single verified sender address is enough on Brevo's free plan.
-- [ ] Webhook payload fields and how Brevo webhooks are authenticated.
+- [x] Free-plan limit and branding: 300 emails a day, no roll-over, and a "Sent with Brevo" badge on every Free-plan email [[Sources#^src-216|216]]. The badge is accepted: email is the third channel and goes only to team inboxes in the demo (decided 2026-12-06).
+- [x] Own domain: the team's free student `.me` domain [[Sources#^src-217|217]], held by a teammate (name not recorded); the same domain serves HTTPS ([[Integration - Hosting]]). Whether a single verified address works on the Free plan was not confirmed and is only the fallback.
+- [x] Webhooks: secured by a bearer token in the `auth` object (or URL credentials / custom headers); there is no payload signature, so the endpoint checks the token. Payload: `event` (`request` means sent), `message-id`, `ts_event` (seconds, UTC). Brevo sends no unique event ID, so dedupe on `message-id` + `event` [[Sources#^src-230|230]].
 
 ## Sources
 

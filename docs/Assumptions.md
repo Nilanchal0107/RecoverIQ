@@ -1,6 +1,6 @@
 ---
 type: register
-updated: 2026-11-13
+updated: 2026-12-06
 tags: [register, assumptions]
 ---
 
@@ -63,6 +63,33 @@ AS1–AS6 were copied from [[Brief#Working assumptions (delegated by owner)|the 
 - **Status:** open
 - **Affects:** [[R01 Case Intake|R1]]
 - **Asked of the organisers as:** not asked
+
+## AS7 Field practice
+
+- **Ambiguity:** Day-to-day field and branch practice (visit counts, handsets, span of control, approval workflows, multi-loan reminders, price) is unconfirmed by interviews
+- **Assumption taken:** The decided numbers in the locked R-notes and personas stand (each marked "a starting point, not sourced") until interviews say otherwise
+- **Why:** No interviews can happen before the 21 Dec build; the numbers are configuration, so a change is cheap
+- **Status:** open
+- **Affects:** [[P1 Field Recovery Agent|P1]] · [[P2 Level-2 Manager|P2]] · [[P3 Level-1 Manager|P3]] · [[P4 Executive|P4]] · [[P5 Borrower|P5]] · [[P6 Lender as Buyer|P6]]
+- **Asked of the organisers as:** not asked; `OQ-06` in [[Open Questions]]
+
+## AS8 Finals format
+
+- **Ambiguity:** Whether the prototype may be brought to and extended at the 36-hour finals, and what the finals deliverable is
+- **Assumption taken:** The demo path is built so it can be rebuilt at the finals from the vault ([[R23 Prototype and Pilot-to-Scale|R23]]-BR3); no finals-only scope is planned until the organisers answer
+- **Why:** Safe under either answer
+- **Status:** open
+- **Affects:** [[R23 Prototype and Pilot-to-Scale|R23]] · [[Differentiator Register#D6 Borrower Self-Cure Page|D6]]
+- **Asked of the organisers as:** Q6 and Q2 in [[Open Questions]]; `S1`
+
+## AS9 Microfinance contact hours
+
+- **Ambiguity:** Whether the microfinance calling window (09:00–18:00) survives beside the general 08:00–19:00 window in the 2026 directions
+- **Assumption taken:** Microfinance portfolios use the stricter 09:00–18:00 window, configurable per portfolio
+- **Why:** The stricter window is lawful under either reading
+- **Status:** open
+- **Affects:** [[Compliance Rules Register#CR-01 Contact window|CR-01]] · [[R08 Digital Nudges|R8]] · [[R15 Audit and Compliance|R15]]
+- **Asked of the organisers as:** not asked; `OQ-07` in [[Open Questions]]
 
 ## Adding an assumption
 

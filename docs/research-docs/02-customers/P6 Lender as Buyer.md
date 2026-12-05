@@ -1,15 +1,15 @@
 ---
 type: customer
 id: P6
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-01
+updated: 2026-12-06
 tags: [customer]
 ---
 
 # P6 Lender as Buyer
 
-> **Status: researching (drafted by AI, pending teammate review).** Expands the stub added on 2026-11-13 (`P1–P4` use RecoverIQ inside a lender, `P5` is the borrower, and `P6` is the regulated lending institution deciding to buy and deploy it). Combines [[Research Report#9. Business and impact case|Research Report §9]], competitor gaps in [[Competitor Matrix]], and RBI outsourcing/recovery mandates.
+> **Status: locked (2026-12-06, wave 5 grilling sitting, [[Decision Log]]).** Owner decisions are recorded below; questions only a teammate or an outsider can answer were moved out under the lock rule in [[Conventions]] §4. Change it only through that section's change process.
 
 ## 1. Snapshot
 
@@ -74,10 +74,10 @@ While `P6` is the buying organisation rather than an end-user screen role in [[0
 
 ## 8. Open questions
 
-- [ ] Validate realistic per-agent SaaS pricing (`₹500–₹1,000` range assumption) and preferred billing model (per seat vs per active case) with a target buyer (`OQ-03` in [[Open Questions]]).
-- [ ] Reach at least one pilot NBFC or Maharashtra UCB through college/alumni networks (`OQ-04` in [[Open Questions]]) to test CSV intake (`R1`), evidence-pack format (`R15`), and outsourcing-checklist friction ([[Sources#^src-168|168]]).
-- [ ] Document the standard RBI Outsourcing (`363`/`293`) + DPDP vendor due-diligence pack (data-flow diagram, exit export, sub-processor list, India hosting) for pitch Q&A (`R22`/`R23`).
-- [ ] Verify canonical `rbi.org.in` and `pib.gov.in` URLs for [[Sources#^src-168|168]] and [[Sources#^src-169|169]] before locking this note.
+- [x] Pricing and billing model: `OQ-03` in [[Open Questions]], covered by [[Assumptions#AS7 Field practice|AS7]].
+- [x] Pilot lender reach: `OQ-04` in [[Open Questions]].
+- [x] Due-diligence pack: v1 = the draft list in [[R16 Security and Privacy|R16]]-BR6; the formal checklist stays `OQ-10`.
+- [x] Canonical URLs for sources 168–169: `OQ-08` in [[Open Questions]].
 
 ## Sources
 

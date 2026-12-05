@@ -1,14 +1,14 @@
 ---
 type: integration
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-05
+updated: 2026-12-06
 tags: [integration]
 ---
 
 # Integration - Speech-to-Text
 
-> **Status: researching.** Wave 1 research of 2026-12-05 ([[Technical Research Plan]]). Facts below are sourced; anything marked **Proposal** waits for the owner. Not a specification until `locked`.
+> **Status: locked (2026-12-06, wave 5 grilling sitting, [[Decision Log]]).** Owner decisions are recorded below; questions only a teammate or an outsider can answer were moved out under the lock rule in [[Conventions]] §4. Change it only through that section's change process.
 
 ## 1. Snapshot
 
@@ -31,8 +31,8 @@ tags: [integration]
 
 - MIT licence; 22 Indian languages including Hindi (`hi`) and Marathi (`mr`); 600M parameters; hybrid CTC + RNNT decoder [[Research Report#^src-56|56]].
 - One listed result: Hindi WER 13.2 on the Vaani benchmark [[Research Report#^src-56|56]].
-- The model card now says AI4Bharat recommends **Indic-Transcribe** (25 languages, better quality) at `bodhan-ai/indic-transcribe-core` [[Research Report#^src-56|56]]. Not yet researched; see open questions.
-- IndicConformer does not list English; English notes need the fallback or another model (open question).
+- The model card now says AI4Bharat recommends **Indic-Transcribe** (25 languages, better quality) at `bodhan-ai/indic-transcribe-core` [[Research Report#^src-56|56]]. Not evaluated in v1 (decided 2026-12-06).
+- IndicConformer does not list English; English notes use faster-whisper `small` int8 ([[R20 Borrower Note Capture|R20]]-BR1).
 
 ## 4. Limits, quotas and cost
 
@@ -57,7 +57,7 @@ _Steps only. Never put a key or password in the vault._
 ## 6. Requests and responses we rely on
 
 - Input: mono audio resampled to **16,000 Hz**; call `model(wav, "<lang>", "ctc")` or `model(wav, "<lang>", "rnnt")` [[Research Report#^src-56|56]].
-- The language code must be passed in, so the app must tag the note's language when recording (or we add language detection; open question).
+- The language code must be passed in, so the agent picks the note's language before recording ([[R20 Borrower Note Capture|R20]]-BR2).
 - Output: transcript text. Our own record stores text, language, decoder, model version and timestamp ([[R20 Borrower Note Capture|R20]]).
 
 ## 7. Failure modes and fallback
@@ -66,7 +66,7 @@ _Steps only. Never put a key or password in the vault._
 |---|---|
 | Too slow on a laptop CPU | Switch decoder to CTC; or faster-whisper `small` int8 [[Research Report#^src-57\|57]] |
 | Gated access refused or revoked | faster-whisper (MIT, not gated) [[Research Report#^src-57\|57]] |
-| English note | faster-whisper (open question) |
+| English note | faster-whisper `small` int8 ([[R20 Borrower Note Capture\|R20]]-BR1) |
 | Poor accuracy on noisy field audio | Report measured WER; agent can edit the transcript |
 | Sarvam used | Audio leaves our systems: disclose, and only for consented team recordings ([[R16 Security and Privacy\|R16]]) |
 
@@ -80,11 +80,11 @@ _The event's terms require permission for third-party APIs and datasets ([[Rules
 
 ## 9. Open questions
 
-- [ ] `OQ-02`: CPU benchmark. **Proposal:** on each team laptop, transcribe ten 30–60 s clips per language (Hindi, Marathi, English) with IndicConformer CTC and RNNT and faster-whisper `small` int8; record seconds per audio-minute, peak RAM and WER. Needs the clips first.
-- [ ] `OQ-02`: is there a trustworthy int8/ONNX CPU build? Nothing found on the official pages.
-- [ ] Should we evaluate Indic-Transcribe, which the model card now recommends? Licence and gating unknown.
-- [ ] English: which model? IndicConformer's language list has no English [[Research Report#^src-56|56]].
-- [ ] How the note's language is chosen (agent picks vs automatic detection).
+- [x] `OQ-02` CPU benchmark: **team task** in [[Build Plan]] §3 (ten 30–60 s clips per language on each laptop; IndicConformer CTC and RNNT, faster-whisper `small` int8; seconds per audio-minute, peak RAM, WER). `OQ-02` stays open until it runs.
+- [x] `OQ-02` trustworthy int8/ONNX build: part of the same benchmark task.
+- [x] Indic-Transcribe: not evaluated in v1 (decided 2026-12-06).
+- [x] English: faster-whisper `small` int8 ([[R20 Borrower Note Capture|R20]]-BR1).
+- [x] Choosing the language: the agent picks it ([[R20 Borrower Note Capture|R20]]-BR2).
 
 ## Sources
 

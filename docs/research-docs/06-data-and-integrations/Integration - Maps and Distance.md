@@ -1,21 +1,21 @@
 ---
 type: integration
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-05
+updated: 2026-12-06
 tags: [integration]
 ---
 
 # Integration - Maps and Distance
 
-> **Status: researching.** Wave 1 research of 2026-12-05 ([[Technical Research Plan]]). Facts below are sourced; anything marked **Proposal** waits for the owner. Not a specification until `locked`.
+> **Status: locked (2026-12-06, wave 5 grilling sitting, [[Decision Log]]).** Owner decisions are recorded below; questions only a teammate or an outsider can answer were moved out under the lock rule in [[Conventions]] §4. Change it only through that section's change process.
 
 ## 1. Snapshot
 
 - **Need:** Allocation distance ([[Research Report#7a. Requirements coverage (Prescribed mode)|R4]]); map views in the agent app and dashboards
 - **Free primary option:** PostGIS straight-line (geodesic) distance on pin-code centroids
 - **Fallback / upgrade:** self-hosted OSRM road distances
-- **Catch:** No OSM tile caching for offline use; pin-code coordinate source not yet verified
+- **Catch:** No OSM tile caching for offline use; pin-code coordinates from the data.gov.in directory (GODL)
 - **Evidence:** [[Research Report#^src-66|66]]–[[Research Report#^src-68|68]] · [[Sources#^src-190|190]]–[[Sources#^src-193|193]]
 - **Used by:** [[R04 Allocation|R4]] · [[R06 Visit and Location Tracking|R6]] · [[R12 Dashboards|R12]]
 
@@ -27,7 +27,7 @@ tags: [integration]
 
 ## 3. Chosen provider and why
 
-**Proposal (owner to confirm):** PostGIS `geography` distance for v1, OSRM only if road distance is needed later.
+**Decided 2026-12-06:** PostGIS `geography` distance for v1, OSRM only if road distance is needed later.
 
 - PostGIS is already in the stack ([[Decision Log]] 2026-12-04) and is available on Azure's managed PostgreSQL [[Sources#^src-184|184]].
 - On `geography`, `ST_Distance` returns metres on the spheroid; `ST_DWithin` takes metres and uses a spatial index for its bounding-box check [[Sources#^src-191|191]]. The `<->` operator gives index-assisted nearest-neighbour ordering (on geography it uses the sphere) [[Sources#^src-191|191]].
@@ -70,7 +70,7 @@ _Steps only. Never put a key or password in the vault._
 
 | Failure | Handling |
 |---|---|
-| Pin code has no coordinates | Case cannot be ranked by distance; fall back to pin-code match only and flag it (open question on data source) |
+| Pin code has no coordinates | Case cannot be ranked by distance; fall back to pin-code match only and flag it (the seed uses only pin codes with real coordinates) |
 | Straight-line distance misleads (river, hills) | Known limit of v1; OSRM upgrade if the team decides |
 | OSM tile server blocks us | Map shows no tiles; lists still work. No offline tiles by policy [[Research Report#^src-66\|66]] |
 | OSRM out of memory on the host | Don't deploy it; stay on PostGIS |
@@ -84,10 +84,10 @@ _The event's terms require permission for third-party APIs and datasets ([[Rules
 
 ## 9. Open questions
 
-- [ ] **Pin-code coordinates:** which dataset, and its licence? The data.gov.in "All India Pincode Directory" page returned 403 on 2026-12-05; open it in a browser and record the fields, row count, licence and missing-coordinate rate.
-- [ ] Owner: PostGIS straight-line for v1 and OSRM later (Proposal), or OSRM from the start?
-- [ ] Agent location: base pin-code centroid, or last GPS fix from [[R06 Visit and Location Tracking|R6]]? Wave 2 design question for [[R04 Allocation|R4]]. Proposal in R04-BR4: home pin-code centroid.
-- [ ] Does the agent app need a map at all offline? OSM policy forbids offline tiles; an offline map would need another tile source.
+- [x] Pin-code coordinates: the data.gov.in "All India Pincode directory with latitude and longitude", Government Open Data License [[Sources#^src-220|220]][[Sources#^src-221|221]]. Placeholder coordinates exist and are dropped. A teammate downloads it in a browser (the page refuses scripts) and records the row count and missing rate: **team task** in [[Build Plan]] §3. The licence goes on the attribution list ([[Compliance Rules Register#CR-23 Hackathon originality, IP and third-party attribution|CR-23]]).
+- [x] Distance: PostGIS straight-line for v1, OSRM later (decided 2026-12-06).
+- [x] Agent location: home pin-code centroid ([[R04 Allocation|R4]]-BR4).
+- [x] Offline map: none. The agent app shows the case address and an "Open in Maps" button that works when online; web dashboards use online OSM tiles with attribution (decided 2026-12-06).
 
 ## Sources
 

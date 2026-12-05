@@ -1,21 +1,20 @@
 ---
 type: index
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-05
+updated: 2026-12-06
 tags: [features]
 ---
 
 # Feature Catalogue
 
-> **Status: researching (drafted by AI on 2026-12-01, pending teammate review).** Index of the 23 draft features (`F1`–`F23`) from [[01 Product Brief#Features|Product Brief › Features]], mapped to [[Requirements Index|R1–R24]]. Details, business rules, compliance rules, and acceptance criteria live in each requirement note and [[Compliance Rules Register]] rather than here (`one fact, one place` in [[Conventions]] §1). Features stay **draft** until their parent requirement notes are `locked` ([[Conventions]] §4).
+> **Status: locked (2026-12-06, wave 5 grilling sitting, [[Decision Log]]).** Owner decisions are recorded below; questions only a teammate or an outsider can answer were moved out under the lock rule in [[Conventions]] §4. Change it only through that section's change process.
 
 ## To do before locking
 
-- [ ] Confirm or revise each feature (`F1`–`F23`) once its parent requirement notes (`R1`–`R24`) are `locked`.
-- [ ] Review candidate additions below when locking the linked requirement notes (without renumbering `F1`–`F23` per [[Conventions]] §5).
-- [ ] Decide whether this catalogue stays here, in [[01 Product Brief]], or moves into Document 1 (PRD) in [[Technical Docs Index]].
-  - **Proposal (AI, 2026-12-05):** it stays here as the one home of `F1`–`F23` and their trace. [[PRD]] §4 links to it per requirement instead of copying the table ([[Conventions]] §1); [[01 Product Brief]] is frozen and cannot take changes.
+- [x] Confirm each feature `F1`–`F23`: confirmed against the locked R-notes (2026-12-06); no feature added or removed.
+- [x] Candidate additions (decided 2026-12-06): folded into existing features, no new F-ids (see the section below).
+- [x] Where the catalogue lives: here, as the one home of `F1`–`F23` and their trace; [[PRD]] links to it per requirement ([[Conventions]] §1).
 
 ## Draft features (`F1`–`F23`)
 
@@ -41,7 +40,7 @@ tags: [features]
 | F18 | Default classification rule | [[R18 Default Classification\|R18]] |
 | F19 | Sentiment pipeline and map | [[R19 Sentiment View\|R19]] |
 | F20 | Borrower note capture and STT | [[R20 Borrower Note Capture\|R20]] |
-| F21 | Telephony bridge *(pending `S2`)* | [[R15 Audit and Compliance\|R15]], [[R16 Security and Privacy\|R16]] |
+| F21 | Telephony bridge *(mock in the demo, [[Integration - Telephony]])* | [[R15 Audit and Compliance\|R15]], [[R16 Security and Privacy\|R16]] |
 | F22 | Multi-tenant hierarchy and deployment | [[R22 Mobile-First Auditable Scalable\|R22]], [[R23 Prototype and Pilot-to-Scale\|R23]] |
 | F23 | Seed data and demo controls | [[R23 Prototype and Pilot-to-Scale\|R23]] |
 
@@ -102,17 +101,15 @@ The wave 2–4 proposals in the requirement notes add behaviour with no screen, 
 
 Draft entities that the proposals contradict, for document 6 to settle: `E8` says "one OPEN case per E7" where [[R21 Shared Case Record|R21]]-BR6 proposes one case per account for life; `E2`/`E3` put portfolio in the org tree where [[R22 Mobile-First Auditable Scalable|R22]]-BR2 makes it a loan attribute; `E4`'s `ADMIN` role becomes the one-time setup account under [[R17 Role Permissions|R17]]-BR5; `E10`'s `OPTIMISER` method is out of v1 under [[R04 Allocation|R4]]-BR7.
 
-## Candidate additions from research (unconfirmed)
+## Candidate additions from research (decided)
 
-Items surfaced by [[Customers Index|customer]], [[01 Domain and Regulation|regulatory]], and [[Competitor Matrix|competitor]] research to evaluate when locking the linked requirements (no scope decision taken here):
+Decided 2026-12-06 ([[Decision Log]]); no new F-ids, `F1`–`F23` unchanged:
 
-- **Published empanelled agency list (`7`-day update SLA)** ([[01 Domain and Regulation#2.1 RBI recovery-agent directions 2026 (final; effective 1 Jan 2027). THE core rulebook|01 Domain §2.1 R5]], [[P3 Level-1 Manager|P3]], [[P6 Lender as Buyer|P6]]) → [[R15 Audit and Compliance|R15]] / [[R22 Mobile-First Auditable Scalable|R22]]
-- **Microfinance designated-place visit gate & product hours** ([[01 Domain and Regulation#2.1 RBI recovery-agent directions 2026 (final; effective 1 Jan 2027). THE core rulebook|01 Domain §2.1 R11]], [[P1 Field Recovery Agent|P1]], [[P3 Level-1 Manager|P3]]) → [[R04 Allocation|R4]], [[R06 Visit and Location Tracking|R6]], [[R15 Audit and Compliance|R15]]
-- **State coercive-recovery overlays** ([[01 Domain and Regulation#2.9 State laws (coercive recovery)|01 Domain §2.9]], [[P1 Field Recovery Agent|P1]], [[P3 Level-1 Manager|P3]]) → [[R15 Audit and Compliance|R15]]
-- **RBI Outsourcing exit export & due-diligence metadata** ([[Sources#^src-168|168]], [[P6 Lender as Buyer|P6]]) → [[R15 Audit and Compliance|R15]] / [[R22 Mobile-First Auditable Scalable|R22]]
-- **Mobile agent UI translations (`i18n`) & outside-tester validation** ([[04 Stress Test]] #20, [[P1 Field Recovery Agent|P1]]) → [[R05 Agent Mobile App|R5]]
-- **Consented in-person visit audio capture** ([[04 Stress Test]] #1, [[02 UX Brief#Screen inventory|02 UX Brief › S16]]) → [[R15 Audit and Compliance|R15]], [[R20 Borrower Note Capture|R20]]
-- **[[Differentiator Register#D6 Borrower Self-Cure Page|D6]] Borrower self-cure portal** (runner-up in [[Decision Log]], [[P5 Borrower|P5]]) → candidate only if `S1` selects finals plan (a)
+- **Published agency list (7-day update), microfinance designated-place gate, state coercive overlays** → folded into **F15** (decided under `OQ-16`, [[R15 Audit and Compliance|R15]]-BR6, R15-BR10).
+- **Outsourcing exit export and due-diligence data** → folded into **F17** and **F22** ([[R16 Security and Privacy|R16]]-BR6, [[Compliance Rules Register#CR-24 RBI outsourcing due-diligence and exit portability|CR-24]]).
+- **Agent app translations** → folded into **F5** ([[R05 Agent Mobile App|R5]]-BR8).
+- **Recording whole in-person visits** → **not in v1**; consented voice notes ([[R20 Borrower Note Capture|R20]]) cover it.
+- **[[Differentiator Register#D6 Borrower Self-Cure Page|D6]] Borrower self-cure page** → waits on `S1` / `Q6` ([[Assumptions#AS8 Finals format|AS8]]).
 
 ## Out of scope & open questions
 

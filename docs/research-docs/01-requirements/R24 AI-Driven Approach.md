@@ -2,7 +2,7 @@
 type: quality-requirement
 id: R24
 priority: bonus
-status: reviewed
+status: locked
 owner: AI
 updated: 2026-12-06
 tags: [requirement]
@@ -45,7 +45,7 @@ _The requirements and features that together deliver this quality._
 
 _What is shown live, what is shown on a slide._
 
-> **Derived by AI on 2026-12-05 from the decided rules; accepted on 2026-12-06; the note stays `reviewed` (see §6).** (Input to [[PRD]] and [[Traceability Matrix]].) Each line checks the proposed rules in §5 and changes when they change. The ID (`R24-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
+> **Derived by AI on 2026-12-05 from the decided rules; accepted when the note was locked on 2026-12-06.** (Input to [[PRD]] and [[Traceability Matrix]].) Each line checks the proposed rules in §5 and changes when they change. The ID (`R24-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
 1. **R24-AC1** (Live) Every AI output carries an "AI" chip with model name and version; a rule-based output says "rules" (R24-BR2).
 2. **R24-AC2** (Test) With the AI worker stopped, each fallback in the R24-BR1 table keeps its step working (R24-BR1).

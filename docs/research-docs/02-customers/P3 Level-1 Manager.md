@@ -1,15 +1,15 @@
 ---
 type: customer
 id: P3
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-01
+updated: 2026-12-06
 tags: [customer]
 ---
 
 # P3 Level-1 Manager
 
-> **Status: researching (drafted by AI, pending teammate review).** Expands the stub copied from [[01 Product Brief#Personas|Product Brief › Personas]] using [[Assumptions#AS2 Manager seniority|AS2]] (regional manager / escalation target above [[P2 Level-2 Manager|P2]]), RBI regulatory accountability, and governance workflows. Whether L1 or L2 is senior remains open (`Q5` in [[Open Questions]]).
+> **Status: locked (2026-12-06, wave 5 grilling sitting, [[Decision Log]]).** Owner decisions are recorded below; questions only a teammate or an outsider can answer were moved out under the lock rule in [[Conventions]] §4. Change it only through that section's change process.
 
 ## 1. Snapshot
 
@@ -68,10 +68,10 @@ Requirements whose draft features in [[01 Product Brief#Features|Product Brief �
 
 ## 8. Open questions
 
-- [ ] Resolve `Q5` in [[Open Questions]] (official L1 vs L2 manager seniority; currently using configurable [[Assumptions#AS2 Manager seniority|AS2]]).
-- [ ] Interview 1–2 regional NBFC collections/compliance managers to confirm exact approval workflows for default rules (`R18`), learning-loop weight changes (`R14`), and GRO dispute escalation SLAs (`CR-07`).
-- [ ] Verify whether RBI's Aug 2026 NBFC amendments harmonised microfinance calling hours (`09:00–18:00` in 2025 RBC `para 91(2)` vs `08:00–19:00` in `para 100Y(4)`) per [[01 Domain and Regulation#2.1 RBI recovery-agent directions 2026 (final; effective 1 Jan 2027). THE core rulebook|01 Domain and Regulation §2.1]].
-- [ ] Verify canonical `rbi.org.in` circular URLs for `RBI/DOR/2025-26/171`, `293`, `363` ([[Sources#^src-168|168]]) before moving this note to `reviewed` / `locked`.
+- [x] `Q5` seniority: covered by [[Assumptions#AS2 Manager seniority|AS2]].
+- [x] Approval workflows (default rule, learning loop, dispute SLAs): decided in [[R18 Default Classification|R18]]-BR4, [[R14 Learning Loop|R14]]-BR5, [[R11 Promise-to-Pay and Escalation|R11]]-BR8; practitioner check moved to `OQ-06` in [[Open Questions]], covered by [[Assumptions#AS7 Field practice|AS7]].
+- [x] Microfinance calling hours: `OQ-07`, covered by [[Assumptions#AS9 Microfinance contact hours|AS9]] (stricter 09:00–18:00).
+- [x] Canonical `rbi.org.in` URLs: `OQ-08` in [[Open Questions]]; the circular IDs are already verified, only the URL form is missing.
 
 ## Sources
 

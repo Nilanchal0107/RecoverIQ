@@ -55,5 +55,5 @@ Research for this document was finished on 2026-12-05 (see [[Technical Research 
 - [ ] **§2 Users:** the persona notes P1–P6 are `researching`, waiting for teammate review and field interviews ([[Customers Index#Cross-persona evidence gaps to close before locking]], `OQ-06`).
 - [ ] **§4 Features:** every feature F1–F23 is Must ([[01 Product Brief]]). Behaviour comes from the proposed rules in each R-note's §3 (R21–R24: §5), waiting for the owner's decisions in waves 2–4.
 - [ ] **§5 Acceptance criteria:** proposed as `R01-AC1` … in each R-note's §10 (R21–R24: §4). They change if the owner changes the rules they test. Owner to accept or change them along with those rules.
-- [ ] **§5 blocked lines:** R12-AC1 (cost per recovery, `OQ-09`), R15-AC8 (bridge scope, `S2`), R16-AC7 (`OQ-10`), R20-AC7 (`OQ-02`), R23-AC5 (finals, `Q6`, `S1`).
+- [ ] **§5 blocked lines:** R12-AC1 (cost per recovery, `OQ-09`), R16-AC7 (`OQ-10`), R20-AC7 (`OQ-02`), R23-AC5 (finals, `Q6`, `S1`).
 - [ ] **§7 Dependencies:** each R-note's §9; no new research needed.

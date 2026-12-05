@@ -1,14 +1,14 @@
 ---
 type: integration
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-05
+updated: 2026-12-06
 tags: [integration]
 ---
 
 # Integration - Risk Model Training Data
 
-> **Status: researching.** Wave 1 research of 2026-12-05 ([[Technical Research Plan]]). Little could be verified: Kaggle pages need a logged-in browser. Not a specification until `locked`.
+> **Status: locked (2026-12-06, wave 5 grilling sitting, [[Decision Log]]).** Owner decisions are recorded below; questions only a teammate or an outsider can answer were moved out under the lock rule in [[Conventions]] §4. Change it only through that section's change process.
 
 ## 1. Snapshot
 
@@ -61,10 +61,10 @@ _The event's terms require permission for third-party APIs and datasets ([[Rules
 
 ## 9. Open questions
 
-- [ ] `OQ-01`: Home Credit competition data-use wording (Kaggle Rules tab, logged in).
-- [ ] `OQ-01`: L&T dataset licence as shown on its Kaggle page.
-- [ ] Column list of the Home Credit instalment table and its row count.
-- [ ] Do we need organiser permission for a Kaggle dataset (T&C 06)?
+- [x] `OQ-01` Home Credit data-use wording: needs a logged-in Kaggle account. Moved to `OQ-01` in [[Open Questions]]; until it clears, no backtest is claimed ([[R24 AI-Driven Approach|R24]]-BR3).
+- [x] `OQ-01` L&T dataset licence: same, `OQ-01`.
+- [x] Instalment table: `installments_payments.csv`, 13,605,401 rows and 8 columns, one row per instalment payment of a previous loan [[Sources#^src-223|223]]. The column definitions are in `HomeCredit_columns_description.csv`; copying them is a **team task** with the download, once `OQ-01` clears.
+- [x] Organiser permission for a Kaggle dataset (T&C 06): an organiser question, moved under `Q4` in [[Open Questions]] and [[Compliance Rules Register#CR-23 Hackathon originality, IP and third-party attribution|CR-23]].
 
 ## Sources
 

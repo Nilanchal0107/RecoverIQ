@@ -1,14 +1,14 @@
 ---
 type: integration
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-05
+updated: 2026-12-06
 tags: [integration]
 ---
 
 # Integration - SMS
 
-> **Status: researching.** Wave 1 research of 2026-12-05 ([[Technical Research Plan]]). Facts below are sourced; anything marked **Proposal** waits for the owner. Not a specification until `locked`.
+> **Status: locked (2026-12-06, wave 5 grilling sitting, [[Decision Log]]).** Owner decisions are recorded below; questions only a teammate or an outsider can answer were moved out under the lock rule in [[Conventions]] §4. Change it only through that section's change process.
 
 ## 1. Snapshot
 
@@ -27,7 +27,7 @@ tags: [integration]
 
 ## 3. Chosen provider and why
 
-**SMS Gateway for Android** (`capcom6/android-sms-gateway`), local-server mode on one team phone (candidate from the Research Report; owner to confirm).
+**SMS Gateway for Android** (`capcom6/android-sms-gateway`), on one team phone, reached through the vendor's **cloud relay** `api.sms-gate.app` (decided 2026-12-06; local-server mode on the venue Wi-Fi is the fallback). Only synthetic text to team phones passes through the relay.
 
 - Apache-2.0, free, Android 5.0+ [[Research Report#^src-52|52]].
 - Has an HTTP API to send and signed webhooks for sent, delivered and failed [[Sources#^src-194|194]].
@@ -41,7 +41,7 @@ tags: [integration]
 | Send rate / daily cap | Not stated in the pages read; depends on the SIM plan and Android | — |
 | Webhook retries | About 2 days, 14 retries by default; our server must return 2xx within 30 s | [[Sources#^src-194\|194]] |
 | Delivery receipts | `sms:delivered` fires once per part of a multipart SMS | [[Sources#^src-194\|194]] |
-| Recipients | **Proposal:** allow-list of team phones only ([[Compliance Rules Register#CR-11 SMS template registration\|CR-11]] draft response, [[Assumptions#AS4 Live versus simulated channels\|AS4]]) | — |
+| Recipients | Allow-list of team phones only ([[R08 Digital Nudges\|R08]]-BR8) ([[Compliance Rules Register#CR-11 SMS template registration\|CR-11]] draft response, [[Assumptions#AS4 Live versus simulated channels\|AS4]]) | — |
 
 ## 5. Account, keys and setup steps
 
@@ -49,7 +49,7 @@ _Steps only. Never put a key or password in the vault._
 
 1. Install SMS Gateway for Android on a spare team phone with a SIM [[Research Report#^src-52|52]].
 2. Turn on **Local Server**, tap **Start Service**; note the username and password the app shows [[Research Report#^src-52|52]]. Keep them in the server's environment only.
-3. The phone and the API must reach each other: local mode listens on `http://<device_ip>:8080` [[Sources#^src-194|194]], so the Azure server cannot reach it directly. Either use the vendor's cloud relay (`https://api.sms-gate.app/3rdparty/v1`) [[Sources#^src-194|194]] or run the sender from a laptop on the same Wi-Fi (open question).
+3. The phone and the API must reach each other: local mode listens on `http://<device_ip>:8080` [[Sources#^src-194|194]], so the Azure server cannot reach it directly. We use the vendor's cloud relay (`https://api.sms-gate.app/3rdparty/v1`) [[Sources#^src-194|194]]; a laptop on the same Wi-Fi in local mode is the fallback.
 4. Register a webhook for `sms:sent`, `sms:delivered`, `sms:failed` pointing at our API [[Research Report#^src-52|52]].
 
 ## 6. Requests and responses we rely on
@@ -60,7 +60,7 @@ _Steps only. Never put a key or password in the vault._
   - `sms:sent`: `messageId`, `sender`, `recipient`, `simNumber`, `partsCount`, `sentAt`
   - `sms:delivered`: `messageId`, `sender`, `recipient`, `simNumber`, `deliveredAt`
   - `sms:failed`: `messageId`, `sender`, `recipient`, `simNumber`, `reason`, `failedAt`
-- **Webhook signature:** headers `X-Signature` and `X-Timestamp`, HMAC-SHA256 [[Sources#^src-194|194]]. Exact signed string not yet checked.
+- **Webhook signature:** headers `X-Signature` and `X-Timestamp`, HMAC-SHA256 [[Sources#^src-194|194]]: hex digest over the raw request body followed by the `X-Timestamp` value, keyed with the webhook secret [[Sources#^src-228|228]].
 
 ## 7. Failure modes and fallback
 
@@ -68,7 +68,7 @@ _Steps only. Never put a key or password in the vault._
 |---|---|
 | Phone off, no signal, or out of balance | Send fails or no webhook; nudge marked failed; fallback to the **logged mock** (message shown in the demo inbox, labelled simulated) |
 | Webhook delivered twice | Dedupe on `messageId` + event |
-| Number not on the allow-list | Server refuses to send (Proposal) |
+| Number not on the allow-list | Server refuses to send |
 | Judges ask about DLT | Say plainly: demo route only; production uses a DLT-registered provider ([[Compliance Rules Register#CR-11 SMS template registration\|CR-11]], [[Rulebook - TRAI SMS and DLT Rules]]) |
 
 ## 8. Licence and permission
@@ -80,10 +80,10 @@ _The event's terms require permission for third-party APIs and datasets ([[Rules
 
 ## 9. Open questions
 
-- [ ] Owner: local server on the same Wi-Fi as a laptop, or the `api.sms-gate.app` cloud relay (a third party sees message text and numbers)?
-- [ ] Exact string signed for `X-Signature` and how `X-Timestamp` is checked.
-- [ ] Any send-rate limit in the app or Android that affects a demo burst.
-- [ ] Production path: which DLT-registered provider to name in the pitch (research only; not built).
+- [x] Relay or local: the **cloud relay** for the demo; local mode is the fallback (decided 2026-12-06).
+- [x] Signed string: hex HMAC-SHA256 of raw body + `X-Timestamp`, keyed with the webhook secret [[Sources#^src-228|228]]. The vendor example does not check the timestamp's age; replays are absorbed by deduping on `messageId` + event (§7).
+- [x] Send-rate limit: not stated by the vendor; **team task** in [[Build Plan]] §3 (send a 20-message burst during setup and record what happens).
+- [x] Production path for the pitch: a DLT-registered provider such as Fast2SMS, which charges the same rate for every DLT category [[Sources#^src-225|225]]; not built ([[Compliance Rules Register#CR-11 SMS template registration|CR-11]]).
 
 ## Sources
 

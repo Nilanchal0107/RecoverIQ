@@ -1,20 +1,20 @@
 ---
 type: integration
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-05
+updated: 2026-12-06
 tags: [integration]
 ---
 
 # Integration - Payments
 
-> **Status: researching.** Wave 1 research of 2026-12-05 ([[Technical Research Plan]]). Facts below are sourced; anything marked **Proposal** waits for the owner. Not a specification until `locked`.
+> **Status: locked (2026-12-06, wave 5 grilling sitting, [[Decision Log]]).** Owner decisions are recorded below; questions only a teammate or an outsider can answer were moved out under the lock rule in [[Conventions]] §4. Change it only through that section's change process.
 
 ## 1. Snapshot
 
 - **Need:** Payment link + confirmation ([[Research Report#7a. Requirements coverage (Prescribed mode)|R9]], [[Research Report#7a. Requirements coverage (Prescribed mode)|R10]])
 - **Free primary option:** Razorpay test mode + `payment_link.paid` webhook, dedupe on event ID
-- **Fallback:** Cashfree sandbox; mock gateway sending signed webhooks
+- **Fallback:** a second teammate's Razorpay test account; mock gateway sending signed webhooks
 - **Catch:** Public HTTPS needed (no ngrok/localhost); **only 30 payment links per business in test mode** [[Research Report#^src-45|45]]
 - **Evidence:** [[Research Report#^src-44|44]]–[[Research Report#^src-49|49]] · [[Sources#^src-179|179]]
 - **Used by:** [[R09 Payment Collection and Receipt|R9]] · [[R10 Payment Confirmation|R10]]
@@ -28,7 +28,7 @@ tags: [integration]
 
 ## 3. Chosen provider and why
 
-**Razorpay test mode** (candidate from the Research Report; not yet a [[Decision Log]] entry).
+**Razorpay test mode** (decided 2026-12-06, [[Decision Log]]; Cashfree dropped).
 
 - Test mode works "without KYC completion"; live mode needs KYC (24–48 h) [[Research Report#^src-44|44]].
 - `reference_id` must be unique per link, so a retry of "create link" for the same instalment is rejected instead of making a second link [[Research Report#^src-45|45]].
@@ -50,7 +50,7 @@ tags: [integration]
 | Webhook URL | Public URL, ports 80/443 only, TLS 1.2+ | [[Sources#^src-179\|179]] |
 | API rate limit in test mode | Not stated in the pages read | — |
 
-The 30-link cap means the demo cannot create a link for every seeded case. See open questions.
+The 30-link cap means the demo cannot create a link for every seeded case: links are created lazily ([[R09 Payment Collection and Receipt|R9]]-BR2) and expired after use, and a second teammate's test account is the backup.
 
 ## 5. Account, keys and setup steps
 
@@ -59,7 +59,7 @@ _Steps only. Never put a key or password in the vault._
 1. Sign up at Razorpay; stay in **Test Mode** (no KYC needed) [[Research Report#^src-44|44]].
 2. Generate test API keys (they start `rzp_test_`) [[Research Report#^src-44|44]]. Store them as environment variables on the server only.
 3. Dashboard → Webhooks: add the public HTTPS URL of `/webhooks/razorpay`, set a webhook secret, subscribe to `payment_link.paid`, `payment_link.partially_paid`, `payment_link.expired`, `payment_link.cancelled` [[Research Report#^src-46|46]].
-4. During local development use a tunnel that is not on Razorpay's blocked list; Razorpay's docs suggest zrok [[Sources#^src-179|179]].
+4. No tunnel: webhooks point only at the Azure host ([[Integration - Hosting]]); local development replays saved webhook payloads (decided 2026-12-06).
 
 ## 6. Requests and responses we rely on
 
@@ -107,8 +107,8 @@ Response fields we keep: `id` (`plink_…`), `short_url`, `status` (`created`, `
 | Events out of order | Possible [[Sources#^src-179\|179]] | State changes only forward; `paid` is final |
 | Our server slow (> 5 s) or down | Marked timeout; retried for 24 h, then webhook disabled [[Sources#^src-179\|179]] | Return 2xx fast and post in the same request only if it fits; poller reconciles; check webhook health before each demo |
 | Duplicate `reference_id` | Create rejected: "payment link creation with reference ID already attempted" [[Research Report#^src-45\|45]] | Treat as "already created"; look the link up |
-| 30-link test cap reached | Create fails | Open question below |
-| Razorpay unreachable on demo day | — | Fallback: Cashfree sandbox [[Research Report#^src-49\|49]] (not yet researched) or mock gateway that sends the same signed payload |
+| 30-link test cap reached | Create fails | Switch to the second teammate's test account |
+| Razorpay unreachable on demo day | — | Mock gateway that sends the same signed payload, labelled simulated |
 
 ## 8. Licence and permission
 
@@ -119,12 +119,12 @@ _The event's terms require permission for third-party APIs and datasets ([[Rules
 
 ## 9. Open questions
 
-- [ ] **30 payment links per business in test mode** [[Research Report#^src-45|45]]. **Proposal:** create links lazily (only when an agent or nudge actually needs one) and cancel/expire unused ones; check whether cancelled links still count toward the 30 (not stated on the create or cancel pages [[Sources#^src-211|211]][[Sources#^src-212|212]]). Wave 3 adopts lazy creation in [[R09 Payment Collection and Receipt|R9]]-BR2. Each teammate could also hold a separate test account. Owner to decide.
-- [x] Verify the fetch-payment-link endpoint for the reconciliation poller: `GET /v1/payment_links/:id` [[Sources#^src-210|210]] (2026-12-05).
-- [ ] Fetch links by `reference_id`: not stated on the fetch-by-ID page; read the fetch-all page.
-- [ ] Does the test-mode cap or any rate limit apply to webhooks or to the fetch API?
-- [ ] Cashfree sandbox: same facts (link API, webhook signature, limits) for the fallback.
-- [ ] Which tunnel for local development (zrok suggested by Razorpay) versus pointing webhooks only at the Azure host ([[Integration - Hosting]]).
+- [x] 30 payment links per business in test mode [[Research Report#^src-45|45]]: create lazily ([[R09 Payment Collection and Receipt|R9]]-BR2), expire after use, and keep a second teammate's test account as backup. Whether cancelled links still count is not stated; the backup account covers it (decided 2026-12-06).
+- [x] Fetch-payment-link endpoint for the poller: `GET /v1/payment_links/:id` [[Sources#^src-210|210]] (2026-12-05).
+- [x] Fetch links by `reference_id`: `GET /v1/payment_links/` filters on `reference_id` (at most 40 characters) [[Sources#^src-222|222]].
+- [x] Rate limits on webhooks or the fetch API: not stated in the pages read (2026-12-06). The poller runs every 5 minutes ([[R10 Payment Confirmation|R10]]-BR4), so volume is low.
+- [x] Cashfree sandbox: dropped; no second gateway in v1 (decided 2026-12-06).
+- [x] Tunnel: none; webhooks go to the Azure host and local development replays saved payloads (decided 2026-12-06).
 
 ## Sources
 

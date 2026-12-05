@@ -55,6 +55,7 @@ _Number each rule `R08-BR1`, `R08-BR2`, … One rule per line, with exact values
 6. **R08-BR6 What stops nudges** (checked at send time, not only at scheduling, so a payment made an hour ago stops the next message, §5 case 3):
    - `PAID` or `CLOSED`: everything stops; queued steps are `CANCELLED`. Only `PAYMENT_RECEIVED` is sent.
    - Open promise: the cadence pauses until the promise is judged; only `PTP_DUE` is sent ([[R11 Promise-to-Pay and Escalation|R11]]-BR2).
+   - Provisional cash pending its deposit: the cadence pauses ([[R21 Shared Case Record|R21]]-BR4, [[R10 Payment Confirmation|R10]]-BR5; clarified 2026-12-06).
    - Open dispute: everything stops ([[R11 Promise-to-Pay and Escalation|R11]]-BR7, [[Compliance Rules Register#CR-07 Grievance mechanism|CR-07]]).
    - Opt-out (a `STOP` reply on WhatsApp or SMS, the unsubscribe link in email): that channel stops at once; other channels continue. Opted out of every channel enabled for the lender: the case moves to `FIELD` ([[R03 Channel Decision|R3]]-BR3).
    - Case moved to `FIELD`: the cadence stops; `AGENT_ASSIGNED`, `PTP_DUE` and `PAYMENT_RECEIVED` still go.

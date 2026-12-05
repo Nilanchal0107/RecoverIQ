@@ -1,15 +1,15 @@
 ---
 type: customer
 id: P1
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-01
+updated: 2026-12-06
 tags: [customer]
 ---
 
 # P1 Field Recovery Agent
 
-> **Status: researching (drafted by AI, pending teammate review).** Expands the stub copied from [[01 Product Brief#Personas|Product Brief › Personas]] using regulatory texts, Google Play review themes, and industry sources. Design assumptions not yet verified by primary field-agent interviews ([[04 Stress Test]] item #20) are marked explicitly.
+> **Status: locked (2026-12-06, wave 5 grilling sitting, [[Decision Log]]).** Owner decisions are recorded below; questions only a teammate or an outsider can answer were moved out under the lock rule in [[Conventions]] §4. Change it only through that section's change process.
 
 ## 1. Snapshot
 
@@ -78,10 +78,10 @@ Requirements whose draft features in [[01 Product Brief#Features|Product Brief �
 
 ## 8. Open questions
 
-- [ ] Run 3–5 interviews with local NBFC field agents / agency coordinators ([[04 Stress Test]] item #20) to verify daily visit counts (`A9`: 10–20 vs 15–25 job-posting range), current handset RAM/Android OS versions, and whether informal WhatsApp groups are used in Maharashtra field operations.
-- [ ] Confirm with practitioners which call/visit disposition codes and microfinance designated-place flags (`100Y(7)`) belong on mobile screen `S15`/`S17` (feeds [[R05 Agent Mobile App]]).
-- [ ] Confirm owner decision `S2` (`TelephonyProvider` mock vs click-to-call scope) and `OQ-05` (statutory cash-limit section under Income-tax Act 2025) in [[Open Questions]].
-- [ ] Validate Hindi/Marathi UI wording and offline outbox recovery with outside testers before Round 1 freeze (week 6 in [[Research Report#7e. Build order (owner plan, everything working before Round 1)|Research Report §7e]]).
+- [x] Interviews on visit counts, handsets and WhatsApp groups: moved to `OQ-06` in [[Open Questions]], covered by [[Assumptions#AS7 Field practice|AS7]].
+- [x] Disposition codes and designated-place flags on `S15`/`S17`: [[R05 Agent Mobile App|R5]]-BR7 and [[R15 Audit and Compliance|R15]]-BR6; practitioner check moved to `OQ-06` in [[Open Questions]], covered by [[Assumptions#AS7 Field practice|AS7]].
+- [x] `S2` telephony scope: mock bridge in the demo ([[Integration - Telephony]]). `OQ-05` cash-limit section: the 2025 Act's s.186 / s.451 as cited in [[Compliance Rules Register#CR-19 Statutory cash-receipt limit|CR-19]]; the Gazette check stays `OQ-05`.
+- [x] Hindi and Marathi wording with outside testers: native-speaker check `OQ-12` in [[Open Questions]]; tester sessions are a **team task** in [[Build Plan]] §3.
 
 ## Sources
 

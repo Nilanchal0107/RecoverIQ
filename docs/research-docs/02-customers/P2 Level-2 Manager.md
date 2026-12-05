@@ -1,15 +1,15 @@
 ---
 type: customer
 id: P2
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-01
+updated: 2026-12-06
 tags: [customer]
 ---
 
 # P2 Level-2 Manager
 
-> **Status: researching (drafted by AI, pending teammate review).** Expands the stub copied from [[01 Product Brief#Personas|Product Brief › Personas]] using [[Assumptions#AS2 Manager seniority|AS2]] (branch/team manager supervising agents), industry workflow evidence, and compliance obligations. Seniority order vs [[P3 Level-1 Manager|P3]] remains open with the organisers (`Q5` in [[Open Questions]]).
+> **Status: locked (2026-12-06, wave 5 grilling sitting, [[Decision Log]]).** Owner decisions are recorded below; questions only a teammate or an outsider can answer were moved out under the lock rule in [[Conventions]] §4. Change it only through that section's change process.
 
 ## 1. Snapshot
 
@@ -71,10 +71,10 @@ Requirements whose draft features in [[01 Product Brief#Features|Product Brief �
 
 ## 8. Open questions
 
-- [ ] Confirm organiser answer to `Q5` in [[Open Questions]] (whether L2 or L1 is senior; currently governed by [[Assumptions#AS2 Manager seniority|AS2]]).
-- [ ] Interview 2–3 local NBFC branch collections managers ([[04 Stress Test]] item #20) to validate typical span of control (agents/agencies per L2 manager), daily active queue size (~2,000 accounts assumption in [[Research Report#1. Problem decoded|Research Report §1]]), and cash-deposit reconciliation cadence.
-- [ ] Define exact L2 unmasking and channel-override permissions vs [[P3 Level-1 Manager|P3]] in [[R17 Role Permissions]] and [[R03 Channel Decision]].
-- [ ] Confirm what unit cost defaults are needed for branch-level `"cost per recovery"` (`A8` in [[01 Product Brief#Assumptions and open questions|01 Product Brief]], feeds [[R12 Dashboards]]).
+- [x] `Q5` seniority: organiser question, covered by [[Assumptions#AS2 Manager seniority|AS2]].
+- [x] Span of control, queue size, deposit cadence: moved to `OQ-06` in [[Open Questions]], covered by [[Assumptions#AS7 Field practice|AS7]].
+- [x] L2 unmasking and override rights: [[R17 Role Permissions|R17]], [[R03 Channel Decision|R3]]-BR4.
+- [x] Unit costs for branch cost per recovery: demo values in [[R12 Dashboards|R12]]-BR1; product defaults stay `OQ-09`.
 
 ## Sources
 

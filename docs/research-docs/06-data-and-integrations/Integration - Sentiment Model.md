@@ -1,14 +1,14 @@
 ---
 type: integration
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-05
+updated: 2026-12-06
 tags: [integration]
 ---
 
 # Integration - Sentiment Model
 
-> **Status: researching.** Wave 1 research of 2026-12-05 ([[Technical Research Plan]]). Facts below are sourced; anything marked **Proposal** waits for the owner. Not a specification until `locked`.
+> **Status: locked (2026-12-06, wave 5 grilling sitting, [[Decision Log]]).** Owner decisions are recorded below; questions only a teammate or an outsider can answer were moved out under the lock rule in [[Conventions]] §4. Change it only through that section's change process.
 
 ## 1. Snapshot
 
@@ -37,7 +37,7 @@ Two Cardiff NLP checkpoints exist; the [[Decision Log]] names the family, not th
 | Licence | **Not stated** on the card [[Sources#^src-200\|200]] | Not stated [[Sources#^src-201\|201]] |
 | Usage | `transformers` `pipeline("sentiment-analysis", …)` [[Sources#^src-200\|200]] | `tweetnlp.Classifier(…)` [[Sources#^src-201\|201]] |
 
-**Proposal (owner to confirm):** `twitter-xlm-roberta-base-sentiment`, because Hindi is in its training set and it loads with plain `transformers`. Marathi is zero-shot either way.
+**Decided (2026-12-04, [[Decision Log]]):** `twitter-xlm-roberta-base-sentiment`, because Hindi is in its training set and it loads with plain `transformers`. Marathi is zero-shot either way.
 
 MuRIL (Apache-2.0; 17 Indian languages incl. Marathi, trained on transliterated text too) [[Research Report#^src-60|60]] is a base model with no sentiment head: it needs labelled data to fine-tune, so it stays a later option.
 
@@ -81,10 +81,10 @@ _The event's terms require permission for third-party APIs and datasets ([[Rules
 
 ## 9. Open questions
 
-- [ ] Licence of `cardiffnlp/twitter-xlm-roberta-base-sentiment`: check the repo's files and the paper (arXiv 2104.12250); the base XLM-R licence is a separate question.
-- [ ] Owner: which checkpoint (Proposal above).
-- [ ] Build a small labelled test set (Hindi, Marathi, English, Hinglish; team-written, labelled synthetic) to report accuracy honestly.
-- [ ] CPU time per 1,000 notes (with `OQ-02`).
+- [x] Licence: the model's Hugging Face metadata states no licence; the XLM-T code is Apache-2.0 [[Sources#^src-224|224]]. Used in the prototype, credited on the attribution list as "licence not stated" ([[Compliance Rules Register#CR-23 Hackathon originality, IP and third-party attribution|CR-23]]); the keyword-rule fallback ([[R19 Sentiment View|R19]]-BR6) means nothing depends on it. A licensed model for a paid pilot is `OQ-19` in [[Open Questions]] (decided 2026-12-06).
+- [x] Checkpoint: `twitter-xlm-roberta-base-sentiment` (Decision Log, 2026-12-04).
+- [x] Labelled test set (Hindi, Marathi, English, Hinglish; team-written, labelled synthetic): **team task** in [[Build Plan]] §3; no accuracy number is claimed until it exists ([[R24 AI-Driven Approach|R24]]-BR3).
+- [x] CPU time per 1,000 notes: **team task**, measured with the `OQ-02` benchmark.
 
 ## Sources
 

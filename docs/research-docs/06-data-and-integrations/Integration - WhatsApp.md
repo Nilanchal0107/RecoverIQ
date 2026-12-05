@@ -1,14 +1,14 @@
 ---
 type: integration
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-05
+updated: 2026-12-06
 tags: [integration]
 ---
 
 # Integration - WhatsApp
 
-> **Status: researching.** Wave 1 research of 2026-12-05 ([[Technical Research Plan]]). Facts below are sourced; anything marked **Proposal** waits for the owner. Not a specification until `locked`.
+> **Status: locked (2026-12-06, wave 5 grilling sitting, [[Decision Log]]).** Owner decisions are recorded below; questions only a teammate or an outsider can answer were moved out under the lock rule in [[Conventions]] §4. Change it only through that section's change process.
 
 ## 1. Snapshot
 
@@ -27,7 +27,7 @@ tags: [integration]
 
 ## 3. Chosen provider and why
 
-**Meta WhatsApp Cloud API** with the developer test setup (candidate from the Research Report; owner to confirm). It is the only free official route; the get-started flow sends a `hello_world` template from the test setup [[Research Report#^src-50|50]].
+**Meta WhatsApp Cloud API** with the developer test setup (decided 2026-12-06; switch off by default, [[R08 Digital Nudges|R8]]-BR1). It is the only free official route; the get-started flow sends a `hello_world` template from the test setup [[Research Report#^src-50|50]].
 
 **The policy problem.** The WhatsApp Business Messaging Policy (last updated 23 Sep 2026), §4 "Prohibited Organizations and Restrictions on Use", lists "Payday loans, paycheck advances, peer-to-peer lending, debt collection, and bail bonds" [[Sources#^src-195|195]]. Where a lender's factual EMI reminder stops being "debt collection" is not defined on the pages read (`OQ-11`). For the demo this matters less than for a pilot: messages go only to team phones.
 
@@ -56,7 +56,8 @@ _Steps only. Never put a key or password in the vault._
 
 ## 6. Requests and responses we rely on
 
-Not yet copied from Meta's reference pages (send-message endpoint, template message body, status webhook fields). To do before this note can be locked.
+- **Send a template:** `POST /PHONE_NUMBER_ID/messages` with `type=template` and a `template` object (name, language, components) [[Sources#^src-229|229]]. The `components` layout is copied from Meta's template guide when the `UTILITY` template is built.
+- **Status webhook:** `entry.changes.value.statuses[]`, each with `id` (the message's WAMID, matched to the send) and `status` (sent, delivered, read, failed); a failure carries `errors` [[Sources#^src-229|229]]. Dedupe on `id` + `status`.
 
 ## 7. Failure modes and fallback
 
@@ -76,10 +77,10 @@ _The event's terms require permission for third-party APIs and datasets ([[Rules
 
 ## 9. Open questions
 
-- [ ] `OQ-11`: where Meta draws the line between banned debt collection and allowed utility EMI reminders. Still open; the policy text read on 2026-12-05 only lists the category.
-- [ ] Re-confirm the 5-recipient limit and current test-number terms.
-- [ ] Copy the send-template request, response and status-webhook fields from Meta's reference.
-- [ ] Owner: build the live WhatsApp send at all for 21 Dec, or show the mock inbox and explain the policy? **Proposal:** live send to team phones with a utility template if Meta approves it; otherwise mock.
+- [x] `OQ-11` where Meta draws the line: still undrawn; moved to `OQ-11` in [[Open Questions]]. Covered by the switch being off by default ([[R08 Digital Nudges|R8]]-BR1, decided 2026-12-06).
+- [x] 5-recipient limit and test-number terms: shown in the Meta dashboard when the test number is set up; **team task** in [[Build Plan]] §3.
+- [x] Send-template request and status-webhook fields: §6 [[Sources#^src-229|229]].
+- [x] Build the live send: yes, behind the switch; the demo tenant sends only to the test number's verified recipients ([[R08 Digital Nudges|R8]]-BR1, R08-BR8).
 
 ## Sources
 

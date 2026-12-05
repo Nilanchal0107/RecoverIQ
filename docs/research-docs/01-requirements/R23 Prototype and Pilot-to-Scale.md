@@ -2,7 +2,7 @@
 type: quality-requirement
 id: R23
 priority: must
-status: reviewed
+status: locked
 owner: AI
 updated: 2026-12-06
 tags: [requirement]
@@ -42,7 +42,7 @@ _The requirements and features that together deliver this quality._
 
 _What is shown live, what is shown on a slide._
 
-> **Derived by AI on 2026-12-05 from the decided rules; accepted on 2026-12-06; the note stays `reviewed` (see §6).** (Input to [[PRD]] and [[Traceability Matrix]].) Each line checks the proposed rules in §5 and changes when they change. The ID (`R23-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
+> **Derived by AI on 2026-12-05 from the decided rules; accepted when the note was locked on 2026-12-06.** (Input to [[PRD]] and [[Traceability Matrix]].) Each line checks the proposed rules in §5 and changes when they change. The ID (`R23-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
 1. **R23-AC1** (Live) Steps 1, 2, 3, 4, 5 and 9 of the R23-BR1 demo path run live end to end (step 3: the block live, the delivery may show in the demo inbox); steps 6 to 8 run live or from a recording (R23-BR1).
 2. **R23-AC2** (Live) A 90-second cut of the same path exists as the Round 0 video (R23-BR1).
@@ -87,7 +87,7 @@ J1 live demo + rollout slide ([[Research Report#9. Business and impact case|§9]
    - Running: every outbound contact passes the Guard with zero unflagged violations; no sync loss; at least 80 % of agents active each working day.
    - Outcome: promise kept rate and cure rate, treated cases vs the 5 % hold-out ([[R14 Learning Loop|R14]]-BR3), reported with `n` and without a lift claim unless the numbers support one.
    - Cost per recovery ([[R12 Dashboards|R12]]-BR1) against the branch's previous month.
-3. **R23-BR3 Finals deliverable.** Not answerable by research: it waits on `Q6` and `S1` in [[Open Questions]]. Proposal: the owner sends `Q6` to the organisers this week; until they answer, the demo path above is built so that it can also be re-built at the finals from the vault.
+3. **R23-BR3 Finals deliverable.** Not answerable by research: it waits on `Q6` and `S1` in [[Open Questions]]. The owner sends `Q6` to the organisers; until they answer ([[Assumptions#AS8 Finals format|AS8]]), the demo path above is built so that it can also be re-built at the finals from the vault.
 
 ## 6. Open questions
 
@@ -97,8 +97,8 @@ _Anything unanswered. Tick when answered and move the answer into the section ab
   - **Decided 2026-12-06:** accepted: R23-BR1.
 - [x] What does the pilot look like (size, duration, success measure)?
   - **Decided 2026-12-06:** accepted: R23-BR2.
-- [ ] What is the finals deliverable, and may pre-built code be used (organiser question Q6)?
-  - **Open (2026-12-06):** R23-BR3 (blocked on `Q6` / `S1`). The owner sends `Q6` to the organisers.
+- [x] What is the finals deliverable, and may pre-built code be used (organiser question Q6)?
+  - **Moved (2026-12-06):** to `Q6` / `S1` in [[Open Questions]], covered by [[Assumptions#AS8 Finals format|AS8]] (R23-BR3).
 
 Vault-wide questions live in [[Open Questions]].
 

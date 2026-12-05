@@ -1,14 +1,14 @@
 ---
 type: integration
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-05
+updated: 2026-12-06
 tags: [integration]
 ---
 
 # Integration - Hosting
 
-> **Status: researching.** Wave 1 research of 2026-12-05 ([[Technical Research Plan]]). Facts below are sourced; anything marked **Proposal** waits for the owner. Not a specification until `locked`.
+> **Status: locked (2026-12-06, wave 5 grilling sitting, [[Decision Log]]).** Owner decisions are recorded below; questions only a teammate or an outsider can answer were moved out under the lock rule in [[Conventions]] §4. Change it only through that section's change process.
 
 ## 1. Snapshot
 
@@ -56,9 +56,9 @@ Linux pay-as-you-go prices, Central India, USD per hour [[Sources#^src-183|183]]
 _Steps only. Never put a key or password in the vault._
 
 1. Activate Azure for Students with the college email (no card) [[Sources#^src-180|180]].
-2. Check the subscription's **Allowed locations** policy and the B-family vCPU quota for Central India before creating anything (open question).
-3. **Proposal:** create the PostgreSQL Flexible Server B1MS (free tier) in Central India and enable `postgis` [[Sources#^src-180|180]][[Sources#^src-184|184]].
-4. **Proposal:** create one B2ls_v2 Linux VM in Central India, install Docker, run the API and web build with `docker compose`; point a DNS name at it and terminate TLS with a free certificate (reverse proxy not yet chosen).
+2. Check the subscription's **Allowed locations** policy and the B-family vCPU quota for Central India before creating anything ([[Build Plan]] T-01).
+3. Run PostgreSQL with PostGIS in Docker on the VM, in the same `docker compose` file, with a nightly `pg_dump` (decided 2026-12-06; the free managed B1MS is not used).
+4. Create one B2ls_v2 Linux VM in Central India, install Docker, and run the API, web build, PostgreSQL and **Caddy** with `docker compose`. Caddy gets a Let's Encrypt certificate for the team's student domain [[Sources#^src-217|217]] (fallback: a DuckDNS name; the Azure `cloudapp` name is not relied on [[Sources#^src-218|218]][[Sources#^src-219|219]]). Decided 2026-12-06.
 5. Keep secrets in environment files on the VM only.
 6. Set a budget alert on the subscription; stop the VM when not demoing.
 
@@ -72,7 +72,7 @@ Not applicable: we use the Azure portal, not an Azure API.
 |---|---|
 | India regions not allowed on the student subscription | Unknown yet; would conflict with [[Compliance Rules Register#CR-09 Data stored in India\|CR-09]]. Ask before choosing another region |
 | Credit runs out | Subscription cancelled [[Sources#^src-181\|181]]; a teammate's account takes over (redeploy from Compose) |
-| VM down on demo day | Fallback: local `docker compose up` on a laptop; webhooks then need a permitted tunnel ([[Integration - Payments]]) |
+| VM down on demo day | Fallback: local `docker compose up` on a laptop; webhooks are replayed from saved payloads, since no tunnel is used ([[Integration - Payments]]) |
 | 4 GiB too small (API + OSRM) | Run OSRM elsewhere or use PostGIS straight-line distance ([[Integration - Maps and Distance]]) |
 
 ## 8. Licence and permission
@@ -84,12 +84,11 @@ _The event's terms require permission for third-party APIs and datasets ([[Rules
 
 ## 9. Open questions
 
-- [ ] Is **Central India** (or South/West India) allowed on our Azure for Students subscription? No official answer found on 2026-12-05; check the subscription's Allowed locations policy once it exists.
-- [ ] B-family vCPU quota in Central India for the student subscription.
-- [ ] Owner: VM size. **Proposal:** B2ls_v2 (4 GiB, ~3 months on $100) plus the free PostgreSQL B1MS, which covers 21 Dec to the January finals; upgrade only if measured memory is short.
-- [ ] Owner: managed PostgreSQL (free B1MS) vs PostgreSQL in Docker on the VM.
-- [ ] Disk, public IP and egress prices for the chosen setup.
-- [ ] Reverse proxy and TLS certificate for the public HTTPS URL.
+- [x] India region allowed on our subscription, and the B-family quota: readable only inside the subscription. **Team task** in [[Build Plan]] §3 (create the subscription, read Allowed locations and quota). If India is not allowed, stop and ask before choosing a region ([[Compliance Rules Register#CR-09 Data stored in India|CR-09]]).
+- [x] VM size: **B2ls_v2** (4 GiB); upgrade only if measured memory is short (decided 2026-12-06).
+- [x] Database: PostgreSQL + PostGIS **in Docker on the VM**, nightly `pg_dump` (decided 2026-12-06).
+- [x] Disk, public IP and egress prices: **team task**, read from the Azure pricing calculator for this setup when the VM is created, and checked against the credit.
+- [x] Reverse proxy and TLS: **Caddy** with automatic Let's Encrypt on the team's student domain; DuckDNS as fallback (decided 2026-12-06).
 
 ## Sources
 

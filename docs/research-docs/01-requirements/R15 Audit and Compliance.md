@@ -180,7 +180,7 @@ _What a judge can see that proves it works. Each line must be testable._
 5. **R15-AC5** (Test) The application's database user cannot update or delete audit rows (R15-BR4).
 6. **R15-AC6** (Live) The evidence pack for a case, as PDF and JSON, holds every item in R15-BR8 and its chain check passes; an agent cannot export one; each export is itself an audit event (R15-BR8, R15-BR9).
 7. **R15-AC7** (Test) For a microfinance case, a home visit is refused until 2 missed meetings are recorded; each warning in R15-BR7 is shown and logged without blocking (R15-BR6, R15-BR7).
-8. **R15-AC8** (Test) Every bridged call goes through the bridge with the recording notice and stores `retain_until`; the agent never sees the number. **Waits on `S2`** (bridge scope) in [[Open Questions]] (R15-BR5).
+8. **R15-AC8** (Test) Every bridged call goes through the bridge with the recording notice and stores `retain_until`; the agent never sees the number. In the demo the bridge is the mock in [[Integration - Telephony]] (`S2` closed 2026-12-06) (R15-BR5).
 
 ## 11. Open questions
 
