@@ -86,7 +86,7 @@ _The event's terms require permission for third-party APIs and datasets ([[Rules
 
 - [ ] **Pin-code coordinates:** which dataset, and its licence? The data.gov.in "All India Pincode Directory" page returned 403 on 2026-12-05; open it in a browser and record the fields, row count, licence and missing-coordinate rate.
 - [ ] Owner: PostGIS straight-line for v1 and OSRM later (Proposal), or OSRM from the start?
-- [ ] Agent location: base pin-code centroid, or last GPS fix from [[R06 Visit and Location Tracking|R6]]? Wave 2 design question for [[R04 Allocation|R4]].
+- [ ] Agent location: base pin-code centroid, or last GPS fix from [[R06 Visit and Location Tracking|R6]]? Wave 2 design question for [[R04 Allocation|R4]]. Proposal in R04-BR4: home pin-code centroid.
 - [ ] Does the agent app need a map at all offline? OSM policy forbids offline tiles; an offline map would need another tile source.
 
 ## Sources

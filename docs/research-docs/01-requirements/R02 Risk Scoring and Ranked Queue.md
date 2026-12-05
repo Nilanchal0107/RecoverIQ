@@ -4,7 +4,7 @@ id: R02
 priority: must
 status: researching
 owner: AI
-updated: 2026-12-01
+updated: 2026-12-05
 tags: [requirement]
 ---
 
@@ -33,13 +33,32 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R02-BR1`, `R02-BR2`, … One rule per line, with exact values._
 
-_To research._
+> **Proposed by AI on 2026-12-05 (wave 2), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+
+1. **R02-BR1 Meaning.** The score is the case's **risk of not paying without effort**: higher means work it sooner.
+2. **R02-BR2 v1 scorecard (points, total 0–100).** The weights are stored as data (a `ModelVersion`, `E25`), not in code, so [[R14 Learning Loop|R14]] can propose changes.
+
+   | Input | Points |
+   |---|---|
+   | DPD | 1–30 → 10 · 31–60 → 20 · 61–90 → 30 · >90 → 40 |
+   | Bounced EMIs, last 6 months | 5 each, max 15 |
+   | Missed EMIs | 5 each, max 15 |
+   | Broken promises to pay, last 90 days | 10 each, max 20; a kept promise in the same period takes off 10 (not below 0) |
+   | No answered contact in the last 14 days | 10 |
+
+   Reason: these are the behavioural signals in the current plan (§8); DPD carries the most weight because it drives the SMA/NPA tag [[Research Report#^src-5|5]]. The numbers are a starting point for the owner, not sourced.
+3. **R02-BR3 Excluded inputs.** Pin code, city, state, name, gender, language and any other location or identity field are never inputs (proxy-bias risk, [[04 Stress Test]] #20).
+4. **R02-BR4 Bands.** Integer 0–100. **High** ≥ 70, **Medium** 40–69, **Low** < 40. Reason: three bands are what field teams already see from vendors (Mobicule markets High/Medium/Low [[Sources#^src-121|121]]).
+5. **R02-BR5 Reasons.** Each score stores the top 3 contributing inputs (at least 1), each rendered from a fixed template with its number, in the user's language (English, Hindi, Marathi). Examples: "3 EMIs bounced in the last 6 months", "Promise of ₹5,000 due 12 Dec was broken", "No answer for 14 days", "67 days overdue". A reason never mentions place.
+6. **R02-BR6 Recalculation.** A new score row (`E9`, with `model_version_id`) is written when a case is created or updated by intake, a payment is confirmed, a promise is created, kept or broken, a contact attempt gets an outcome, or a visit is logged, and by the nightly DPD-ageing job. History is kept; the case points to the latest row.
+7. **R02-BR7 Queue order.** Score descending, then DPD descending, then overdue amount descending. `PAID` and `CLOSED` cases leave the queue.
+8. **R02-BR8 Model switch.** A v2 model (LightGBM, §8) scores cases only after it is `APPROVED` in [[R14 Learning Loop|R14]] and `OQ-01` clears. If the AI worker fails, the v1 scorecard scores the case and the case shows "scored by rules".
 
 ## 4. States and transitions
 
 _The statuses this function owns and what moves a record between them. Write "Not applicable" if none._
 
-_To research._
+Not applicable. A score is a value with history; model-version states belong to [[R14 Learning Loop|R14]].
 
 ## 5. Edge cases and failures
 
@@ -125,8 +144,11 @@ _To research._
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
 - [ ] Which inputs feed the score, and what weight does each carry in the first version?
+  - **Proposal:** R02-BR1 to R02-BR3.
 - [ ] What is the score scale, and what counts as high versus low?
+  - **Proposal:** R02-BR4.
 - [ ] When is a score recalculated, and how is each reason worded for the user?
+  - **Proposal:** R02-BR5 to R02-BR8.
 
 Vault-wide questions live in [[Open Questions]].
 

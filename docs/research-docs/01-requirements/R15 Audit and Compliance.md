@@ -4,7 +4,7 @@ id: R15
 priority: must
 status: researching
 owner: AI
-updated: 2026-12-01
+updated: 2026-12-05
 tags: [requirement]
 ---
 
@@ -33,13 +33,47 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R15-BR1`, `R15-BR2`, … One rule per line, with exact values._
 
-_To research._
+> **Proposed by AI on 2026-12-05 (wave 2), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+
+**What is logged**
+
+1. **R15-BR1 Logged actions.** One audit event per: every state-changing command (all writes in [[04 API & Data Brief#Entities (key fields)|04 API & Data Brief]] › Operations, including each change in a sync push and each scheduler job's changes); every login, failed login, logout and device registration or revoke; every Compliance Guard decision on an outbound contact, `ALLOW` and `BLOCK`; every unmask, with its reason; every evidence-pack or audit export; every rule, role or channel change. Plain reads of masked data are not logged. Reason: covers what [[Compliance Rules Register#CR-10 Masking, logs and breach reporting|CR-10]] asks for without logging every page view.
+2. **R15-BR2 Entry fields.** `seq`, `lender_id`, `real_time` (server, UTC), `device_time` and `gps_time` (mobile actions), `simulated_time` (demo only, [[04 Stress Test]] #10), `actor_id`, `actor_role`, `device_id`, `action`, `entity`, `entity_id`, `result` (`OK`, `BLOCKED`, `FLAGGED`, `REJECTED`), `rule_ids[]`, `reason`, `payload` (the change as JSON, holding IDs and masked values only, never raw PII), `payload_hash`, `prev_hash`, `hash`.
+3. **R15-BR3 Chain.** One hash chain per lender. `hash = SHA-256(prev_hash ‖ payload_hash ‖ seq)` (`E22`). The event is written in the same database transaction as the change it records, and appends to one lender's chain are serialised with a transaction-level advisory lock, which PostgreSQL releases automatically at the end of the transaction [[Sources#^src-206|206]]. One chain per lender keeps lenders isolated and exportable ([[Compliance Rules Register#CR-24 RBI outsourcing due-diligence and exit portability|CR-24]]) and spreads the write load ([[04 Stress Test]] scale test).
+4. **R15-BR4 Append-only.** The application's database user may only insert and read audit rows. A purge (retention, [[Compliance Rules Register#CR-21 DPDP purpose notice, erasure and 90-day rights SLA|CR-21]]) replaces `payload` with a tombstone and keeps `payload_hash`, so verification still passes.
+
+**Blocks and warnings**
+
+5. **R15-BR5 Hard blocks.** Refused online, refused on the phone when offline, and if it happened anyway it is accepted on sync as `FLAGGED_VIOLATION` with an escalation to the L2 manager:
+   - contact outside the window, unless a consented borrower request is logged ([[Compliance Rules Register#CR-01 Contact window|CR-01]]);
+   - a first visit before `visitable_from` ([[Compliance Rules Register#CR-03 Pre-visit notice|CR-03]]), or any first contact before the agent notice ([[Compliance Rules Register#CR-20 Digital-lending pre-contact agent disclosure and data minimisation|CR-20]]);
+   - allocation to an agent who fails the certificate rule ([[Compliance Rules Register#CR-04 Certified agents only|CR-04]]);
+   - a call that does not go through the bridge with the recording notice ([[Compliance Rules Register#CR-02 Call recording and retention|CR-02]]);
+   - cash at or above the limit ([[Compliance Rules Register#CR-19 Statutory cash-receipt limit|CR-19]]);
+   - an outbound message that is not an approved template, or that breaks the per-borrower cap, counted across all loans and channels ([[Compliance Rules Register#CR-06 No harsh methods|CR-06]]). Proposed default caps: 3 per borrower per day, 10 per week, editable per portfolio (the law sets no number, [[Compliance Rules Register#CR-06 No harsh methods|CR-06]]);
+   - a nudge while a dispute is open ([[Compliance Rules Register#CR-07 Grievance mechanism|CR-07]], [[Assumptions#AS5 Promise-to-pay routing|AS5]]);
+   - WhatsApp without opt-in or with the channel switched off ([[Compliance Rules Register#CR-12 WhatsApp debt-collection ban|CR-12]]); in the prototype, an SMS to a number off the team allow-list ([[Compliance Rules Register#CR-11 SMS template registration|CR-11]]);
+   - for microfinance, R15-BR6.
+6. **R15-BR6 Microfinance gate (`OQ-16`).** For a portfolio with product `MFI`, a home or workplace visit is blocked until the borrower has missed **2** successive meetings at the designated place ([[Compliance Rules Register#CR-14 Microfinance designated-place collection|CR-14]]); the agent records attendance at each meeting.
+7. **R15-BR7 Warnings** (allowed, shown, logged): certificate grace ending within 30 days; poor GPS accuracy or a visit far from the pin-code centroid ([[R06 Visit and Location Tracking|R6]]); GPS time and phone time disagree; the next contact would reach a cap; the case is in a state with an anti-coercion law ([[Compliance Rules Register#CR-18 State coercive-recovery overlays|CR-18]]), shown as a banner to the agent and manager.
+
+**Evidence pack**
+
+8. **R15-BR8 Contents.** For one case: case header (masked borrower, loan, lender, DPD history); allocation history with the result of each eligibility check; every contact attempt with time, channel, template, Guard result and rule; pre-visit notice sent time and delivery status; visits with GPS, accuracy, time check and flags; calls with time, duration and recording reference and `retain_until` (not the audio); notes and transcripts; promises; payments with gateway IDs and receipts; disputes and escalations; and the chain-verification result for the case's events, with the hashes needed to re-check them. Formats: PDF to read, JSON to check by machine ([[Compliance Rules Register#CR-24 RBI outsourcing due-diligence and exit portability|CR-24]]).
+9. **R15-BR9 Who may export.** L2 (own branch), L1 (region), Executive (whole lender, masked only), following [[04 API & Data Brief#Auth and roles|04 API & Data Brief › Auth and roles]]; agents may not. Every export is itself an audit event. No unmasked pack in v1.
+
+**Candidate additions (`OQ-16`)**
+
+10. **R15-BR10 v1 depth.** [[Compliance Rules Register#CR-14 Microfinance designated-place collection|CR-14]]: in v1, as R15-BR6 (one counter and one check; the seed data already has an MFI portfolio, [[04 API & Data Brief#Entities (key fields)|04 API & Data Brief]] › Seed). [[Compliance Rules Register#CR-13 Published recovery agency list|CR-13]]: in v1 as an agency master table with a CSV export and a reminder when a change is 7 days old; no public web feed. [[Compliance Rules Register#CR-18 State coercive-recovery overlays|CR-18]]: in v1 as a state tag and warning (R15-BR7); no extra blocks beyond [[Compliance Rules Register#CR-06 No harsh methods|CR-06]], which already applies everywhere.
 
 ## 4. States and transitions
 
 _The statuses this function owns and what moves a record between them. Write "Not applicable" if none._
 
-_To research._
+Proposed (see the banner in §3).
+- **Guard decision** (on `ContactAttempt`, `E11`): `ALLOW` or `BLOCK` at send time; a late offline action becomes `FLAGGED_VIOLATION` on sync, which opens an `Escalation` (`E20`, cause `LATE_VIOLATION`).
+- **Recording** (`E27`): `KEPT → PURGED` when `retain_until` passes (tombstone); `KEPT → HELD` when `legal_hold` is set, back to `KEPT` when it is cleared.
+- **Audit payload** (`E22`): `STORED → TOMBSTONED` (payload replaced, hash kept).
 
 ## 5. Edge cases and failures
 
@@ -148,9 +182,13 @@ _To research._
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
 - [ ] Which actions are logged, and what does each log entry contain?
+  - **Proposal:** R15-BR1 to R15-BR4.
 - [ ] Which rules are hard blocks and which are warnings?
+  - **Proposal:** R15-BR5 to R15-BR7.
 - [ ] What goes into an evidence pack, and who may export it?
+  - **Proposal:** R15-BR8, R15-BR9.
 - [ ] Which candidate research additions (CR-13 7-day agency list export, CR-14 MFI designated-place miss tracking, CR-18 state coercive overlays) belong in R15 v1 vs later rollout?
+  - **Proposal:** R15-BR10 (answers `OQ-16` for [[R04 Allocation|R4]] too).
 
 Vault-wide questions live in [[Open Questions]].
 

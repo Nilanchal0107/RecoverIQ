@@ -4,7 +4,7 @@ id: R17
 priority: must
 status: researching
 owner: AI
-updated: 2026-12-01
+updated: 2026-12-05
 tags: [requirement]
 ---
 
@@ -35,13 +35,26 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R17-BR1`, `R17-BR2`, … One rule per line, with exact values._
 
-_To research._
+> **Proposed by AI on 2026-12-05 (wave 2), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+
+1. **R17-BR1 Roles.** Four business roles: `AGENT`, `L2`, `L1`, `EXEC`, ranked by a configurable number (default `AGENT 1 < L2 2 < L1 3 < EXEC 4`, [[Assumptions#AS2 Manager seniority|AS2]]). Code checks the rank and the named permission, never the role name, so the opposite answer to `Q5` is a config change.
+2. **R17-BR2 Matrix.** Adopt [[04 API & Data Brief#Auth and roles|04 API & Data Brief › Auth and roles]] as the base, plus:
+   - Import accounts (`O26`): L2 and L1.
+   - Demo seeding and simulated time (`O43`, `O44`): L1 only, demo mode only.
+   - Users and org units (R17-BR5): L1 and EXEC.
+   - Agents see their own progress and their own leaderboard row; the full leaderboard view waits for [[R13 Agent Leaderboard|R13]] (wave 4).
+   - EXEC is read-only everywhere: no unmasking, no case actions.
+   - Nobody's role allows a raw phone number on the phone app; agents call only through the bridge ([[Compliance Rules Register#CR-10 Masking, logs and breach reporting|CR-10]]).
+3. **R17-BR3 Data scope.** AGENT: cases with an `ACTIVE` allocation to them, plus read-only copies they hold of cases reassigned while offline ([[R04 Allocation|R4]]-BR13). L2: cases whose pin code belongs to their branch ([[R04 Allocation|R4]]-BR2). L1: every branch under their region. EXEC: the whole lender. No role sees another lender's data. The org tree is Lender → Region → Branch (`E3`).
+4. **R17-BR4 Enforcement.** Every endpoint checks permission and scope on the server; out of scope returns `403` and is not logged as an audit event unless it is an unmask or export attempt ([[R15 Audit and Compliance|R15]]-BR1).
+5. **R17-BR5 Who manages users.** L1 creates, deactivates and edits agents and L2 managers in their region; EXEC does the same for L1 managers. Nobody can grant a role ranked at or above their own. A one-time platform setup account creates each lender's first EXEC user and is then disabled. Every change is an audit event. Reason: least privilege along the [[Assumptions#AS2 Manager seniority|AS2]] hierarchy; no fifth role appears in the demo (the `ADMIN` value in `E4` becomes the setup account only).
+6. **R17-BR6 Sessions.** Web: access token 15 min, refresh 12 h. Agent: OTP only when a device is first registered, then a device PIN; one active device per agent (`E4`); refresh 30 days while the device stays registered, so agents are not logged out mid-shift ([[Field App Review Themes]]). Revoking a device follows the `OQ-17` proposal in [[Integration - Offline Sync#9. Open questions]]. Token lifetimes are a starting point, not sourced.
 
 ## 4. States and transitions
 
 _The statuses this function owns and what moves a record between them. Write "Not applicable" if none._
 
-_To research._
+Proposed (see the banner in §3). User: `ACTIVE ↔ DEACTIVATED` (by L1 or EXEC per R17-BR5). Agent device: `REGISTERED → REVOKED` (lost phone, new device, or deactivation).
 
 ## 5. Edge cases and failures
 
@@ -124,8 +137,11 @@ _To research._
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
 - [ ] What can each of the four roles see and do (the full matrix)?
+  - **Proposal:** R17-BR1, R17-BR2, R17-BR4, R17-BR6.
 - [ ] What data scope does each role have (own cases, branch, region, all)?
+  - **Proposal:** R17-BR3.
 - [ ] Who creates users and changes roles?
+  - **Proposal:** R17-BR5.
 
 Vault-wide questions live in [[Open Questions]].
 

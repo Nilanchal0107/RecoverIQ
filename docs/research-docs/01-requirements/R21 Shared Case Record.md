@@ -4,7 +4,7 @@ id: R21
 priority: must
 status: researching
 owner: AI
-updated: 2026-12-01
+updated: 2026-12-05
 tags: [requirement]
 ---
 
@@ -57,7 +57,48 @@ One `case` row is the truth; status changes only through server commands; app an
 
 **In the demo:** Real
 
-**Options considered:** _To research._
+**Proposed rules (AI, 2026-12-05, wave 2; not decided).** They answer §6. The owner accepts, changes or rejects each; do not build from them before that ([[Technical Research Plan#Method|method]]).
+
+*Statuses and who changes them*
+
+1. **R21-BR1 Statuses** (`E8`): `OPEN`, `IN_PROGRESS`, `PTP`, `DISPUTED`, `PAID`, `CLOSED`. Status changes only by server command; no screen edits it directly.
+2. **R21-BR2 Transitions.**
+
+   | From → to | Caused by | Who |
+   |---|---|---|
+   | (new) → `OPEN` | Intake creates the case ([[R01 Case Intake\|R1]]) | System |
+   | `OPEN` → `IN_PROGRESS` | First delivered nudge, answered call or logged visit | System |
+   | `OPEN`/`IN_PROGRESS` → `PTP` | Promise recorded | Agent (sync) or L2 |
+   | `PTP` → `IN_PROGRESS` | Promise broken or cancelled ([[R11 Promise-to-Pay and Escalation\|R11]]) | System job, L2 |
+   | any open status → `DISPUTED` | Dispute raised | Agent (sync) or L2 |
+   | `DISPUTED` → status before it | Dispute resolved | Dispute owner ([[Assumptions#AS5 Promise-to-pay routing|AS5]]) |
+   | any open status → `PAID` | Confirmed payments cover the overdue amount (webhook, poll or cash deposit confirmation, [[R10 Payment Confirmation\|R10]]) | System only |
+   | any open status → `CLOSED` | `CURED_PER_LENDER_FILE` ([[R01 Case Intake\|R1]]-BR6), or `SETTLED` / `WRITTEN_OFF` | System; L1 for settled or written off |
+   | `PAID`/`CLOSED` → `OPEN` | A later import shows the account overdue again (R21-BR6) | System |
+
+3. **R21-BR3 Partial payment.** A confirmed payment below the overdue amount leaves the status unchanged and lowers the overdue amount; a promise becomes `PARTIALLY_KEPT` ([[R11 Promise-to-Pay and Escalation|R11]]).
+4. **R21-BR4 Cash.** A provisional cash payment does not change status; it pauses nudges until deposit is confirmed ([[R10 Payment Confirmation|R10]]).
+5. **R21-BR5 Precedence.** `PAID` and `CLOSED` are never left by an agent or manager action; only R21-BR6 reopens them.
+6. **R21-BR6 Reopen, not duplicate.** An account that becomes overdue again reopens its one case (`OPEN`, new DPD, history kept), so there is never a second case per account ([[Original-Problem-Statement]]). This makes `E8`'s constraint "one case per account", not "one open case per account".
+
+*Speed across sessions*
+
+7. **R21-BR7 Web.** Every status change publishes an event after its transaction commits; web sessions showing the case receive it over SSE (`O10`) and update without reload. Target: visible within **2 s** of commit, and webhook → `PAID` visible within 5 s end to end ([[03 Technical Brief#Non-functional requirements|03 Technical Brief]]).
+8. **R21-BR8 Mobile.** The app pulls changes when it opens, when the network returns, after every push, every **60 s** while open and online, and on pull-to-refresh; background sync is best effort only ([[Research Report#^src-82|82]]). The worklist shows "Last synced hh:mm".
+
+*Two people at once*
+
+9. **R21-BR9 Manager edits.** Every write carries the case `version`; a stale write gets `409`, and the screen reloads and shows what changed. Two managers reassigning at once: the second gets `409`.
+10. **R21-BR10 System wins.** System transitions (payment confirmed, promise broken) always apply and bump the version, so a manager's pending edit then gets `409`.
+11. **R21-BR11 Offline agent actions.** Visits, notes, promises, cash and contact records from the phone are append-only events, applied once each (idempotency key) and in the order they happened. They never overwrite case fields. If the status change an event implies is no longer allowed when it arrives (for example a promise recorded offline after the case became `PAID`), the event is stored in the timeline and the status stays. A push for a case reassigned meanwhile follows [[R04 Allocation|R4]]-BR13. Per-field mobile conflict detail belongs to [[R07 Offline Capability|R7]] (wave 3).
+
+**Options considered:**
+
+1. **SSE for web + pull sync for mobile, fed by PostgreSQL `NOTIFY` (proposed):** FastAPI has built-in SSE (`fastapi.sse.EventSourceResponse`, added in 0.135.0, with a keep-alive ping every 15 s and `Last-Event-ID` resume) [[Sources#^src-207|207]]. `NOTIFY` delivers only after the sending transaction commits, so a session never sees an uncommitted status; payloads must stay under 8000 bytes, so the event carries only `case_id`, `status` and `version` [[Sources#^src-205|205]].
+   - *Pros:* one extra library-free endpoint; works through the same API process; no new service.
+   - *Cons:* SSE is one-way (fine: writes go through normal commands); the app still relies on polling when in the foreground.
+2. **Polling only (web every few seconds):** simplest, but slower and heavier on the small VM, and misses the 5 s target only narrowly at best.
+3. **WebSockets or a push service (FCM):** two-way or real-time on phones, but adds a protocol or an outside service for no requirement we have.
 
 **Decision:** not yet recorded in [[Decision Log]].
 
@@ -66,8 +107,11 @@ One `case` row is the truth; status changes only through server commands; app an
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
 - [ ] What are the case statuses, and who or what may change each?
+  - **Proposal:** R21-BR1 to R21-BR6 (§5).
 - [ ] How quickly must a change appear in other sessions?
+  - **Proposal:** R21-BR7, R21-BR8 and option 1 (§5).
 - [ ] What happens when two people act on the same case at once?
+  - **Proposal:** R21-BR9 to R21-BR11 (§5).
 
 Vault-wide questions live in [[Open Questions]].
 

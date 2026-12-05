@@ -78,7 +78,7 @@ _The event's terms require permission for third-party APIs and datasets ([[Rules
 ## 9. Open questions
 
 - [ ] Owner: how many cases, agents and branches, and which states (Maharashtra only, or several)?
-- [ ] The synthetic-label rule: where exactly it shows (each screen, each export, each record field `is_synthetic`). Decide with [[R01 Case Intake|R1]].
+- [ ] The synthetic-label rule: where exactly it shows (each screen, each export, each record field `is_synthetic`). Decide with [[R01 Case Intake|R1]]. Proposal in R01-BR9 (wave 2).
 - [ ] Which pin-code directory (shared with [[Integration - Maps and Distance]]).
 - [ ] What payment-history patterns to simulate so the risk score and learning loop have something to learn ([[R02 Risk Scoring and Ranked Queue|R2]], [[R14 Learning Loop|R14]]).
 

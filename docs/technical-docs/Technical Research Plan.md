@@ -53,6 +53,8 @@ Fill sections 2–9 of each integration note. These are mostly facts, so they mo
 
 R1, R2, R4, R15, R17, R21 · feeds docs 6 (data model), 7 (state machines), 8 (business rules), 9 (permissions), 5 (architecture).
 
+**Progress (2026-12-05):** proposals written for all 20 open questions. Each note now has numbered draft rules (`R01-BR1` …, `R21-BR1` …) under a "Proposed, not decided" banner, and each open question points to the rules that answer it. Sources 205–207 added; new `OQ-18` (RBI DPD counting) and a proposal for `OQ-16`. **Next:** the owner decides the batch in one sitting, starting with the choices that shape the data model: account and borrower keys (R01-BR1–2), reopen-not-duplicate (R21-BR6), score scale and weights (R02-BR2–4), pin-code ownership by branch (R04-BR2), one audit chain per lender (R15-BR3), and who manages users (R17-BR5). Numbers marked "a starting point, not sourced" (weights, capacity 25, caps 3/day and 10/week, token lifetimes) are the ones most worth checking against field interviews (`OQ-06`).
+
 ### Wave 3: field and money R-notes (7–9 Dec)
 
 R5, R6, R7, R9, R10, R11, R16 · feeds docs 7, 8, 12 (offline sync), 13 (integration specs), 14 (NFRs).

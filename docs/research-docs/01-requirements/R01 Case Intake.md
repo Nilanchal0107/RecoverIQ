@@ -4,7 +4,7 @@ id: R01
 priority: must
 status: researching
 owner: AI
-updated: 2026-12-01
+updated: 2026-12-05
 tags: [requirement]
 ---
 
@@ -35,13 +35,23 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R01-BR1`, `R01-BR2`, … One rule per line, with exact values._
 
-_To research._
+> **Proposed by AI on 2026-12-05 (wave 2), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+
+1. **R01-BR1 Account key.** An account is identified by `(lender_id, loan_account_no)`; that pair is unique (`E7` in [[04 API & Data Brief#Entities (key fields)|04 API & Data Brief]]). Each account has exactly one case for its whole life (see [[R21 Shared Case Record|R21]]-BR6 on reopening).
+2. **R01-BR2 Borrower key.** Within one lender, rows with the same phone number (matched on `phone_bidx`) attach to one `Borrower`, so a borrower with several loans has several cases but one person record. Contact caps then count per borrower, as [[Compliance Rules Register#CR-06 No harsh methods|CR-06]] requires. Records are never matched across lenders (tenant isolation, [[Compliance Rules Register#CR-24 RBI outsourcing due-diligence and exit portability|CR-24]]).
+3. **R01-BR3 Required columns:** `loan_account_no`, `portfolio_code`, `borrower_name`, `phone`, `pincode`, `state`, `emi_amount`, `overdue_principal`, `overdue_interest`, `oldest_unpaid_due_date`. **Optional:** `email`, `address`, `city`, `preferred_language` (default: the lender's default language), `penal_charges` and `penal_reason` (default 0; kept separate and never added to principal or interest, [[Compliance Rules Register#CR-16 Penal charge transparency and no capitalisation|CR-16]]), `outstanding_total`, `missed_emis`, `bounce_count`. Reason: these are the fields the score ([[R02 Risk Scoring and Ranked Queue|R2]]), allocation ([[R04 Allocation|R4]]), nudges and DPD need; everything else can be added later.
+4. **R01-BR4 DPD and bucket.** `dpd = as_of_date − oldest_unpaid_due_date` in whole days, where `as_of_date` is the batch's as-of date (default: upload date, India time). Bucket: `0` current, `1–30` SMA-0, `31–60` SMA-1, `61–90` SMA-2, `>90` NPA [[Research Report#^src-5|5]]. A nightly job ages DPD between imports. The exact RBI day-count convention is not yet verified (`OQ-18` in [[Open Questions]]).
+5. **R01-BR5 Re-import.** A row whose key exists updates the account fields, recomputes DPD and bucket, and keeps the case's ID, owner, history and status. An identical row changes nothing. Each batch writes one audit event with its counts.
+6. **R01-BR6 No longer overdue.** A row with `overdue_principal + overdue_interest + penal_charges = 0` moves an open case to `CLOSED` with reason `CURED_PER_LENDER_FILE`, never to `PAID` (only a confirmed payment sets `PAID`, [[R10 Payment Confirmation|R10]]). If the case has a provisional cash payment or an open dispute, it is not closed; it is flagged for the L2 manager instead. An account **missing** from a file is left unchanged, because files may be partial.
+7. **R01-BR7 Duplicate keys inside one file.** Every row of a key that appears more than once in the same file is rejected with the error `DUPLICATE_KEY_IN_FILE`; no row is silently chosen.
+8. **R01-BR8 Limits and parsing.** One file at most 10 MB and 50,000 rows; UTF-8 (a BOM is accepted); CSV or JSON. A missing required header rejects the whole file (`400`); any other error rejects only that row, with its row number and reason. Reason: a one-branch pilot ([[P6 Lender as Buyer|P6]]) and the 2,000-case demo are far below this, and the cap protects the small VM ([[Integration - Hosting]]).
+9. **R01-BR9 Synthetic data.** In the prototype every batch must be marked synthetic; each imported row stores `is_synthetic = true`, and every screen and export that shows it carries a "Synthetic data" badge ([[Assumptions#AS6 Data|AS6]], [[Integration - Seed Data]]). The seed generator writes through this same import path.
 
 ## 4. States and transitions
 
 _The statuses this function owns and what moves a record between them. Write "Not applicable" if none._
 
-_To research._
+Proposed (see the banner in §3). An import batch moves `UPLOADED → VALIDATING → COMPLETED` (with counts `created`, `updated`, `closed`, `rejected[]`) or `UPLOADED → VALIDATING → FAILED` (whole-file error, nothing written). Case statuses are owned by [[R21 Shared Case Record|R21]].
 
 ## 5. Edge cases and failures
 
@@ -125,9 +135,14 @@ _To research._
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
 - [ ] Which columns must an intake file contain, and which are optional?
+  - **Proposal:** R01-BR3.
 - [ ] What uniquely identifies an account when one borrower has several loans, or two lenders upload?
+  - **Proposal:** R01-BR1, R01-BR2, R01-BR7.
 - [ ] What happens to an existing case when a re-import shows the account is no longer overdue?
+  - **Proposal:** R01-BR5, R01-BR6.
 - [ ] What is the maximum file size or row count allowed per intake batch?
+  - **Proposal:** R01-BR8.
+- [ ] Fact to verify: how RBI counts DPD (day-end processing) and when an NPA account may be upgraded (`OQ-18` in [[Open Questions]]). The 12 Nov 2021 IRACP clarification circular could not be opened on 2026-12-05.
 
 Vault-wide questions live in [[Open Questions]].
 

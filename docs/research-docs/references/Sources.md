@@ -118,6 +118,9 @@ Format: `- **101** Title. Publisher, date. URL. Fetched YYYY-MM-DD. ^src-101`
 - **202** API pricing (₹100 free credit on sign-up; speech-to-text ₹0.49/min pay as you go). Sarvam AI. https://sarvam.ai/api-pricing. Fetched 2026-12-05. ^src-202
 - **203** Faker repository (MIT) and `en_IN` address provider source (`postcode` random 6 digits; `pincode_in_state`; city list with no state mapping). joke2k/faker. https://github.com/joke2k/faker · https://github.com/joke2k/faker/blob/master/faker/providers/address/en_IN/__init__.py. Fetched 2026-12-05. ^src-203
 - **204** Check vCPU quotas (quota per subscription, per region, per VM family). Microsoft Learn, 2026-01-16. https://learn.microsoft.com/en-us/azure/virtual-machines/linux/quotas. Fetched 2026-12-05. ^src-204
+- **205** NOTIFY (delivered only after the transaction commits; payload shorter than 8000 bytes by default; identical payloads in one transaction folded; 8 GB queue). PostgreSQL 19 documentation. https://www.postgresql.org/docs/current/sql-notify.html. Fetched 2026-12-05. ^src-205
+- **206** Explicit Locking §13.3.5 Advisory Locks (transaction-level locks released automatically at the end of the transaction). PostgreSQL 19 documentation. https://www.postgresql.org/docs/current/explicit-locking.html. Fetched 2026-12-05. ^src-206
+- **207** Server-Sent Events (`fastapi.sse.EventSourceResponse`, `ServerSentEvent`; "Added in FastAPI 0.135.0"; keep-alive ping every 15 s; `Last-Event-ID` resume). FastAPI. https://fastapi.tiangolo.com/tutorial/server-sent-events/. Fetched 2026-12-05. ^src-207
 
 ## Files kept in this folder
 
