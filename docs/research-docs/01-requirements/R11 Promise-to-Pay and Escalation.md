@@ -4,7 +4,7 @@ id: R11
 priority: must
 status: researching
 owner: AI
-updated: 2026-12-01
+updated: 2026-12-05
 tags: [requirement]
 ---
 
@@ -35,13 +35,36 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R11-BR1`, `R11-BR2`, … One rule per line, with exact values._
 
-_To research._
+> **Proposed by AI on 2026-12-05 (wave 3), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+
+1. **R11-BR1 Recording a promise.** Amount from ₹1 up to the overdue amount; due date from today to **30 days** ahead (a starting point, not sourced); the borrower's words optional. One open promise per case: a new one cancels the open one (`CANCELLED`, reason "replaced").
+2. **R11-BR2 What counts.** Only `CONFIRMED` payments ([[R10 Payment Confirmation|R10]]-BR1) made between the promise's creation and its deadline (due date + grace). Grace: until **23:59 India time of the day after the due date** (a starting point, not sourced). A provisional cash payment does not count yet, but while one is pending the promise is not judged ([[R10 Payment Confirmation|R10]]-BR5): it waits for the deposit, so nobody is escalated for an unconfirmed payment (§5).
+3. **R11-BR3 Kept, partially kept, broken.** `KEPT` as soon as counted payments reach **99 %** of the promised amount (the 1 % absorbs rounding, a starting point, not sourced). At the deadline: `PARTIALLY_KEPT` if some but less than 99 % was paid; `BROKEN` if nothing was paid. `PAID` on the case also keeps the promise.
+4. **R11-BR4 Breach job.** Runs every **hour** (`O35`) and judges promises past their deadline. In the demo it uses `simulated_time` and logs both times ([[R15 Audit and Compliance|R15]]-BR2, [[04 Stress Test]] #10).
+5. **R11-BR5 Next action after a broken promise.** Case `PTP → IN_PROGRESS` ([[R21 Shared Case Record|R21]]-BR2), and a task to the allocated agent: call within **1 day**, then visit if unreached. A **second** broken promise on the case within **60 days** also escalates to the L2 manager with the next action "review the case" (reallocate, restructure referral, or legal per lender policy). Partially kept: the agent's task is to follow up on the rest; no escalation. The agent's 1-day task not done → escalates to L2. All numbers a starting point, not sourced.
+6. **R11-BR6 Escalation ageing.** An escalation not actioned by L2 within **3 days** moves to the L1 manager (a starting point, not sourced). Each escalation carries its reason, next action, owner and due time.
+7. **R11-BR7 Disputes pause contact.** While a dispute is open, nudges stop ([[Compliance Rules Register#CR-07 Grievance mechanism|CR-07]], [[Assumptions#AS5 Promise-to-pay routing|AS5]]); calls and visits stay allowed with a "Dispute open" banner, except for `AGENT_CONDUCT`, where the case's agent may not contact the borrower until it is resolved. The case is `DISPUTED` ([[R21 Shared Case Record|R21]]-BR2).
+8. **R11-BR8 Dispute types and owners** (owner is a per-lender setting, [[Assumptions#AS5 Promise-to-pay routing|AS5]]):
+
+   | Type | Example | Default owner |
+   |---|---|---|
+   | `PAID_CLAIM` | "I already paid" | L2 of the branch; checks the ledger and the poller ([[R10 Payment Confirmation\|R10]]-BR4) |
+   | `AMOUNT_WRONG` | charges or penal amount questioned ([[Compliance Rules Register#CR-16 Penal charge transparency and no capitalisation\|CR-16]]) | L2 of the branch |
+   | `NOT_MY_LOAN` | identity mix-up or suspected fraud | L1 of the region |
+   | `AGENT_CONDUCT` | complaint about the agent ([[Compliance Rules Register#CR-06 No harsh methods\|CR-06]]) | L1 of the region, so the agent's own manager does not judge it alone |
+   | `OTHER` | free text | L2 of the branch |
+
+   Target: resolve within **7 days**; open longer escalates one level (a starting point, not sourced). A resolution records the outcome and a note, and returns the case to its earlier status ([[R21 Shared Case Record|R21]]-BR2).
 
 ## 4. States and transitions
 
 _The statuses this function owns and what moves a record between them. Write "Not applicable" if none._
 
-_To research._
+Proposed (see the banner in §3).
+
+- Promise: `CREATED → KEPT | PARTIALLY_KEPT | BROKEN | CANCELLED` (R11-BR1 to R11-BR3). `KEPT` can come before the deadline; the others only at it, except `CANCELLED`.
+- Escalation: `OPEN → ACTIONED → CLOSED`; `OPEN` past its due time moves up one level (R11-BR6).
+- Dispute: `OPEN → RESOLVED_FOR_BORROWER | RESOLVED_FOR_LENDER` (R11-BR8).
 
 ## 5. Edge cases and failures
 
@@ -123,8 +146,11 @@ _To research._
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
 - [ ] What makes a promise kept, partially kept or broken (grace period, amount tolerance)?
+  - **Proposal:** R11-BR2, R11-BR3.
 - [ ] What is the next action after a broken promise, and when does it escalate, and to whom?
+  - **Proposal:** R11-BR5, R11-BR6.
 - [ ] Which dispute types exist, and who owns each?
+  - **Proposal:** R11-BR7, R11-BR8.
 
 Vault-wide questions live in [[Open Questions]].
 

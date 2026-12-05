@@ -4,7 +4,7 @@ id: R06
 priority: must
 status: researching
 owner: AI
-updated: 2026-12-01
+updated: 2026-12-05
 tags: [requirement]
 ---
 
@@ -33,13 +33,23 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R06-BR1`, `R06-BR2`, … One rule per line, with exact values._
 
-_To research._
+> **Proposed by AI on 2026-12-05 (wave 3), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+
+1. **R06-BR1 Capture.** On "Check in" the app asks for one fresh fix with `getCurrentPositionAsync` at high accuracy, using foreground location permission only; there is no background tracking ([[Sources#^src-208|208]], [[Compliance Rules Register#CR-20 Digital-lending pre-contact agent disclosure and data minimisation|CR-20]]). It stores `lat`, `lng`, `accuracy_m`, `gps_time` (the fix's own timestamp), `device_time`, uptime since boot, `fix_source` and `mocked` ([[Sources#^src-208|208]]). The fix is awaited for at most **20 s** (a starting point, not sourced).
+2. **R06-BR2 Accuracy bands.** `accuracy_m` is the radius within which the true position lies with 68 % confidence ([[Sources#^src-209|209]]). Bands: `GOOD` ≤ 50 m, `WEAK` 51–200 m, `POOR` > 200 m (a starting point, not sourced). A weak or poor fix never blocks the check-in; it is a warning ([[R15 Audit and Compliance|R15]]-BR7).
+3. **R06-BR3 No fresh fix.** After the 20 s wait, the app uses the last known position if it is at most **10 min** old (`getLastKnownPositionAsync` with `maxAge`, which returns null otherwise, [[Sources#^src-208|208]]), with `fix_source = LAST_KNOWN`. If there is none, the visit is still saved with `fix_source = NONE` and flagged for the manager. A check-in is never blocked or faked for lack of GPS ([[Research Report#7f. Demo safety|Research Report §7f]]).
+4. **R06-BR4 Mock location.** If the fix is marked as coming from a mock (test) provider ([[Sources#^src-209|209]], exposed as `mocked`, [[Sources#^src-208|208]]), the visit is saved, flagged `MOCK_LOCATION`, and escalated to the L2 manager.
+5. **R06-BR5 Distance flag.** Server computes straight-line distance from the fix to the borrower's pin-code centroid ([[Integration - Maps and Distance]]). The visit is flagged `FAR` when `distance − accuracy_m` exceeds **5 km**, a per-lender setting (a starting point, not sourced; check against real pin-code sizes once the pin-code directory is available, [[Integration - Seed Data]]). Subtracting the accuracy keeps a poor fix from being called far by itself.
+6. **R06-BR6 Time checks.** The contact window ([[Compliance Rules Register#CR-01 Contact window|CR-01]]) is checked against `gps_time` when there is a fix, else `device_time`, on the phone and again on sync ([[R15 Audit and Compliance|R15]]-BR5). If `gps_time` and `device_time` differ by more than **5 min**, the visit is flagged `CLOCK_MISMATCH` ([[R15 Audit and Compliance|R15]]-BR7; a starting point, not sourced).
+7. **R06-BR7 Gates.** A first visit before "visitable from" is refused ([[Compliance Rules Register#CR-03 Pre-visit notice|CR-03]], [[R04 Allocation|R4]]-BR9); for microfinance portfolios the meeting gate applies ([[Compliance Rules Register#CR-14 Microfinance designated-place collection|CR-14]], [[R15 Audit and Compliance|R15]]-BR6, the `OQ-16` proposal).
+8. **R06-BR8 Double check-in.** Each check-in carries a client UUID, so a double tap is one visit ([[R07 Offline Capability|R7]]-BR5). A second check-in by the same agent on the same case within **15 min** is refused on the phone with "Already checked in at hh:mm" (a starting point, not sourced).
+9. **R06-BR9 Manager view.** Every visit on the case timeline and in a "Visits" list on the manager screens shows: agent; captured time (`gps_time`) and received time (sync delay visible); a map pin beside the pin-code centroid with the distance; accuracy band; fix source; flags; outcome ([[R05 Agent Mobile App|R5]]-BR7). Flagged visits (`FAR`, `MOCK_LOCATION`, `CLOCK_MISMATCH`, `NO_FIX`) wait in the L2 review queue, where the manager marks each `ACCEPTED` or `QUERIED` with a note ([[Differentiator Register#D9 Visit Authenticity Check|D9]]). Map tiles follow [[Integration - Maps and Distance]].
 
 ## 4. States and transitions
 
 _The statuses this function owns and what moves a record between them. Write "Not applicable" if none._
 
-_To research._
+Proposed (see the banner in §3). A visit itself is append-only and has no status. Its review state: `NOT_FLAGGED`, or `FLAGGED → ACCEPTED | QUERIED` (L2 manager, R06-BR9). Every review is an audit event ([[R15 Audit and Compliance|R15]]-BR1).
 
 ## 5. Edge cases and failures
 
@@ -125,9 +135,13 @@ _To research._
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
 - [ ] What GPS accuracy is acceptable, and what happens when no fix is available?
+  - **Proposal:** R06-BR1 to R06-BR3.
 - [ ] How far from the borrower's location counts as suspicious when we only hold a pin code?
+  - **Proposal:** R06-BR5.
 - [ ] What does a manager see in order to verify a visit?
+  - **Proposal:** R06-BR9.
 - [ ] Does R6 v1 enforce the [[Compliance Rules Register#CR-14 Microfinance designated-place collection|CR-14]] microfinance two-missed-meetings gate before allowing home check-ins (`OQ-16` in [[Open Questions]])?
+  - **Proposal:** yes, R06-BR7, following the single `OQ-16` proposal in [[R15 Audit and Compliance#11. Open questions|R15 §11]] (R15-BR6, R15-BR10).
 
 Vault-wide questions live in [[Open Questions]].
 

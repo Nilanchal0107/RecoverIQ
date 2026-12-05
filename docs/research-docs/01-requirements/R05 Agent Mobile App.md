@@ -4,7 +4,7 @@ id: R05
 priority: must
 status: researching
 owner: AI
-updated: 2026-12-01
+updated: 2026-12-05
 tags: [requirement]
 ---
 
@@ -33,13 +33,25 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R05-BR1`, `R05-BR2`, … One rule per line, with exact values._
 
-_To research._
+> **Proposed by AI on 2026-12-05 (wave 3), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+
+1. **R05-BR1 One worklist.** All the agent's cases in one list, whatever the bucket (SMA-0 to NPA): no tabs per bucket ([[Research Report#^src-27|27]]). The list holds exactly the cases in the agent's data scope ([[R17 Role Permissions|R17]]-BR3).
+2. **R05-BR2 Row content.** Borrower name as [[R16 Security and Privacy|R16]]-BR1 allows for agents; locality and pin code; bucket and DPD; overdue amount; score band and the first reason ([[R02 Risk Scoring and Ranked Queue|R2]]-BR4, BR5); case status ([[R21 Shared Case Record|R21]]-BR1); the "visitable from" chip until that time passes ([[R04 Allocation|R4]]-BR9); the open promise's due date, if any; straight-line distance in km from the agent's home pin code ([[R04 Allocation|R4]]-BR4); a badge when the case has unsent outbox items ([[R07 Offline Capability|R7]]-BR9).
+3. **R05-BR3 Order.** Default: queue order ([[R02 Risk Scoring and Ranked Queue|R2]]-BR7: score, then DPD, then overdue amount), so the phone and the manager's queue agree. Two exceptions float to the top: promises due today, and promises broken since the last sync ([[R11 Promise-to-Pay and Escalation|R11]]). Cases not yet visitable sink to the bottom, chip shown. "Nearest first" is a toggle, not the default, so there is one definition of priority.
+4. **R05-BR4 Case screen.** Borrower details as [[R16 Security and Privacy|R16]]-BR1 allows; amounts split into principal, interest and penal charges ([[Compliance Rules Register#CR-16 Penal charge transparency and no capitalisation|CR-16]]); score with three reasons; the timeline of every event on the case, newest first (calls, visits, nudges, payments, promises, disputes, notes, reassignments) ([[R21 Shared Case Record|R21]]); the agent's own ID card and authorisation letter, one tap away ([[Compliance Rules Register#CR-17 Agent ID, authorisation and customer confidentiality|CR-17]]); the borrower's preferred language ([[Compliance Rules Register#CR-15 Vernacular borrower communication|CR-15]]).
+5. **R05-BR5 Allowed actions.** Call through the bridge; check in a visit ([[R06 Visit and Location Tracking|R6]]); log a call or visit outcome (R05-BR7); record a promise ([[R11 Promise-to-Pay and Escalation|R11]]); record a dispute ([[R11 Promise-to-Pay and Escalation|R11]]); collect a payment ([[R09 Payment Collection and Receipt|R9]]); add a text or voice note ([[R20 Borrower Note Capture|R20]]); set a "call when online" reminder when offline ([[R07 Offline Capability|R7]]-BR1).
+6. **R05-BR6 Forbidden actions.** Change case status or mark a case paid ([[R10 Payment Confirmation|R10]]); edit amounts or borrower details; see a raw phone number ([[R17 Role Permissions|R17]]-BR2); reassign; contact or check in outside the window or before "visitable from" ([[R15 Audit and Compliance|R15]]-BR5); act on a read-only (reassigned) case ([[R04 Allocation|R4]]-BR13). The app hides these; the server refuses them anyway ([[R17 Role Permissions|R17]]-BR4).
+7. **R05-BR7 Outcome codes.** One list for calls and visits, in two parts.
+   - *Who was reached:* `BORROWER`, `GUARANTOR`, `OTHER_PERSON` (nothing about the debt is disclosed to them, [[Compliance Rules Register#CR-17 Agent ID, authorisation and customer confidentiality|CR-17]]), `NO_ANSWER` (call), `UNREACHABLE` (switched off, busy), `WRONG_NUMBER`, `NOBODY_HOME` (visit), `ADDRESS_NOT_FOUND`, `SHIFTED`.
+   - *Result* (only when borrower or guarantor was reached): `PROMISED` (opens the promise form), `PAID_NOW` (opens the payment form), `CLAIMS_PAID` (opens a dispute of type `PAID_CLAIM`, [[R11 Promise-to-Pay and Escalation|R11]]-BR8), `DISPUTE` (opens the dispute form), `CALLBACK` (with a time inside the window), `REFUSED`, `HARDSHIP` (note required).
+   - Codes are a starting point, not sourced; check them in the field interviews (`OQ-06`).
+8. **R05-BR8 Language.** App text in English, Hindi and Marathi, chosen by the agent ([[Compliance Rules Register#CR-15 Vernacular borrower communication|CR-15]], `OQ-12`).
 
 ## 4. States and transitions
 
 _The statuses this function owns and what moves a record between them. Write "Not applicable" if none._
 
-_To research._
+Not applicable for case status, which [[R21 Shared Case Record|R21]] owns. The app keeps one local flag per case: `EDITABLE → READ_ONLY` when the server reports a reassignment ([[R04 Allocation|R4]]-BR13); the read-only copy is dropped as [[R07 Offline Capability|R7]]-BR3 says.
 
 ## 5. Edge cases and failures
 
@@ -126,8 +138,11 @@ _To research._
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
 - [ ] What does one worklist row show, and how is the list ordered?
+  - **Proposal:** R05-BR1, R05-BR2, R05-BR3.
 - [ ] What can an agent do on a case, and what is forbidden?
+  - **Proposal:** R05-BR4, R05-BR5, R05-BR6.
 - [ ] Which call and visit outcome codes exist?
+  - **Proposal:** R05-BR7.
 
 Vault-wide questions live in [[Open Questions]].
 

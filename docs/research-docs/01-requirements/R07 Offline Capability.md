@@ -4,7 +4,7 @@ id: R07
 priority: must
 status: researching
 owner: AI
-updated: 2026-12-01
+updated: 2026-12-05
 tags: [requirement]
 ---
 
@@ -33,13 +33,28 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R07-BR1`, `R07-BR2`, … One rule per line, with exact values._
 
-_To research._
+> **Proposed by AI on 2026-12-05 (wave 3), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+
+1. **R07-BR1 Works offline.** Read the worklist and any cached case; check in a visit ([[R06 Visit and Location Tracking|R6]]); log an outcome ([[R05 Agent Mobile App|R5]]-BR7); record a promise or a dispute; record a cash payment and show its provisional receipt on screen ([[R09 Payment Collection and Receipt|R9]]-BR5); text and voice notes ([[R20 Borrower Note Capture|R20]]); record microfinance meeting attendance ([[R15 Audit and Compliance|R15]]-BR6); set a "call when online" reminder.
+2. **R07-BR2 Needs a connection.** Bridged calls; creating a payment link or QR ([[R09 Payment Collection and Receipt|R9]]-BR2); first login and device registration ([[R17 Role Permissions|R17]]-BR6); receiving new allocations and status changes. These buttons are shown greyed with "Needs network", never hidden.
+3. **R07-BR3 What is cached.** Only cases in the agent's scope ([[R17 Role Permissions|R17]]-BR3), at most the agent's capacity (default 25, [[R04 Allocation|R4]]-BR5), each with its full timeline. Recordings and other people's voice notes are not downloaded; they play only when online. A case no longer allocated is removed at the first pull after all its outbox items are resolved; until then it stays read-only ([[R04 Allocation|R4]]-BR13).
+4. **R07-BR4 Protection on the phone.** The database is encrypted with SQLCipher; its random key is created at registration and kept in `expo-secure-store`, which encrypts it with the Android Keystore ([[Sources#^src-185|185]], [[Sources#^src-186|186]]). If `PRAGMA cipher_version` returns nothing, the app refuses to store case data ([[Sources#^src-185|185]]). The cache holds masked fields only; no raw phone number ([[R17 Role Permissions|R17]]-BR2). The key is **not** bound to biometrics: on Android a biometric-bound key is invalidated when biometrics change ([[Sources#^src-186|186]]), which would lock away unsent work; the app PIN guards the screen instead ([[R17 Role Permissions|R17]]-BR6). Lost phone: adopt the `OQ-17` revoke proposal ([[Integration - Offline Sync#9. Open questions]]): on its next contact a revoked device deletes its database and key; its unsent actions are lost, by design.
+5. **R07-BR5 Outbox.** Each action writes its local record and its outbox row in one local transaction (`withTransactionAsync`, [[Sources#^src-185|185]]). The row holds a client UUID (also the idempotency key), action type, payload, `device_time`, `gps_time` and uptime. Rows are pushed in capture order, up to **50** per request (a starting point, not sourced). The server answers per row: `APPLIED`, `DUPLICATE` (already applied; treated as success), `FLAGGED_VIOLATION` (applied and escalated, [[R15 Audit and Compliance|R15]]-BR5), `REJECTED_REASSIGNED` ([[R04 Allocation|R4]]-BR13) or `REJECTED_INVALID` (with reason). A network error or `5xx` retries the same rows with backoff (5 s, 30 s, 2 min, then every 5 min while online; a starting point, not sourced). A rejected row stays visible under "Failed" with its reason; nothing is dropped silently.
+6. **R07-BR6 Conflict policy.**
+   - *Server-owned* (case status, amounts, allocation, score, borrower details): the server always wins; a pull overwrites the phone.
+   - *Phone-created* (visits, outcomes, promises, disputes, cash, notes): append-only events, applied once each, never overwriting case fields ([[R21 Shared Case Record|R21]]-BR11). So per-row results replace the whole-push rejection of the WatermelonDB pattern ([[Research Report#^src-63|63]]): an event cannot conflict with a field it never writes.
+   - *Two devices:* only one active device per agent ([[R17 Role Permissions|R17]]-BR6). Registering a new phone revokes the old one; L2 is warned when the old device still had unsent rows at its last contact.
+   - *Reassigned while offline:* [[R04 Allocation|R4]]-BR13.
+7. **R07-BR7 Pull.** Triggers as [[R21 Shared Case Record|R21]]-BR8. The cursor is the server timestamp of the last pull. A cursor older than **30 days**, or a schema change, returns `410` and the app does a full resync after pushing its outbox (a starting point, not sourced).
+8. **R07-BR8 Audio.** A voice note's JSON event is pushed first; the audio file follows separately, keyed by its SHA-256, after the JSON queue is empty. Size limits belong to [[R20 Borrower Note Capture|R20]] (wave 4).
+9. **R07-BR9 Visible state.** The sync screen shows counts of pending, sent and failed rows; the worklist shows "Last synced hh:mm" ([[R21 Shared Case Record|R21]]-BR8); a case with unsent rows carries a badge ([[R05 Agent Mobile App|R5]]-BR2) ([[Differentiator Register#D5 Field-Proof App|D5]]).
+10. **R07-BR10 Register (`OQ-17` sub-question).** List R7 under "Applies to" in [[Compliance Rules Register#CR-01 Contact window|CR-01]], [[Compliance Rules Register#CR-03 Pre-visit notice|CR-03]] and [[Compliance Rules Register#CR-10 Masking, logs and breach reporting|CR-10]]: the phone runs the first two offline and holds data the third protects. This is a register change for the owner to make.
 
 ## 4. States and transitions
 
 _The statuses this function owns and what moves a record between them. Write "Not applicable" if none._
 
-_To research._
+Proposed (see the banner in §3). Outbox row: `PENDING → SENDING → APPLIED | DUPLICATE | FLAGGED_VIOLATION | REJECTED_REASSIGNED | REJECTED_INVALID`; a network error returns `SENDING → PENDING`. Device: `REGISTERED → REVOKED` ([[R17 Role Permissions|R17]] §4).
 
 ## 5. Edge cases and failures
 
@@ -125,9 +140,13 @@ _To research._
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
 - [ ] Which actions work offline, and which need a connection?
+  - **Proposal:** R07-BR1, R07-BR2.
 - [ ] How are conflicts resolved (two devices, or a case reassigned while the agent is offline)?
+  - **Proposal:** R07-BR6, and R07-BR5 for retries.
 - [ ] How much data is cached on the phone, and how is it protected if the phone is lost?
+  - **Proposal:** R07-BR3, R07-BR4.
 - [ ] Should [[Compliance Rules Register]] explicitly list R7 under CR-01, CR-03, and CR-10 for offline rule checks and local SQLite PII caching (`OQ-17` in [[Open Questions]])?
+  - **Proposal:** yes, R07-BR10.
 
 Vault-wide questions live in [[Open Questions]].
 

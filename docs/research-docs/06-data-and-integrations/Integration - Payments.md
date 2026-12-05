@@ -97,7 +97,7 @@ Response fields we keep: `id` (`plink_…`), `short_url`, `status` (`created`, `
 
 **Test payments:** UPI ID `success@razorpay` succeeds, `failure@razorpay` fails. In test mode, cancelling a payment results in a successful payment [[Research Report#^src-48|48]].
 
-**Fetch link (poller):** the fetch-by-ID API page returned 404 on 2026-12-05; endpoint not yet verified.
+**Fetch link (poller):** `GET /v1/payment_links/:id`; the `payments` array lists captured payments (null until the first), with `amount_paid` [[Sources#^src-210|210]]. **Cancel:** `POST /v1/payment_links/:id/cancel`, only while the link is `created` [[Sources#^src-211|211]]. **Partial payments:** `accept_partial` defaults to `false` [[Sources#^src-212|212]]. How the poller and cancel are used: [[R10 Payment Confirmation|R10]]-BR4, [[R09 Payment Collection and Receipt|R9]]-BR2 (proposals).
 
 ## 7. Failure modes and fallback
 
@@ -119,8 +119,9 @@ _The event's terms require permission for third-party APIs and datasets ([[Rules
 
 ## 9. Open questions
 
-- [ ] **30 payment links per business in test mode** [[Research Report#^src-45|45]]. **Proposal:** create links lazily (only when an agent or nudge actually needs one) and cancel/expire unused ones; check whether cancelled links still count toward the 30. Each teammate could also hold a separate test account. Owner to decide.
-- [ ] Verify the fetch-payment-link endpoint for the reconciliation poller (docs page 404 on 2026-12-05).
+- [ ] **30 payment links per business in test mode** [[Research Report#^src-45|45]]. **Proposal:** create links lazily (only when an agent or nudge actually needs one) and cancel/expire unused ones; check whether cancelled links still count toward the 30 (not stated on the create or cancel pages [[Sources#^src-211|211]][[Sources#^src-212|212]]). Wave 3 adopts lazy creation in [[R09 Payment Collection and Receipt|R9]]-BR2. Each teammate could also hold a separate test account. Owner to decide.
+- [x] Verify the fetch-payment-link endpoint for the reconciliation poller: `GET /v1/payment_links/:id` [[Sources#^src-210|210]] (2026-12-05).
+- [ ] Fetch links by `reference_id`: not stated on the fetch-by-ID page; read the fetch-all page.
 - [ ] Does the test-mode cap or any rate limit apply to webhooks or to the fetch API?
 - [ ] Cashfree sandbox: same facts (link API, webhook signature, limits) for the fallback.
 - [ ] Which tunnel for local development (zrok suggested by Razorpay) versus pointing webhooks only at the Azure host ([[Integration - Hosting]]).

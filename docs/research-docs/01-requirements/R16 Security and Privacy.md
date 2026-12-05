@@ -4,7 +4,7 @@ id: R16
 priority: must
 status: researching
 owner: AI
-updated: 2026-12-01
+updated: 2026-12-05
 tags: [requirement]
 ---
 
@@ -33,13 +33,41 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R16-BR1`, `R16-BR2`, … One rule per line, with exact values._
 
-_To research._
+> **Proposed by AI on 2026-12-05 (wave 3), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+
+1. **R16-BR1 Personal fields and masking.** Personal data: borrower name, phone, email, address, loan account number; recordings, voice notes and transcripts; agent name and phone. Pin code, state, amounts, DPD and score are not shown masked.
+
+   | Field | Agent (own cases) | L2 / L1 (scope, [[R17 Role Permissions\|R17]]-BR3) | EXEC |
+   |---|---|---|---|
+   | Phone | never shown; calls via bridge | `98XXXXXX21`; unmask with reason | `98XXXXXX21` |
+   | Email | `a***@g***.com` | masked; unmask with reason | masked |
+   | Name | full (needed at the door) | full | initials |
+   | Address | full (needed for the visit) | full | pin code only |
+   | Loan account no. | last 4 | last 4; unmask with reason | last 4 |
+   | Recordings, voice notes | own only | play (logged) | none |
+
+   Every unmask and every playback is an audit event ([[R15 Audit and Compliance|R15]]-BR1). Exports are masked ([[R15 Audit and Compliance|R15]]-BR9). Anything sent to an AI or speech service is pseudonymised first ([[Compliance Rules Register#CR-09 Data stored in India|CR-09]], [[Compliance Rules Register#CR-20 Digital-lending pre-contact agent disclosure and data minimisation|CR-20]]).
+2. **R16-BR2 Retention.**
+
+   | Data | Kept | Then |
+   |---|---|---|
+   | Call recordings | 6 months from the call ([[Compliance Rules Register#CR-02 Call recording and retention\|CR-02]]) | Deleted; tombstone in the audit chain |
+   | Voice notes and transcripts | 6 months from capture (a starting point, not sourced) | Deleted; tombstone |
+   | Borrower personal fields | while the case is open, and 1 year after it is `PAID` or `CLOSED` ([[Compliance Rules Register#CR-10 Masking, logs and breach reporting\|CR-10]] minimum) | Erased; the case keeps IDs, amounts and history |
+   | Audit events | for the life of the lender's account; at least 1 year ([[Compliance Rules Register#CR-10 Masking, logs and breach reporting\|CR-10]]) | Payload tombstoned with the borrower's fields ([[R15 Audit and Compliance\|R15]]-BR4) |
+   | Phone cache | until the case leaves the agent ([[R07 Offline Capability\|R7]]-BR3) or the device is revoked | Deleted |
+
+   A `legal_hold` (dispute or court case) suspends every deletion for that case ([[Compliance Rules Register#CR-02 Call recording and retention|CR-02]]). The purge runs daily (`O37`). A lender with a longer legal duty (tax, anti-money-laundering) sets a longer period; that duty is not researched here (§11).
+3. **R16-BR3 Encryption at rest.** Phone, email, address and loan account number are encrypted in the application with AES-256-GCM before they reach PostgreSQL; each value stores the ID of the key that encrypted it, so keys can be rotated. Phone and loan account number also get an HMAC-SHA-256 blind index (a second, separate key), so lookups and UNIQUE checks still work ([[04 Stress Test]] #17). Names stay plain so managers can search them. On the phone: [[R07 Offline Capability|R7]]-BR4. Backups contain only the ciphertext.
+4. **R16-BR4 Encryption in transit.** HTTPS (TLS 1.2 or newer) everywhere, ended at the reverse proxy on the India-region host ([[Integration - Hosting]]); Razorpay webhooks also require TLS 1.2+ ([[Sources#^src-179|179]]). Plain HTTP only redirects.
+5. **R16-BR5 Keys.** Two keys (encryption, blind index) per environment, generated on the server, held in an environment file outside the repository and the database, readable only by the API's system user; never in the vault ([[Conventions]] §6). A paid key-management service is out of the ₹0 budget; whether a free tier of one fits is not researched.
+6. **R16-BR6 Due-diligence pack (`OQ-10`).** Draft contents, built from notes that already exist: data-flow diagram; this note's field, masking and retention tables; sub-processors (cloud host, payment gateway, message and speech services) with their regions; proof of India hosting ([[Compliance Rules Register#CR-09 Data stored in India|CR-09]]); the role matrix ([[R17 Role Permissions|R17]]); audit chain and how to verify it ([[R15 Audit and Compliance|R15]]); breach procedure with the 72-hour report ([[Compliance Rules Register#CR-10 Masking, logs and breach reporting|CR-10]]); the exit export ([[Compliance Rules Register#CR-24 RBI outsourcing due-diligence and exit portability|CR-24]]). What RBI's outsourcing rules require is still `OQ-10`.
 
 ## 4. States and transitions
 
 _The statuses this function owns and what moves a record between them. Write "Not applicable" if none._
 
-_To research._
+Not applicable as a status. The retention clock per record (`retain_until`, `legal_hold`) is in R16-BR2.
 
 ## 5. Edge cases and failures
 
@@ -130,9 +158,14 @@ _To research._
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
 - [ ] Which fields are personal data, and how is each masked for each role?
+  - **Proposal:** R16-BR1.
 - [ ] What is kept for how long, and what happens when the period ends?
+  - **Proposal:** R16-BR2.
 - [ ] What is encrypted at rest and in transit, and where are the keys kept?
+  - **Proposal:** R16-BR3, R16-BR4, R16-BR5.
 - [ ] What belongs in an RBI Outsourcing & DPDP vendor due-diligence pack (`OQ-10` in [[Open Questions]]) for `P6` buyer reviews?
+  - **Proposal:** a draft list in R16-BR6; the RBI outsourcing text itself is still unresearched.
+- [ ] Which longer retention duties (tax, anti-money-laundering) bind the lender's borrower data, and does RecoverIQ keep it for them or hand it back? Not researched.
 
 Vault-wide questions live in [[Open Questions]].
 
