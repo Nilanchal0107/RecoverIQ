@@ -1,6 +1,6 @@
 ---
 type: register
-updated: 2026-12-01
+updated: 2026-12-05
 tags: [register, questions]
 ---
 
@@ -40,8 +40,8 @@ Facts the frozen research marked as unverified.
 
 | ID | Question | Related | Status | Answer |
 |---|---|---|---|---|
-| OQ-01 | Do the Kaggle L&T and Home Credit dataset licences allow our use? | [[Integration - Risk Model Training Data]] | open | |
-| OQ-02 | Is IndicConformer fast enough on a laptop CPU, and is the int8 community repack trustworthy? | [[Integration - Speech-to-Text]] | open | |
+| OQ-01 | Do the Kaggle L&T and Home Credit dataset licences allow our use? | [[Integration - Risk Model Training Data]] | open | Kaggle pages render only with JavaScript; licence wording not readable on 2026-12-05. A teammate must copy it from the Rules tab while logged in |
+| OQ-02 | Is IndicConformer fast enough on a laptop CPU, and is the int8 community repack trustworthy? | [[Integration - Speech-to-Text]] | open | No CPU figure published for IndicConformer; benchmark method proposed in [[Integration - Speech-to-Text#9. Open questions]] (2026-12-05) |
 | OQ-03 | What per-agent price range is realistic? | [[Pitch Index]] | open | |
 | OQ-04 | Can we reach a pilot lender through a college or alumni network? | [[P6 Lender as Buyer]] | open | |
 | OQ-05 | Is the cash-limit section still 269ST under the Income-tax Act 2025? | [[R09 Payment Collection and Receipt]] · [[Compliance Rules Register#CR-19 Statutory cash-receipt limit\|CR-19]] | open | Secondary sources indicate **Section 186** (penalty **Section 451**) replaces s.269ST/271DA effective 1 Apr 2026 (`s.186(2)` exempts banks/co-ops, not NBFCs) [[Sources#^src-175\|175]]; confirm against official Gazette PDF |
@@ -50,12 +50,12 @@ Facts the frozen research marked as unverified.
 | OQ-08 | What are the canonical `rbi.org.in` and `pib.gov.in` URLs for sources 167–171? | [[Sources]] · [[P3 Level-1 Manager]] · [[P6 Lender as Buyer]] · [[USP Statement]] · [[Rulebook - Fair Practices Code]] | open | Verified circular IDs `DOR.ORG.REC.No.90/21-04-158/2025-26` (`171`), `282` (`363`), and `DOR.MCS.REC.No.89/01-01-032/2025-26` (`170`); raw `rbi.org.in`/`pib.gov.in` URLs still needed |
 | OQ-09 | What unit costs (SMS, WhatsApp, tele-call, field visit) should the "cost per recovery" metric default to? | [[P2 Level-2 Manager]] · [[P4 Executive]] · [[R12 Dashboards]] · [[Rulebook - WhatsApp Business Messaging Policy]] · [[Rulebook - TRAI SMS and DLT Rules]] | open | |
 | OQ-10 | What does a lender's vendor due-diligence pack under RBI outsourcing rules and DPDP require (data-flow diagram, exit export, sub-processors, India hosting)? | [[P6 Lender as Buyer]] · [[R22 Mobile-First Auditable Scalable]] · [[R23 Prototype and Pilot-to-Scale]] · [[Compliance Rules Register#CR-24 RBI outsourcing due-diligence and exit portability\|CR-24]] | open | |
-| OQ-11 | Where does Meta draw the line between banned "debt collection" and allowed utility EMI reminders on WhatsApp for NBFCs? | [[Channel Vendors]] · [[Compliance Rules Register#CR-12 WhatsApp debt-collection ban\|CR-12]] · [[R08 Digital Nudges]] · [[Rulebook - WhatsApp Business Messaging Policy]] | open | |
+| OQ-11 | Where does Meta draw the line between banned "debt collection" and allowed utility EMI reminders on WhatsApp for NBFCs? | [[Channel Vendors]] · [[Compliance Rules Register#CR-12 WhatsApp debt-collection ban\|CR-12]] · [[R08 Digital Nudges]] · [[Rulebook - WhatsApp Business Messaging Policy]] | open | Policy updated 2026-09-23 lists "debt collection" under §4 Prohibited Organizations [[Sources#^src-195\|195]]; no line drawn for utility reminders (2026-12-05) |
 | OQ-12 | Are the Hindi and Marathi UI strings and borrower templates correct, checked by native speakers? | [[P1 Field Recovery Agent]] · [[P5 Borrower]] · [[R05 Agent Mobile App]] | open | |
 | OQ-13 | Do post-disbursal collections platforms used for offline-originated loans trigger `LSP`/`DLA` CIMS reporting under Digital Lending Directions 2025 `para 17`? | [[Rulebook - RBI Digital Lending Directions 2025]] · [[Compliance Rules Register#CR-20 Digital-lending pre-contact agent disclosure and data minimisation\|CR-20]] | open | |
 | OQ-14 | What are the exact Fair Practices Code paragraph numbers in Commercial Banks RBC Directions 2025 (`RBI/DOR/2025-26/170`) matching NBFC `paras 10, 20, 30, 92, 95–99`? | [[Rulebook - Fair Practices Code]] · [[Compliance Rules Register#CR-15 Vernacular borrower communication\|CR-15]]–[[Compliance Rules Register#CR-17 Agent ID, authorisation and customer confidentiality\|CR-17]] | open | |
 | OQ-15 | What auto-dialer silent-call caps and financial disincentive tiers are specified in the OCR text of TRAI `PR 11/2025` (`Regulation_12022025.pdf`)? | [[Rulebook - TRAI SMS and DLT Rules]] · [[Compliance Rules Register#CR-22 TRAI 1600-series BFSI calling and UCC enforcement\|CR-22]] | open | |
 | OQ-16 | Which candidate regulatory additions in [[Feature Catalogue]] (`CR-13` 7-day published agency list, `CR-14` MFI designated-place miss gate, `CR-18` state coercive overlays) are required in v1 vs later rollout? | [[Feature Catalogue]] · [[R04 Allocation\|R4]] · [[R06 Visit and Location Tracking\|R6]] · [[R08 Digital Nudges\|R8]] · [[R15 Audit and Compliance\|R15]] · [[R22 Mobile-First Auditable Scalable\|R22]] | open | |
-| OQ-17 | How is on-device SQLite cached PII encrypted, where are mobile keys held, and how are lost agent devices remotely revoked? | [[R05 Agent Mobile App\|R5]] · [[R07 Offline Capability\|R7]] · [[R16 Security and Privacy\|R16]] · [[R17 Role Permissions\|R17]] | open | |
+| OQ-17 | How is on-device SQLite cached PII encrypted, where are mobile keys held, and how are lost agent devices remotely revoked? | [[R05 Agent Mobile App\|R5]] · [[R07 Offline Capability\|R7]] · [[R16 Security and Privacy\|R16]] · [[R17 Role Permissions\|R17]] | open | SQLCipher via `expo-sqlite` + key in `expo-secure-store` (Android Keystore) sourced [[Sources#^src-185\|185]][[Sources#^src-186\|186]]; revoke design proposed in [[Integration - Offline Sync#9. Open questions]], owner to decide (2026-12-05) |
 
 New research questions take the next free `OQ-` number.

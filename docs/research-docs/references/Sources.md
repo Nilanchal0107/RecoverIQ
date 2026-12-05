@@ -1,6 +1,6 @@
 ---
 type: register
-updated: 2026-12-01
+updated: 2026-12-05
 tags: [register, sources]
 ---
 
@@ -92,6 +92,32 @@ Format: `- **101** Title. Publisher, date. URL. Fetched YYYY-MM-DD. ^src-101`
 - **176** State Coercive-Recovery Laws (statutory applicability to RBI-regulated entities): Karnataka Micro Loan and Small Loan (Prevention of Coercive Actions) Act, 2025 (`Act 15 of 2025`), `s.1(3)` explicitly exempts RBI-regulated banks, BCs, NBFCs, and HFCs; Tamil Nadu Money Lending Entities (Prevention of Coercive Actions) Act, 2025 (`Act 40 of 2025`, assent 2025-06-09) exempts RBI-registered NBFCs/co-op banks from general registration while `s.20` anti-coercion provisions explicitly apply (`3–5` years imprisonment / up to `₹5 lakh` fine). FAOLEX / PRS India / TN Gov / TeamLease RegTech summaries. Retrieved via search summaries 2026-12-01. ^src-176
 - **177** WhatsApp Business Messaging Policy & Meta Utility Template Guidelines: Section 4 Restricted Goods & Services (`"debt collection"` prohibited `"irrespective of"` licences), explicit channel opt-in and immediate opt-out compliance, prohibition on collecting full financial/card/govt-ID numbers in chat, and Utility template boundaries (factual non-promotional reminders like active-account EMI alerts vs prohibited late-stage/agency collection). Meta / WhatsApp Business Policy & partner summaries. Retrieved via search summaries 2026-12-01. ^src-177
 - **178** Quasar 5.0 Submission & Round Structure (Vybe Driven & Unstop listings): Round 0 PPT submission & official template/problem-statement portal on Vybe Driven (unlocked for 2+ member squads); Round 1 online live PPT presentations; Final 36-hour offline hackathon on 23–24 Jan 2027 at VPPCOE & VA, Sion, Mumbai; `₹1,50,000` prize pool (`₹30,000 × 5` tracks by cheque). https://www.vybedriven.in · https://unstop.com/o/wOtkqys. Retrieved via search summaries 2026-12-01. ^src-178
+- **179** Webhooks overview and best practices (at-least-once delivery, out-of-order events, 5 s timeout, 24 h exponential retry then disable, ports 80/443, blocked tunnel domains, `x-razorpay-event-id`). Razorpay. https://razorpay.com/docs/webhooks/ · https://razorpay.com/docs/webhooks/best-practices.md. Fetched 2026-12-05. ^src-179
+- **180** Azure for Students offer page (no credit card, renew yearly while a student, free-service list incl. 750 h B1s/B2pts v2/B2ats v2 and PostgreSQL Flexible Server B1MS). Microsoft. https://azure.microsoft.com/en-us/free/students. Fetched 2026-12-05. ^src-180
+- **181** Azure for Students program ($100 credit for 12 months; subscription cancelled when credit or 12 months runs out). Microsoft Learn, updated 2026-08-03. https://learn.microsoft.com/en-us/azure/education-hub/azure-dev-tools-teaching/azure-students-program. Fetched 2026-12-05. ^src-181
+- **182** Bsv2-series VM sizes. Microsoft Learn, 2026-03-10. https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/bsv2-series. Fetched 2026-12-05. ^src-182
+- **183** Azure Retail Prices API, Linux pay-as-you-go, region `centralindia`, SKUs Standard_B2s, Standard_B2ms, Standard_B2s_v2, Standard_B2ls_v2. Microsoft. https://prices.azure.com/api/retail/prices. Fetched 2026-12-05. ^src-183
+- **184** Azure Database for PostgreSQL flexible server: extension versions (`postgis` 3.6.4 on PostgreSQL 14–18). Microsoft Learn, updated 2026-07-13. https://learn.microsoft.com/en-us/azure/postgresql/extensions/concepts-extensions-versions. Fetched 2026-12-05. ^src-184
+- **185** expo-sqlite (SDK 58): SQLCipher via `useSQLCipher`, `PRAGMA key`, transactions. Expo. https://docs.expo.dev/versions/latest/sdk/sqlite/. Fetched 2026-12-05. ^src-185
+- **186** expo-secure-store (SDK 58): Android Keystore-encrypted storage, `requireAuthentication`. Expo. https://docs.expo.dev/versions/latest/sdk/securestore/. Fetched 2026-12-05. ^src-186
+- **187** NetInfo (SDK 58). Expo. https://docs.expo.dev/versions/latest/sdk/netinfo/. Fetched 2026-12-05. ^src-187
+- **188** PowerSync React Native and Expo SDK. PowerSync. https://docs.powersync.com/client-sdk-references/react-native-and-expo. Fetched 2026-12-05. ^src-188
+- **189** PowerSync self-hosting getting started, and PowerSync Service LICENSE (Apache-2.0). PowerSync. https://docs.powersync.com/self-hosting/getting-started · https://github.com/powersync-ja/powersync-service/blob/main/LICENSE. Fetched 2026-12-05. ^src-189
+- **190** Copyright and licence (ODbL; attribution; no free map API or tiles for third parties). OpenStreetMap. https://www.openstreetmap.org/copyright. Fetched 2026-12-05. ^src-190
+- **191** PostGIS reference: `ST_DWithin`, `ST_Distance`, `<->` KNN operator. PostGIS. https://postgis.net/docs/ST_DWithin.html · https://postgis.net/docs/ST_Distance.html · https://postgis.net/docs/geometry_distance_knn.html. Fetched 2026-12-05. ^src-191
+- **192** osrm-backend README (BSD-2-Clause, Docker MLD pipeline). Project OSRM. https://github.com/Project-OSRM/osrm-backend. Fetched 2026-12-05. ^src-192
+- **193** OSRM HTTP API v5.24.0 (table service). Project OSRM. http://project-osrm.org/docs/v5.24.0/api/. Fetched 2026-12-05. ^src-193
+- **194** SMS Gateway for Android: API and webhooks (local server, auth, `sms:sent`/`sms:delivered`/`sms:failed`, HMAC signing, retries). sms-gate.app. https://docs.sms-gate.app/integration/api/ · https://docs.sms-gate.app/features/webhooks/. Fetched 2026-12-05. ^src-194
+- **195** WhatsApp Business Messaging Policy, last updated 2026-09-23 (§4 Prohibited Organizations and Restrictions on Use lists "debt collection"). WhatsApp. https://whatsappbusiness.com/policy/. Fetched 2026-12-05. ^src-195
+- **196** WhatsApp message templates (categories authentication, marketing, utility; templates are the only messages allowed outside a customer service window). Meta. https://developers.facebook.com/docs/whatsapp/business-management-api/message-templates/. Fetched 2026-12-05. ^src-196
+- **197** Send a transactional email (`POST /v3/smtp/email`). Brevo. https://developers.brevo.com/reference/sendtransacemail. Fetched 2026-12-05. ^src-197
+- **198** Transactional webhooks (event names). Brevo. https://developers.brevo.com/docs/transactional-webhooks. Fetched 2026-12-05. ^src-198
+- **199** IndicConformerASR repository (MIT; NeMo-based install; `.nemo` weights). AI4Bharat. https://github.com/AI4Bharat/IndicConformerASR. Fetched 2026-12-05. ^src-199
+- **200** twitter-xlm-roberta-base-sentiment model card (sentiment fine-tune on Ar, En, Fr, De, Hi, It, Sp, Pt). Cardiff NLP. https://huggingface.co/cardiffnlp/twitter-xlm-roberta-base-sentiment. Fetched 2026-12-05. ^src-200
+- **201** twitter-xlm-roberta-base-sentiment-multilingual model card (test F1 micro 0.6931, macro 0.6926). Cardiff NLP. https://huggingface.co/cardiffnlp/twitter-xlm-roberta-base-sentiment-multilingual. Fetched 2026-12-05. ^src-201
+- **202** API pricing (₹100 free credit on sign-up; speech-to-text ₹0.49/min pay as you go). Sarvam AI. https://sarvam.ai/api-pricing. Fetched 2026-12-05. ^src-202
+- **203** Faker repository (MIT) and `en_IN` address provider source (`postcode` random 6 digits; `pincode_in_state`; city list with no state mapping). joke2k/faker. https://github.com/joke2k/faker · https://github.com/joke2k/faker/blob/master/faker/providers/address/en_IN/__init__.py. Fetched 2026-12-05. ^src-203
+- **204** Check vCPU quotas (quota per subscription, per region, per VM family). Microsoft Learn, 2026-01-16. https://learn.microsoft.com/en-us/azure/virtual-machines/linux/quotas. Fetched 2026-12-05. ^src-204
 
 ## Files kept in this folder
 

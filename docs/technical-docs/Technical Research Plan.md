@@ -37,6 +37,8 @@ Order follows what coding needs first: the data spine before the field app, and 
 
 Fill sections 2–9 of each integration note. These are mostly facts, so they move fastest.
 
+**Progress (2026-12-05):** first pass done. All 11 notes are `researching` with sections 2–9 filled from primary sources ([[Sources]] 179–204). Each note's section 9 lists what is still unverified and the **Proposals** waiting for the owner. Blocked on a logged-in browser: Kaggle licences (`OQ-01`) and the data.gov.in pin-code directory. Needs a run on team laptops: the CPU benchmark (`OQ-02`).
+
 | Note | Key question to settle | Links |
 |---|---|---|
 | [[Integration - Hosting]] | Azure for Students: India region allowed? VM size within credits; Docker Compose layout | [[Decision Log]] 2026-12-04 |
