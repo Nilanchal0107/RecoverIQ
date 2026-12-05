@@ -2,9 +2,9 @@
 type: requirement
 id: R20
 priority: must
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-05
+updated: 2026-12-06
 tags: [requirement]
 ---
 
@@ -33,7 +33,7 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R20-BR1`, `R20-BR2`, … One rule per line, with exact values._
 
-> **Proposed by AI on 2026-12-05 (wave 4), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+> **Decided by the owner on 2026-12-06 (wave 4 grilling sitting, [[Decision Log]]).** Every rule below was accepted as written. Numbers marked "a starting point, not sourced" are now decisions; field interviews (`OQ-06`) may revise them through the change process in [[Conventions]] §4.
 
 1. **R20-BR1 Languages.** Voice: Hindi and Marathi through IndicConformer; English through faster-whisper `small` int8, because IndicConformer has no English ([[Integration - Speech-to-Text]]). Typed notes: any language and script, stored as UTF-8. Same three languages as the app ([[R05 Agent Mobile App|R5]]-BR8) and the score reasons ([[R02 Risk Scoring and Ranked Queue|R2]]-BR5) ([[Compliance Rules Register#CR-15 Vernacular borrower communication|CR-15]]).
 2. **R20-BR2 Choosing the language.** The agent picks it before recording; the default is the borrower's `preferred_language`. No automatic detection in v1.
@@ -124,7 +124,7 @@ _What this needs from other requirements, and what needs this._
 
 _What a judge can see that proves it works. Each line must be testable._
 
-> **Proposed by AI on 2026-12-05 (input to [[PRD]] and [[Traceability Matrix]]), not decided.** Each line checks the proposed rules in §3 and changes when they change. The ID (`R20-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
+> **Derived by AI on 2026-12-05 from the decided rules; accepted when the note was locked on 2026-12-06.** (Input to [[PRD]] and [[Traceability Matrix]].) Each line checks the proposed rules in §3 and changes when they change. The ID (`R20-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
 1. **R20-AC1** (Live) A Hindi voice note recorded offline syncs and appears on the case with its transcript, language and time stamps; the transcript may be pre-made in the demo (R20-BR1, R20-BR6, R20-BR8).
 2. **R20-AC2** (Test) Without "Borrower agreed", recording is disabled and only a typed note is allowed; the consent flag is stored with the note (R20-BR4).
@@ -138,12 +138,12 @@ _What a judge can see that proves it works. Each line must be testable._
 
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
-- [ ] Which languages are supported at launch?
-  - **Proposal:** R20-BR1, R20-BR2.
-- [ ] What happens to the audio after transcription (storage, consent, retention)?
-  - **Proposal:** R20-BR4, R20-BR5.
-- [ ] Can the agent correct a wrong transcript, and is the original kept?
-  - **Proposal:** R20-BR7.
+- [x] Which languages are supported at launch?
+  - **Decided 2026-12-06:** accepted as proposed: R20-BR1, R20-BR2.
+- [x] What happens to the audio after transcription (storage, consent, retention)?
+  - **Decided 2026-12-06:** accepted as proposed: R20-BR4, R20-BR5.
+- [x] Can the agent correct a wrong transcript, and is the original kept?
+  - **Decided 2026-12-06:** accepted as proposed: R20-BR7.
 
 Vault-wide questions live in [[Open Questions]].
 

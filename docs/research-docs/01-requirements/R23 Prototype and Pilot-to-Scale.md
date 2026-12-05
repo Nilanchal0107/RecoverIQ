@@ -2,9 +2,9 @@
 type: quality-requirement
 id: R23
 priority: must
-status: researching
+status: reviewed
 owner: AI
-updated: 2026-12-05
+updated: 2026-12-06
 tags: [requirement]
 ---
 
@@ -42,9 +42,9 @@ _The requirements and features that together deliver this quality._
 
 _What is shown live, what is shown on a slide._
 
-> **Proposed by AI on 2026-12-05 (input to [[PRD]] and [[Traceability Matrix]]), not decided.** Each line checks the proposed rules in §5 and changes when they change. The ID (`R23-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
+> **Derived by AI on 2026-12-05 from the decided rules; accepted on 2026-12-06; the note stays `reviewed` (see §6).** (Input to [[PRD]] and [[Traceability Matrix]].) Each line checks the proposed rules in §5 and changes when they change. The ID (`R23-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
-1. **R23-AC1** (Live) Steps 1, 2, 3, 4, 5 and 9 of the R23-BR1 demo path run live end to end; steps 6 to 8 run live or from a recording (R23-BR1).
+1. **R23-AC1** (Live) Steps 1, 2, 3, 4, 5 and 9 of the R23-BR1 demo path run live end to end (step 3: the block live, the delivery may show in the demo inbox); steps 6 to 8 run live or from a recording (R23-BR1).
 2. **R23-AC2** (Live) A 90-second cut of the same path exists as the Round 0 video (R23-BR1).
 3. **R23-AC3** (Live) All demo data is labelled synthetic; simulated time shows a banner, is logged next to real time, and only an L1 manager can set it in demo mode ([[R01 Case Intake|R1]]-BR9, [[R17 Role Permissions|R17]]-BR2).
 4. **R23-AC4** (Test) The seed generator writes through the import path and refuses (`409`) when real data is present.
@@ -66,7 +66,7 @@ J1 live demo + rollout slide ([[Research Report#9. Business and impact case|§9]
 
 **Proposed rules:**
 
-> **Proposed by AI on 2026-12-05 (wave 4), not decided.** These answer the questions in §6. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+> **Decided by the owner on 2026-12-06 (wave 4 grilling sitting, [[Decision Log]]).** Every rule below was accepted with a change (R23-BR1), the rest as written. Numbers marked "a starting point, not sourced" are now decisions; field interviews (`OQ-06`) may revise them through the change process in [[Conventions]] §4.
 
 1. **R23-BR1 Demo path** (`J1`, about 7 minutes; the slot length is unknown, `Q2`). Steps marked **live** must run live; the rest may fall back to a recording if the laptop or network fails.
 
@@ -74,7 +74,7 @@ J1 live demo + rollout slide ([[Research Report#9. Business and impact case|§9]
    |---|---|---|
    | 1 | Import the CSV; re-import creates 0 new cases ([[R01 Case Intake\|R1]]) | **live** |
    | 2 | Ranked queue with reasons ([[R02 Risk Scoring and Ranked Queue\|R2]]); track split and an audited override ([[R03 Channel Decision\|R3]]) | **live** |
-   | 3 | A nudge reaches a team phone; editing the window end time blocks the next one ([[R08 Digital Nudges\|R8]], [[R15 Audit and Compliance\|R15]]) | **live** |
+   | 3 | A nudge reaches a team phone; editing the window end time blocks the next one ([[R08 Digital Nudges\|R8]], [[R15 Audit and Compliance\|R15]]) | **live** for the block; delivery to the phone may fall back to the labelled demo inbox ([[R08 Digital Nudges\|R8]]-BR8) |
    | 4 | Agent app in airplane mode: check-in, Hindi voice note, promise; reconnect and sync ([[R05 Agent Mobile App\|R5]]–[[R07 Offline Capability\|R7]], [[R20 Borrower Note Capture\|R20]]) | **live** (transcript may be pre-made) |
    | 5 | Razorpay test payment → webhook `PAID` → receipt ([[R09 Payment Collection and Receipt\|R9]], [[R10 Payment Confirmation\|R10]]) | **live** |
    | 6 | Simulated time breaks a promise → escalation ([[R11 Promise-to-Pay and Escalation\|R11]]) | recording allowed |
@@ -93,12 +93,12 @@ J1 live demo + rollout slide ([[Research Report#9. Business and impact case|§9]
 
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
-- [ ] What is the demo path, and which steps must be live?
-  - **Proposal:** R23-BR1.
-- [ ] What does the pilot look like (size, duration, success measure)?
-  - **Proposal:** R23-BR2.
+- [x] What is the demo path, and which steps must be live?
+  - **Decided 2026-12-06:** accepted: R23-BR1.
+- [x] What does the pilot look like (size, duration, success measure)?
+  - **Decided 2026-12-06:** accepted: R23-BR2.
 - [ ] What is the finals deliverable, and may pre-built code be used (organiser question Q6)?
-  - **Proposal:** R23-BR3 (blocked on `Q6` / `S1`).
+  - **Open (2026-12-06):** R23-BR3 (blocked on `Q6` / `S1`). The owner sends `Q6` to the organisers.
 
 Vault-wide questions live in [[Open Questions]].
 

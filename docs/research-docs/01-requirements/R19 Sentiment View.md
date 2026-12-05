@@ -2,9 +2,9 @@
 type: requirement
 id: R19
 priority: must
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-05
+updated: 2026-12-06
 tags: [requirement]
 ---
 
@@ -35,7 +35,7 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R19-BR1`, `R19-BR2`, … One rule per line, with exact values._
 
-> **Proposed by AI on 2026-12-05 (wave 4), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+> **Decided by the owner on 2026-12-06 (wave 4 grilling sitting, [[Decision Log]]).** Every rule below was accepted as written. Numbers marked "a starting point, not sourced" are now decisions; field interviews (`OQ-06`) may revise them through the change process in [[Conventions]] §4.
 
 1. **R19-BR1 Signals and scale** ([[Assumptions#AS3 Sentiment source|AS3]]). Each signal scores −1, 0 or +1:
 
@@ -137,7 +137,7 @@ _What this needs from other requirements, and what needs this._
 
 _What a judge can see that proves it works. Each line must be testable._
 
-> **Proposed by AI on 2026-12-05 (input to [[PRD]] and [[Traceability Matrix]]), not decided.** Each line checks the proposed rules in §3 and changes when they change. The ID (`R19-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
+> **Derived by AI on 2026-12-05 from the decided rules; accepted when the note was locked on 2026-12-06.** (Input to [[PRD]] and [[Traceability Matrix]].) Each line checks the proposed rules in §3 and changes when they change. The ID (`R19-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
 1. **R19-AC1** (Test) Each signal type is scored as the R19-BR1 table says; model confidence below 0.6 counts as 0; every label stores its reason and model version (R19-BR1).
 2. **R19-AC2** (Test) A person's score is the recency-weighted mean of the last 90 days (half-life 30 days), banded at −0.33 and +0.33 (R19-BR2).
@@ -150,12 +150,12 @@ _What a judge can see that proves it works. Each line must be testable._
 
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
-- [ ] Which inputs produce sentiment, and on what scale?
-  - **Proposal:** R19-BR1, R19-BR2.
-- [ ] How are person scores rolled up to city and state (minimum sample size)?
-  - **Proposal:** R19-BR3.
-- [ ] What does a manager or executive do with the view?
-  - **Proposal:** R19-BR4, R19-BR5.
+- [x] Which inputs produce sentiment, and on what scale?
+  - **Decided 2026-12-06:** accepted as proposed: R19-BR1, R19-BR2.
+- [x] How are person scores rolled up to city and state (minimum sample size)?
+  - **Decided 2026-12-06:** accepted as proposed: R19-BR3.
+- [x] What does a manager or executive do with the view?
+  - **Decided 2026-12-06:** accepted as proposed: R19-BR4, R19-BR5.
 
 Vault-wide questions live in [[Open Questions]].
 

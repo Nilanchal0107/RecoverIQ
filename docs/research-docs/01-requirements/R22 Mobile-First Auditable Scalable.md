@@ -2,9 +2,9 @@
 type: quality-requirement
 id: R22
 priority: must
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-05
+updated: 2026-12-06
 tags: [requirement]
 ---
 
@@ -44,7 +44,7 @@ _The requirements and features that together deliver this quality._
 
 _What is shown live, what is shown on a slide._
 
-> **Proposed by AI on 2026-12-05 (input to [[PRD]] and [[Traceability Matrix]]), not decided.** Each line checks the proposed rules in §5 and changes when they change. The ID (`R22-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
+> **Derived by AI on 2026-12-05 from the decided rules; accepted when the note was locked on 2026-12-06.** (Input to [[PRD]] and [[Traceability Matrix]].) Each line checks the proposed rules in §5 and changes when they change. The ID (`R22-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
 1. **R22-AC1** (Test) With 50,000 synthetic cases on the Azure VM, the queue loads in under 2 s at p95 (R22-BR1).
 2. **R22-AC2** (Live) A second portfolio is added by configuration only (rule rows, no code change and no deploy), and its cases follow its own contact window (R22-BR2, R22-BR3).
@@ -70,7 +70,7 @@ Lender → portfolio → region → branch hierarchy in the data model from day 
 
 **Proposed rules:**
 
-> **Proposed by AI on 2026-12-05 (wave 4), not decided.** These answer the questions in §6. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+> **Decided by the owner on 2026-12-06 (wave 4 grilling sitting, [[Decision Log]]).** Every rule below was accepted with a change (R22-BR1), the rest as written. Numbers marked "a starting point, not sourced" are now decisions; field interviews (`OQ-06`) may revise them through the change process in [[Conventions]] §4.
 
 1. **R22-BR1 Scale in numbers.**
 
@@ -83,7 +83,7 @@ Lender → portfolio → region → branch hierarchy in the data model from day 
    | Open cases | 2,000 | 50,000 |
    | Nudges per day | ~300 | ~20,000 |
 
-   The target is a starting point, not sourced; it should be checked in a lender conversation (`OQ-04`, `OQ-06`). Proof: load 50,000 synthetic cases on the Azure VM ([[Integration - Hosting]]) and measure the queue at **< 2 s** p95 ([[03 Technical Brief#Non-functional requirements|03 Technical Brief]]). Beyond one lender: the path in [[Research Report#9. Business and impact case|Research Report §9]].
+   The target is a starting point, not sourced; it should be checked in a lender conversation (`OQ-04`, `OQ-06`). Proof: load 50,000 synthetic cases on the Azure VM ([[Integration - Hosting]]) and measure the queue at **< 2 s** p95 ([[03 Technical Brief#Non-functional requirements|03 Technical Brief]]); the result is recorded with its date and the VM size (decided 2026-12-06). Beyond one lender: the path in [[Research Report#9. Business and impact case|Research Report §9]].
 2. **R22-BR2 Hierarchy.** The org tree is Lender → Region → Branch, with pin codes owned by branches ([[R17 Role Permissions|R17]]-BR3, [[R04 Allocation|R4]]-BR2). Portfolio (`PL`, `TW`, `MFI` …) is **not a tree level**: it is an attribute of the loan, and rule rows (contact window, default rule, track threshold) attach to it. This corrects the "lender → portfolio → region → branch" wording in §2, which would make a branch that serves two products appear twice.
 3. **R22-BR3 Built versus shown as a plan.** Built: all 23 musts at minimal depth (`S3`), a second portfolio added by configuration only, `lender_id` isolation with an empty second lender, the audit chain, the offline app. Slide only: multi-lender onboarding, DLT/WABA/1600-series production channels, partitioning and high availability, the due-diligence pack beyond its draft ([[R16 Security and Privacy|R16]]-BR6).
 
@@ -91,12 +91,12 @@ Lender → portfolio → region → branch hierarchy in the data model from day 
 
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
-- [ ] What does "scale" mean in numbers (cases, agents, lenders, regions)?
-  - **Proposal:** R22-BR1.
-- [ ] What is the organisation hierarchy a lender is modelled with?
-  - **Proposal:** R22-BR2.
-- [ ] Which parts are built, and which are shown as a plan?
-  - **Proposal:** R22-BR3.
+- [x] What does "scale" mean in numbers (cases, agents, lenders, regions)?
+  - **Decided 2026-12-06:** accepted: R22-BR1.
+- [x] What is the organisation hierarchy a lender is modelled with?
+  - **Decided 2026-12-06:** accepted: R22-BR2.
+- [x] Which parts are built, and which are shown as a plan?
+  - **Decided 2026-12-06:** accepted: R22-BR3.
 
 Vault-wide questions live in [[Open Questions]].
 

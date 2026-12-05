@@ -2,9 +2,9 @@
 type: requirement
 id: R08
 priority: must
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-05
+updated: 2026-12-06
 tags: [requirement]
 ---
 
@@ -35,13 +35,13 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R08-BR1`, `R08-BR2`, … One rule per line, with exact values._
 
-> **Proposed by AI on 2026-12-05 (wave 4), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+> **Decided by the owner on 2026-12-06 (wave 4 grilling sitting, [[Decision Log]]).** Every rule below was accepted with changes (R08-BR1, R08-BR5, R08-BR6), the rest as written. Numbers marked "a starting point, not sourced" are now decisions; field interviews (`OQ-06`) may revise them through the change process in [[Conventions]] §4.
 
-1. **R08-BR1 Channel order and fallback.** Default order per borrower: WhatsApp (only if opted in and the channel switch is on, [[Compliance Rules Register#CR-12 WhatsApp debt-collection ban|CR-12]]) → SMS → email. One channel per cadence step: if a channel is switched off, fails or returns `503`, the same step goes to the next allowed channel; it is never sent on two channels.
+1. **R08-BR1 Channel order and fallback.** Default order per borrower: SMS → email. WhatsApp is built behind a per-lender channel switch that is **off by default** while `OQ-11` is open ([[Compliance Rules Register#CR-12 WhatsApp debt-collection ban|CR-12]]); a lender who switches it on sees the CR-12 warning, and it then goes first for borrowers who opted in. In the demo it sends only to the test number's verified recipients (decided 2026-12-06). One channel per cadence step: if a channel is switched off, fails or returns `503`, the same step goes to the next allowed channel; it is never sent on two channels.
 2. **R08-BR2 Caps.** The per-borrower caps of [[R15 Audit and Compliance|R15]]-BR5 (counted across all loans and channels), not a second set. A `BLOCKED` attempt does not count toward the cap.
 3. **R08-BR3 Contact window.** The portfolio's window rule from [[Compliance Rules Register#CR-01 Contact window|CR-01]] (08:00–19:00; microfinance 09:00–18:00 pending `OQ-07`), in India time. A **scheduled** step that falls outside waits for the next opening (`DEFERRED`); a **manual** send outside the window is blocked with the rule ID.
 4. **R08-BR4 Cadence on the `DIGITAL` track.** Day 0 (routed): `OVERDUE_NOTICE`. Days 3, 7 and 14: `REMINDER`. The day before a promise is due: `PTP_DUE`. Day 14 with no payment and no promise hands the case to `FIELD` ([[R03 Channel Decision|R3]]-BR3). Days are a starting point, not sourced.
-5. **R08-BR5 Templates.** One template per key × channel × language; languages English, Hindi and Marathi ([[Compliance Rules Register#CR-15 Vernacular borrower communication|CR-15]]; native-speaker check `OQ-12`).
+5. **R08-BR5 Templates.** One template per key × channel × language; languages English, Hindi and Marathi ([[Compliance Rules Register#CR-15 Vernacular borrower communication|CR-15]]). The Hindi and Marathi texts wait on the native-speaker check (`OQ-12`); until then the demo may run in English.
 
    | Key | Trigger | Must contain |
    |---|---|---|
@@ -56,7 +56,7 @@ _Number each rule `R08-BR1`, `R08-BR2`, … One rule per line, with exact values
    - `PAID` or `CLOSED`: everything stops; queued steps are `CANCELLED`. Only `PAYMENT_RECEIVED` is sent.
    - Open promise: the cadence pauses until the promise is judged; only `PTP_DUE` is sent ([[R11 Promise-to-Pay and Escalation|R11]]-BR2).
    - Open dispute: everything stops ([[R11 Promise-to-Pay and Escalation|R11]]-BR7, [[Compliance Rules Register#CR-07 Grievance mechanism|CR-07]]).
-   - Opt-out (a `STOP` reply on WhatsApp or SMS, the unsubscribe link in email): that channel stops at once; other channels continue. Opted out of all three: the case moves to `FIELD` ([[R03 Channel Decision|R3]]-BR3).
+   - Opt-out (a `STOP` reply on WhatsApp or SMS, the unsubscribe link in email): that channel stops at once; other channels continue. Opted out of every channel enabled for the lender: the case moves to `FIELD` ([[R03 Channel Decision|R3]]-BR3).
    - Case moved to `FIELD`: the cadence stops; `AGENT_ASSIGNED`, `PTP_DUE` and `PAYMENT_RECEIVED` still go.
 7. **R08-BR7 `OQ-16` and `CR-20`.** `CR-20` disclosure is automatic in v1 (`AGENT_ASSIGNED`). `CR-18` applies as the state tag and warning of [[R15 Audit and Compliance|R15]]-BR7 and R15-BR10; nudges are not blocked by state.
 8. **R08-BR8 Demo sending.** Real sends only to team phones and addresses: SMS to the allow-list ([[Compliance Rules Register#CR-11 SMS template registration|CR-11]]), WhatsApp to the test number's verified recipients, email to team inboxes ([[Assumptions#AS4 Live versus simulated channels|AS4]]). Every other synthetic borrower's message is recorded as `SIMULATED` and shown in a demo inbox, labelled.
@@ -154,7 +154,7 @@ _What this needs from other requirements, and what needs this._
 
 _What a judge can see that proves it works. Each line must be testable._
 
-> **Proposed by AI on 2026-12-05 (input to [[PRD]] and [[Traceability Matrix]]), not decided.** Each line checks the proposed rules in §3 and changes when they change. The ID (`R08-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
+> **Derived by AI on 2026-12-05 from the decided rules; accepted when the note was locked on 2026-12-06.** (Input to [[PRD]] and [[Traceability Matrix]].) Each line checks the proposed rules in §3 and changes when they change. The ID (`R08-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
 1. **R08-AC1** (Live) A nudge reaches a team phone with a payment link and the grievance footer, in the borrower's language (R08-BR5, R08-BR8).
 2. **R08-AC2** (Live) After the window end time is edited to before now, a manual send is blocked with the rule ID, and a scheduled step is `DEFERRED` to the next opening (R08-BR3).
@@ -168,14 +168,14 @@ _What a judge can see that proves it works. Each line must be testable._
 
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
-- [ ] What are the exact frequency caps and quiet hours, and what is the source for each number?
-  - **Proposal:** Caps: R08-BR2 (the numbers live in R15-BR5, unsourced because the law sets none). Window: R08-BR3, sourced in CR-01.
-- [ ] Which templates exist per channel and language, and what triggers each?
-  - **Proposal:** R08-BR4, R08-BR5.
-- [ ] What stops nudges (payment, promise to pay, dispute, opt-out)?
-  - **Proposal:** R08-BR6.
-- [ ] Does R8 v1 apply [[Compliance Rules Register#CR-18 State coercive-recovery overlays|CR-18]] state overlays and [[Compliance Rules Register#CR-20 Digital-lending pre-contact agent disclosure and data minimisation|CR-20]] first-contact agent disclosure templates automatically (`OQ-16` in [[Open Questions]])?
-  - **Proposal:** R08-BR7.
+- [x] What are the exact frequency caps and quiet hours, and what is the source for each number?
+  - **Decided 2026-12-06:** accepted: Caps: R08-BR2 (the numbers live in R15-BR5, unsourced because the law sets none). Window: R08-BR3, sourced in CR-01.
+- [x] Which templates exist per channel and language, and what triggers each?
+  - **Decided 2026-12-06:** accepted: R08-BR4, R08-BR5.
+- [x] What stops nudges (payment, promise to pay, dispute, opt-out)?
+  - **Decided 2026-12-06:** accepted: R08-BR6.
+- [x] Does R8 v1 apply [[Compliance Rules Register#CR-18 State coercive-recovery overlays|CR-18]] state overlays and [[Compliance Rules Register#CR-20 Digital-lending pre-contact agent disclosure and data minimisation|CR-20]] first-contact agent disclosure templates automatically (`OQ-16` in [[Open Questions]])?
+  - **Decided 2026-12-06:** accepted: R08-BR7.
 
 Vault-wide questions live in [[Open Questions]].
 

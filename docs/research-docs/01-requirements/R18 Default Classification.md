@@ -2,9 +2,9 @@
 type: requirement
 id: R18
 priority: must
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-05
+updated: 2026-12-06
 tags: [requirement]
 ---
 
@@ -33,7 +33,7 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R18-BR1`, `R18-BR2`, … One rule per line, with exact values._
 
-> **Proposed by AI on 2026-12-05 (wave 4), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+> **Decided by the owner on 2026-12-06 (wave 4 grilling sitting, [[Decision Log]]).** Every rule below was accepted with a change (R18-BR4), the rest as written. Numbers marked "a starting point, not sourced" are now decisions; field interviews (`OQ-06`) may revise them through the change process in [[Conventions]] §4.
 
 1. **R18-BR1 Two separate tags.** (a) The **RBI asset tag**, fixed and not configurable: SMA-0 up to 30 days overdue, SMA-1 more than 30 and up to 60, SMA-2 more than 60 and up to 90 [[Sources#^src-214|214]], NPA beyond 90 [[Research Report#^src-5|5]]. "Overdue" means principal, interest or any other amount wholly or partly overdue [[Sources#^src-214|214]]. The RBI circular applies to banks, co-operative banks and all NBFCs; for NBFCs it says the 90-day references are read with their applicable norms [[Sources#^src-214|214]]. (b) The lender's **`default_flag`**, set by the configurable rule (R18-BR4). Both are shown, never merged.
 2. **R18-BR2 Day count.** RBI flags an account overdue in the day-end process **for the due date**: a loan due 31 Mar 2021 and not paid by that day-end is overdue from 31 Mar, becomes SMA-1 at the day-end of 30 Apr, SMA-2 on 30 May and NPA on 29 Jun [[Sources#^src-214|214]]. So the due date itself is day 1: `dpd = as_of_date − oldest_unpaid_due_date + 1`. This **changes** the formula in [[R01 Case Intake|R1]]-BR4 (which gives 30, i.e. SMA-0, on 30 Apr); the owner decides both together. The nightly ageing job runs after midnight for the day just ended.
@@ -46,7 +46,7 @@ _Number each rule `R18-BR1`, `R18-BR2`, … One rule per line, with exact values
    | `dpd_gt` | 90, on | 1–720 |
    | `overdue_amount_gte` (₹) | off | ≥ 1 |
 
-   Defaults follow the current plan (§8); the bounds are a starting point, not sourced. A missed EMI is an instalment with any unpaid amount after its due date's day-end. Only the L1 manager edits the rule ([[R17 Role Permissions|R17]]); values outside the bounds return `422`. A change takes effect at once: one job re-evaluates every open case in the portfolio and reports how many changed. Each case stores the rule version that set or cleared its flag; each edit is an audit event.
+   Defaults follow the current plan (§8); the bounds are a starting point, not sourced. A missed EMI is an instalment with any unpaid amount after its due date's day-end. Only the L1 manager edits the rule ([[R17 Role Permissions|R17]]); values outside the bounds return `422`. Before saving, the screen previews the impact ("N cases would set the flag, M would clear it, K would move to `FIELD`") and the L1 confirms (decided 2026-12-06). A change then takes effect at once: one job re-evaluates every open case in the portfolio and reports how many changed. Each case stores the rule version that set or cleared its flag; each edit is an audit event.
 5. **R18-BR5 What the flag changes.** A "Default" badge on the case and in queues; the case goes to the `FIELD` track ([[R03 Channel Decision|R3]]-BR2); it is counted on dashboards ([[R12 Dashboards|R12]]). It is **not** a score input, because DPD and missed EMIs already are ([[R02 Risk Scoring and Ranked Queue|R2]]-BR2). The flag clears by itself when no condition is true any more, logged like setting it.
 
 ## 4. States and transitions
@@ -128,11 +128,11 @@ _What this needs from other requirements, and what needs this._
 
 _What a judge can see that proves it works. Each line must be testable._
 
-> **Proposed by AI on 2026-12-05 (input to [[PRD]] and [[Traceability Matrix]]), not decided.** Each line checks the proposed rules in §3 and changes when they change. The ID (`R18-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
+> **Derived by AI on 2026-12-05 from the decided rules; accepted when the note was locked on 2026-12-06.** (Input to [[PRD]] and [[Traceability Matrix]].) Each line checks the proposed rules in §3 and changes when they change. The ID (`R18-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
 1. **R18-AC1** (Test) On fixtures that include RBI's own example (due 31 Mar: SMA-1 at the day-end of 30 Apr, SMA-2 on 30 May, NPA on 29 Jun), the asset tag matches day for day (R18-BR1, R18-BR2).
 2. **R18-AC2** (Test) A partial payment on an NPA account does not lift the NPA tag; paying all arrears does (R18-BR3).
-3. **R18-AC3** (Live) The L1 manager edits the default rule; one job re-evaluates every open case in the portfolio and reports how many changed; each case stores the rule version that set or cleared its flag; the edit is an audit event (R18-BR4).
+3. **R18-AC3** (Live) The L1 manager edits the default rule and sees the impact preview before confirming; one job re-evaluates every open case in the portfolio and reports how many changed; each case stores the rule version that set or cleared its flag; the edit is an audit event (R18-BR4).
 4. **R18-AC4** (Test) Values outside the bounds return `422`; an edit by anyone but an L1 manager returns `403` (R18-BR4).
 5. **R18-AC5** (Test) A set flag shows the "Default" badge and puts the case on `FIELD`, does not change its score, and clears itself (logged) when no condition holds; the asset tag and the flag are shown separately (R18-BR1, R18-BR5).
 
@@ -140,12 +140,12 @@ _What a judge can see that proves it works. Each line must be testable._
 
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
-- [ ] What is the rule's default value, and which parameters are configurable?
-  - **Proposal:** R18-BR4.
-- [ ] What changes for a case once the borrower is flagged as a default?
-  - **Proposal:** R18-BR5.
-- [ ] How does this flag relate to the RBI SMA and NPA classification?
-  - **Proposal:** R18-BR1 to R18-BR3 (sourced; answers `OQ-18`).
+- [x] What is the rule's default value, and which parameters are configurable?
+  - **Decided 2026-12-06:** accepted: R18-BR4.
+- [x] What changes for a case once the borrower is flagged as a default?
+  - **Decided 2026-12-06:** accepted: R18-BR5.
+- [x] How does this flag relate to the RBI SMA and NPA classification?
+  - **Decided 2026-12-06:** accepted: R18-BR1 to R18-BR3 (sourced; answers `OQ-18`).
 
 Vault-wide questions live in [[Open Questions]].
 

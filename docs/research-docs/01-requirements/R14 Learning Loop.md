@@ -2,9 +2,9 @@
 type: requirement
 id: R14
 priority: must
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-05
+updated: 2026-12-06
 tags: [requirement]
 ---
 
@@ -33,14 +33,14 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R14-BR1`, `R14-BR2`, … One rule per line, with exact values._
 
-> **Proposed by AI on 2026-12-05 (wave 4), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+> **Decided by the owner on 2026-12-06 (wave 4 grilling sitting, [[Decision Log]]).** Every rule below was accepted with a change (R14-BR3), the rest as written. Numbers marked "a starting point, not sourced" are now decisions; field interviews (`OQ-06`) may revise them through the change process in [[Conventions]] §4.
 
 1. **R14-BR1 Outcome label.** Each score row ([[R02 Risk Scoring and Ranked Queue|R2]]-BR6) is labelled **30 days** after it was written: good if, in those days, a confirmed payment of at least one EMI was made, the case reached `PAID`, or a promise was `KEPT`; bad otherwise. Cases in a dispute during the window are left out (a starting point, not sourced).
 2. **R14-BR2 What feeds back, and how often.** A nightly job (`O36`) writes the labels. Once a week (Sunday night), if at least **200** new labelled cases exist since the last proposal (a starting point, not sourced), it makes a proposal of one of two kinds:
    - *Scorecard weights* ([[R02 Risk Scoring and Ranked Queue|R2]]-BR2): for each input, the observed bad rate with and without it, and new points that fit it.
    - *Track threshold* ([[R03 Channel Decision|R3]]-BR2): the good rate per score band and track, and a suggested threshold.
    A v2 model ([[R02 Risk Scoring and Ranked Queue|R2]]-BR8) goes through the same proposal and approval. The job never changes anything live.
-3. **R14-BR3 Hold-out.** **5 %** of cases, chosen at creation by `hash(case_id) mod 100 < 5`, permanent per case, receive no `REMINDER` nudges ([[R08 Digital Nudges|R8]]-BR4) [[Research Report#^src-43|43]]. They still receive every required notice (`AGENT_ASSIGNED`, `PAYMENT_RECEIVED`) and are worked in the field if routed there. The hold-out measures what the reminder cadence adds, nothing else.
+3. **R14-BR3 Hold-out.** **5 %** of cases, chosen at creation by `hash(case_id) mod 100 < 5`, permanent per case, receive no `REMINDER` nudges ([[R08 Digital Nudges|R8]]-BR4) [[Research Report#^src-43|43]]. They still receive `OVERDUE_NOTICE` (it carries the [[Compliance Rules Register#CR-16 Penal charge transparency and no capitalisation|CR-16]] charge breakdown), `PTP_DUE`, `AGENT_ASSIGNED` and `PAYMENT_RECEIVED`, still move to `FIELD` on day 14 ([[R03 Channel Decision|R3]]-BR3), and are worked in the field if routed there (decided 2026-12-06). The hold-out measures what the reminder cadence adds, nothing else.
 4. **R14-BR4 What the manager reviews.** A proposal screen shows: current and proposed values side by side; a plain sentence per change ("Bounced EMIs predicted non-payment more than expected: 62 % bad vs 48 %"); validation on the most recent 20 % of labelled cases (AUC and the bad rate per band, current vs proposed); how many open cases would change band and track; and a fairness check: the share of High cases per state, flagged if any state moves by more than **10** points ([[R02 Risk Scoring and Ranked Queue|R2]]-BR3, a starting point, not sourced).
 5. **R14-BR5 Approval.** Only an L1 manager approves or rejects, with a reason (`O20`). Approval takes effect at the next scoring run; the previous version is kept, and rollback is a new proposal that restores it. An L1 may draft weights by hand, but a different L1 or the Executive must approve that draft (maker-checker). Every step is an audit event ([[R15 Audit and Compliance|R15]]-BR1). A proposal not decided in **14 days** expires.
 6. **R14-BR6 Showing it without real outcomes** (`S4` in [[Open Questions]]):
@@ -128,25 +128,25 @@ _What this needs from other requirements, and what needs this._
 
 _What a judge can see that proves it works. Each line must be testable._
 
-> **Proposed by AI on 2026-12-05 (input to [[PRD]] and [[Traceability Matrix]]), not decided.** Each line checks the proposed rules in §3 and changes when they change. The ID (`R14-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
+> **Derived by AI on 2026-12-05 from the decided rules; accepted when the note was locked on 2026-12-06.** (Input to [[PRD]] and [[Traceability Matrix]].) Each line checks the proposed rules in §3 and changes when they change. The ID (`R14-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
 1. **R14-AC1** (Test) Each score row gets its good or bad label 30 days after it was written; cases in a dispute during the window are left out (R14-BR1).
 2. **R14-AC2** (Test) The learning job only creates proposals; no weight, threshold or model changes live until an L1 manager approves (R14-BR2, R14-BR5).
 3. **R14-AC3** (Live) "Run learning job now" makes a proposal showing current and proposed values, a sentence per change, validation, how many cases change band and track, and the per-state fairness check; the L1 manager approves and the queue reorders (R14-BR4, R14-BR6).
 4. **R14-AC4** (Test) Approval by anyone below L1 returns `403`; hand-drafted weights need a different L1 or the Executive to approve; an undecided proposal expires after 14 days; every step is an audit event (R14-BR5).
-5. **R14-AC5** (Test) Cases with `hash(case_id) mod 100 < 5` get no `REMINDER` nudge but still get `AGENT_ASSIGNED` and `PAYMENT_RECEIVED`; on the seed data the share is close to 5 % (R14-BR3).
+5. **R14-AC5** (Test) Cases with `hash(case_id) mod 100 < 5` get no `REMINDER` nudge but still get `OVERDUE_NOTICE`, `PTP_DUE`, `AGENT_ASSIGNED` and `PAYMENT_RECEIVED`; on the seed data the share is close to 5 % (R14-BR3).
 6. **R14-AC6** (Slide) The hold-out is shown as a mechanism with its counts, and no lift figure is claimed from simulated outcomes (R14-BR6).
 
 ## 11. Open questions
 
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
-- [ ] Which outcomes feed back into scoring, and how often?
-  - **Proposal:** R14-BR1 to R14-BR3.
-- [ ] What exactly does a manager review and approve?
-  - **Proposal:** R14-BR4, R14-BR5.
-- [ ] How do we show the loop working without real outcome data?
-  - **Proposal:** R14-BR6.
+- [x] Which outcomes feed back into scoring, and how often?
+  - **Decided 2026-12-06:** accepted: R14-BR1 to R14-BR3.
+- [x] What exactly does a manager review and approve?
+  - **Decided 2026-12-06:** accepted: R14-BR4, R14-BR5.
+- [x] How do we show the loop working without real outcome data?
+  - **Decided 2026-12-06:** accepted: R14-BR6.
 
 Vault-wide questions live in [[Open Questions]].
 

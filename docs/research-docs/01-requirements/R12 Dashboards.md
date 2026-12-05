@@ -2,9 +2,9 @@
 type: requirement
 id: R12
 priority: must
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-05
+updated: 2026-12-06
 tags: [requirement]
 ---
 
@@ -33,7 +33,7 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R12-BR1`, `R12-BR2`, … One rule per line, with exact values._
 
-> **Proposed by AI on 2026-12-05 (wave 4), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+> **Decided by the owner on 2026-12-06 (wave 4 grilling sitting, [[Decision Log]]).** Every rule below was accepted with a change (R12-BR1), the rest as written. Numbers marked "a starting point, not sourced" are now decisions; field interviews (`OQ-06`) may revise them through the change process in [[Conventions]] §4.
 
 1. **R12-BR1 Formulas.** Period: month to date by default; any date range can be chosen. Money counts only `CONFIRMED` payments ([[R10 Payment Confirmation|R10]]-BR1). Definitions follow [[Collections Metrics]].
 
@@ -46,7 +46,7 @@ _Number each rule `R12-BR1`, `R12-BR2`, … One rule per line, with exact values
    | Agent performance | The R13 numbers for agents in scope ([[R13 Agent Leaderboard\|R13]]-BR1) |
    | Live field activity | Today's verified check-ins as pins (borrower masked), each agent's last check-in time, and counts of visits, calls and payments today |
 
-   Unit costs are set per lender. There is no default until `OQ-09` is answered: the metric shows "Set unit costs" until a value exists, and the demo tenant's values are labelled "demo value".
+   Unit costs are set per lender. There is no product default until `OQ-09` is answered: the metric shows "Set unit costs" until a value exists. The demo tenant's message and call costs come from published list prices cited in [[Sources]] (to be researched); the field-visit cost is labelled "demo value, unsourced" (decided 2026-12-06).
 2. **R12-BR2 Who sees what** (scope from [[R17 Role Permissions|R17]]-BR3, masking from [[R16 Security and Privacy|R16]]-BR1):
    - Agent: no dashboard; their own progress screen ([[R13 Agent Leaderboard|R13]]-BR4).
    - L2: branch dashboard with all metrics and the live map of their agents.
@@ -132,9 +132,9 @@ _What this needs from other requirements, and what needs this._
 
 _What a judge can see that proves it works. Each line must be testable._
 
-> **Proposed by AI on 2026-12-05 (input to [[PRD]] and [[Traceability Matrix]]), not decided.** Each line checks the proposed rules in §3 and changes when they change. The ID (`R12-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
+> **Derived by AI on 2026-12-05 from the decided rules; accepted when the note was locked on 2026-12-06.** (Input to [[PRD]] and [[Traceability Matrix]].) Each line checks the proposed rules in §3 and changes when they change. The ID (`R12-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
-1. **R12-AC1** (Test) On fixture data each metric equals the value worked out by hand from [[Collections Metrics]], counting only `CONFIRMED` payments (R12-BR1). Cost per recovery waits on `OQ-09`.
+1. **R12-AC1** (Test) On fixture data each metric equals the value worked out by hand from [[Collections Metrics]], counting only `CONFIRMED` payments (R12-BR1). Cost per recovery uses the demo tenant's unit costs; product defaults wait on `OQ-09`.
 2. **R12-AC2** (Live) L2 sees only their branch, L1 their region broken down by branch, and the Executive the whole lender by region and portfolio with branch counts instead of pins; an out-of-scope filter returns `403` (R12-BR2).
 3. **R12-AC3** (Live) A synced check-in appears on the live map within 5 s; period metrics show "as of hh:mm" and refresh every 5 minutes and on "refresh" (R12-BR3).
 4. **R12-AC4** (Live) Every number opens the cases or events behind it, and the demo tenant shows the "Synthetic data" banner on every dashboard (R12-BR4).
@@ -143,12 +143,12 @@ _What a judge can see that proves it works. Each line must be testable._
 
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
-- [ ] What is the exact formula for each metric (collection rate, ageing, cost per recovery)?
-  - **Proposal:** R12-BR1 (unit-cost defaults wait for `OQ-09`).
-- [ ] Which role sees which dashboard, at which scope (own team, branch, region, all)?
-  - **Proposal:** R12-BR2.
-- [ ] How live is "live" (refresh interval)?
-  - **Proposal:** R12-BR3.
+- [x] What is the exact formula for each metric (collection rate, ageing, cost per recovery)?
+  - **Decided 2026-12-06:** accepted: R12-BR1 (unit-cost defaults wait for `OQ-09`).
+- [x] Which role sees which dashboard, at which scope (own team, branch, region, all)?
+  - **Decided 2026-12-06:** accepted: R12-BR2.
+- [x] How live is "live" (refresh interval)?
+  - **Decided 2026-12-06:** accepted: R12-BR3.
 
 Vault-wide questions live in [[Open Questions]].
 

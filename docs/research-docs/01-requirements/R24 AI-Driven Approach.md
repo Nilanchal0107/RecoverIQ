@@ -2,9 +2,9 @@
 type: quality-requirement
 id: R24
 priority: bonus
-status: researching
+status: reviewed
 owner: AI
-updated: 2026-12-05
+updated: 2026-12-06
 tags: [requirement]
 ---
 
@@ -45,7 +45,7 @@ _The requirements and features that together deliver this quality._
 
 _What is shown live, what is shown on a slide._
 
-> **Proposed by AI on 2026-12-05 (input to [[PRD]] and [[Traceability Matrix]]), not decided.** Each line checks the proposed rules in §5 and changes when they change. The ID (`R24-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
+> **Derived by AI on 2026-12-05 from the decided rules; accepted on 2026-12-06; the note stays `reviewed` (see §6).** (Input to [[PRD]] and [[Traceability Matrix]].) Each line checks the proposed rules in §5 and changes when they change. The ID (`R24-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
 1. **R24-AC1** (Live) Every AI output carries an "AI" chip with model name and version; a rule-based output says "rules" (R24-BR2).
 2. **R24-AC2** (Test) With the AI worker stopped, each fallback in the R24-BR1 table keeps its step working (R24-BR1).
@@ -68,7 +68,7 @@ ML score v2 + SHAP, STT, multilingual sentiment model, learning loop
 
 **Proposed rules:**
 
-> **Proposed by AI on 2026-12-05 (wave 4), not decided.** These answer the questions in §6. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+> **Decided by the owner on 2026-12-06 (wave 4 grilling sitting, [[Decision Log]]).** Every rule below was accepted as written. Numbers marked "a starting point, not sourced" are now decisions; field interviews (`OQ-06`) may revise them through the change process in [[Conventions]] §4.
 
 1. **R24-BR1 Where AI is used, and its fallback.** The problem statement accepts rule-based logic equally (§2), so every AI step has a rule-based twin that keeps the product working.
 
@@ -95,12 +95,12 @@ ML score v2 + SHAP, STT, multilingual sentiment model, learning loop
 
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
-- [ ] Where is AI used, and what is the rule-based fallback for each use?
-  - **Proposal:** R24-BR1.
-- [ ] How is each AI output explained to its user?
-  - **Proposal:** R24-BR2.
-- [ ] What do we claim about accuracy, and what evidence backs each claim?
-  - **Proposal:** R24-BR3.
+- [x] Where is AI used, and what is the rule-based fallback for each use?
+  - **Decided 2026-12-06:** accepted as proposed: R24-BR1.
+- [x] How is each AI output explained to its user?
+  - **Decided 2026-12-06:** accepted as proposed: R24-BR2.
+- [x] What do we claim about accuracy, and what evidence backs each claim?
+  - **Decided 2026-12-06:** accepted as proposed: R24-BR3.
 
 Vault-wide questions live in [[Open Questions]].
 

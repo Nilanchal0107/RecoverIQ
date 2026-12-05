@@ -2,9 +2,9 @@
 type: requirement
 id: R13
 priority: must
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-05
+updated: 2026-12-06
 tags: [requirement]
 ---
 
@@ -33,9 +33,9 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R13-BR1`, `R13-BR2`, … One rule per line, with exact values._
 
-> **Proposed by AI on 2026-12-05 (wave 4), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+> **Decided by the owner on 2026-12-06 (wave 4 grilling sitting, [[Decision Log]]).** Every rule below was accepted with a change (R13-BR1), the rest as written. Numbers marked "a starting point, not sourced" are now decisions; field interviews (`OQ-06`) may revise them through the change process in [[Conventions]] §4.
 
-1. **R13-BR1 Ranking metric: fair score.** For each case allocated to the agent in the period: recovery ratio `r` = confirmed amount credited to the agent on that case ÷ overdue amount when allocated (capped at 1), times a difficulty weight for the bucket at allocation: SMA-0 **1.0**, SMA-1 **1.3**, SMA-2 **1.6**, NPA **2.0** (a starting point, not sourced). Fair score = 100 × Σ(`r` × weight) ÷ number of cases allocated, minus penalties: **5** per `FLAGGED_VIOLATION` ([[R15 Audit and Compliance|R15]]-BR5) and **10** per `AGENT_CONDUCT` dispute resolved for the borrower ([[R11 Promise-to-Pay and Escalation|R11]]-BR8). Floor 0. Dividing by cases allocated makes it a rate, so a large caseload does not win by volume. Blocked attempts are not penalised: the Guard stopped them. Weights and penalties are a versioned config the L1 manager edits, each change audited.
+1. **R13-BR1 Ranking metric: fair score.** For each case allocated to the agent in the period: recovery ratio `r` = confirmed amount credited to the agent on that case ÷ overdue amount when allocated (capped at 1), times a difficulty weight for the bucket at allocation: SMA-0 **1.0**, SMA-1 **1.3**, SMA-2 **1.6**, NPA **2.0** (a starting point, not sourced). Fair score = 100 × Σ(`r` × weight) ÷ number of cases allocated, where a case counts (in the sum and the divisor) only once it has been allocated to the agent for at least **7 days** in the period or has been paid, so fresh allocations late in the month do not drag a score down (decided 2026-12-06), minus penalties: **5** per `FLAGGED_VIOLATION` ([[R15 Audit and Compliance|R15]]-BR5) and **10** per `AGENT_CONDUCT` dispute resolved for the borrower ([[R11 Promise-to-Pay and Escalation|R11]]-BR8). Floor 0. Dividing by cases allocated makes it a rate, so a large caseload does not win by volume. Blocked attempts are not penalised: the Guard stopped them. Weights and penalties are a versioned config the L1 manager edits, each change audited.
 2. **R13-BR2 Credit.** Only `CONFIRMED` payments ([[R10 Payment Confirmation|R10]]-BR1); provisional cash counts after the deposit is confirmed (§5 case 2). A payment is credited to the agent who held the `ACTIVE` allocation when the payment was started (link created or cash taken); a self-cure payment with no agent involved is credited to nobody.
 3. **R13-BR3 Period and peer group.** Calendar month to date; last month shown as final. Peers: agents in the same branch (L2 team). An agent with fewer than **5** cases allocated in the period is listed as "not ranked (fewer than 5 cases)" (a starting point, not sourced). L1 may view a region list across branches; the difficulty weights make that comparison fair enough to show, not to reward.
 4. **R13-BR4 What an agent sees.** Their own fair score, rank ("4 of 9"), weekly trend, and the events behind it. Other agents' names are not shown to agents, only the spread of scores, so the board does not become public pressure on the floor ([[Compliance Rules Register#CR-06 No harsh methods|CR-06]]). Managers see names.
@@ -124,9 +124,9 @@ _What this needs from other requirements, and what needs this._
 
 _What a judge can see that proves it works. Each line must be testable._
 
-> **Proposed by AI on 2026-12-05 (input to [[PRD]] and [[Traceability Matrix]]), not decided.** Each line checks the proposed rules in §3 and changes when they change. The ID (`R13-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
+> **Derived by AI on 2026-12-05 from the decided rules; accepted when the note was locked on 2026-12-06.** (Input to [[PRD]] and [[Traceability Matrix]].) Each line checks the proposed rules in §3 and changes when they change. The ID (`R13-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
-1. **R13-AC1** (Test) On fixtures, each agent's fair score equals the R13-BR1 formula worked by hand, with difficulty weights, penalties and the floor of 0 (R13-BR1).
+1. **R13-AC1** (Test) On fixtures, each agent's fair score equals the R13-BR1 formula worked by hand, with difficulty weights, penalties, the floor of 0 and the 7-day rule for counting a case (R13-BR1).
 2. **R13-AC2** (Test) Only `CONFIRMED` payments count, credited to the agent who held the active allocation when the payment started; a self-cure payment is credited to nobody (R13-BR2).
 3. **R13-AC3** (Live) Every row opens the payments and penalties behind it with each event's audit hash, and the screen shows the weights version used (R13-BR5).
 4. **R13-AC4** (Test) No endpoint writes a rank or score, and the same data with the same weights version always gives the same board (R13-BR5).
@@ -137,12 +137,12 @@ _What a judge can see that proves it works. Each line must be testable._
 
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
-- [ ] Which metric ranks agents, and how is case difficulty adjusted for?
-  - **Proposal:** R13-BR1, R13-BR2.
-- [ ] Over what period and against which peer group is the ranking computed?
-  - **Proposal:** R13-BR3.
-- [ ] What must we show to prove a ranking is not fabricated?
-  - **Proposal:** R13-BR5.
+- [x] Which metric ranks agents, and how is case difficulty adjusted for?
+  - **Decided 2026-12-06:** accepted: R13-BR1, R13-BR2.
+- [x] Over what period and against which peer group is the ranking computed?
+  - **Decided 2026-12-06:** accepted: R13-BR3.
+- [x] What must we show to prove a ranking is not fabricated?
+  - **Decided 2026-12-06:** accepted: R13-BR5.
 
 Vault-wide questions live in [[Open Questions]].
 
