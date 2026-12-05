@@ -4,7 +4,7 @@ id: R08
 priority: must
 status: researching
 owner: AI
-updated: 2026-12-01
+updated: 2026-12-05
 tags: [requirement]
 ---
 
@@ -35,13 +35,39 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R08-BR1`, `R08-BR2`, … One rule per line, with exact values._
 
-_To research._
+> **Proposed by AI on 2026-12-05 (wave 4), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+
+1. **R08-BR1 Channel order and fallback.** Default order per borrower: WhatsApp (only if opted in and the channel switch is on, [[Compliance Rules Register#CR-12 WhatsApp debt-collection ban|CR-12]]) → SMS → email. One channel per cadence step: if a channel is switched off, fails or returns `503`, the same step goes to the next allowed channel; it is never sent on two channels.
+2. **R08-BR2 Caps.** The per-borrower caps of [[R15 Audit and Compliance|R15]]-BR5 (counted across all loans and channels), not a second set. A `BLOCKED` attempt does not count toward the cap.
+3. **R08-BR3 Contact window.** The portfolio's window rule from [[Compliance Rules Register#CR-01 Contact window|CR-01]] (08:00–19:00; microfinance 09:00–18:00 pending `OQ-07`), in India time. A **scheduled** step that falls outside waits for the next opening (`DEFERRED`); a **manual** send outside the window is blocked with the rule ID.
+4. **R08-BR4 Cadence on the `DIGITAL` track.** Day 0 (routed): `OVERDUE_NOTICE`. Days 3, 7 and 14: `REMINDER`. The day before a promise is due: `PTP_DUE`. Day 14 with no payment and no promise hands the case to `FIELD` ([[R03 Channel Decision|R3]]-BR3). Days are a starting point, not sourced.
+5. **R08-BR5 Templates.** One template per key × channel × language; languages English, Hindi and Marathi ([[Compliance Rules Register#CR-15 Vernacular borrower communication|CR-15]]; native-speaker check `OQ-12`).
+
+   | Key | Trigger | Must contain |
+   |---|---|---|
+   | `OVERDUE_NOTICE` | Routed to `DIGITAL` | Overdue principal, interest and any penal charge with its reason, shown separately ([[Compliance Rules Register#CR-16 Penal charge transparency and no capitalisation\|CR-16]]); payment link ([[R09 Payment Collection and Receipt\|R9]]) |
+   | `REMINDER` | Cadence step | Overdue amount, payment link |
+   | `PTP_DUE` | Day before a promise is due ([[R11 Promise-to-Pay and Escalation\|R11]]) | Promised amount and date, payment link |
+   | `PAYMENT_RECEIVED` | Payment `CONFIRMED` ([[R10 Payment Confirmation\|R10]]-BR1) | Amount, receipt link ([[R09 Payment Collection and Receipt\|R9]]) |
+   | `AGENT_ASSIGNED` | Allocation confirmed ([[R04 Allocation\|R4]]-BR9, R04-BR12) | Agent and agency name and ID, before any call or visit ([[Compliance Rules Register#CR-03 Pre-visit notice\|CR-03]], [[Compliance Rules Register#CR-20 Digital-lending pre-contact agent disclosure and data minimisation\|CR-20]]) |
+
+   Every template: the Grievance Redressal Officer footer ([[Compliance Rules Register#CR-07 Grievance mechanism|CR-07]]), the loan number masked to its last 4 digits, only typed variables, no request for ID or bank numbers ([[Compliance Rules Register#CR-20 Digital-lending pre-contact agent disclosure and data minimisation|CR-20]]). SMS templates also store the DLT fields of [[Compliance Rules Register#CR-11 SMS template registration|CR-11]]. WhatsApp templates are submitted as `UTILITY`: Meta treats a template as utility only if it is non-promotional and specific to the user, re-categorises mixed or unclear content as marketing, and lists `PAYMENT_DUE_REMINDER` as a utility use case [[Sources#^src-215|215]]. That does not lift the "debt collection" ban ([[Compliance Rules Register#CR-12 WhatsApp debt-collection ban|CR-12]], `OQ-11`). Email uses the same text.
+6. **R08-BR6 What stops nudges** (checked at send time, not only at scheduling, so a payment made an hour ago stops the next message, §5 case 3):
+   - `PAID` or `CLOSED`: everything stops; queued steps are `CANCELLED`. Only `PAYMENT_RECEIVED` is sent.
+   - Open promise: the cadence pauses until the promise is judged; only `PTP_DUE` is sent ([[R11 Promise-to-Pay and Escalation|R11]]-BR2).
+   - Open dispute: everything stops ([[R11 Promise-to-Pay and Escalation|R11]]-BR7, [[Compliance Rules Register#CR-07 Grievance mechanism|CR-07]]).
+   - Opt-out (a `STOP` reply on WhatsApp or SMS, the unsubscribe link in email): that channel stops at once; other channels continue. Opted out of all three: the case moves to `FIELD` ([[R03 Channel Decision|R3]]-BR3).
+   - Case moved to `FIELD`: the cadence stops; `AGENT_ASSIGNED`, `PTP_DUE` and `PAYMENT_RECEIVED` still go.
+7. **R08-BR7 `OQ-16` and `CR-20`.** `CR-20` disclosure is automatic in v1 (`AGENT_ASSIGNED`). `CR-18` applies as the state tag and warning of [[R15 Audit and Compliance|R15]]-BR7 and R15-BR10; nudges are not blocked by state.
+8. **R08-BR8 Demo sending.** Real sends only to team phones and addresses: SMS to the allow-list ([[Compliance Rules Register#CR-11 SMS template registration|CR-11]]), WhatsApp to the test number's verified recipients, email to team inboxes ([[Assumptions#AS4 Live versus simulated channels|AS4]]). Every other synthetic borrower's message is recorded as `SIMULATED` and shown in a demo inbox, labelled.
 
 ## 4. States and transitions
 
 _The statuses this function owns and what moves a record between them. Write "Not applicable" if none._
 
-_To research._
+Proposed (see the banner in §3).
+
+- Nudge (`ContactAttempt`): `SCHEDULED → SENT → DELIVERED → READ` (read only where the channel reports it); `SENT → FAILED` (fallback creates a new attempt on the next channel, R08-BR1); `SCHEDULED → DEFERRED` (outside the window, R08-BR3) `→ SCHEDULED`; `SCHEDULED → BLOCKED` (Compliance Guard) or `CANCELLED` (stop condition, R08-BR6); `SIMULATED` in the demo (R08-BR8).
 
 ## 5. Edge cases and failures
 
@@ -138,9 +164,13 @@ _To research._
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
 - [ ] What are the exact frequency caps and quiet hours, and what is the source for each number?
+  - **Proposal:** Caps: R08-BR2 (the numbers live in R15-BR5, unsourced because the law sets none). Window: R08-BR3, sourced in CR-01.
 - [ ] Which templates exist per channel and language, and what triggers each?
+  - **Proposal:** R08-BR4, R08-BR5.
 - [ ] What stops nudges (payment, promise to pay, dispute, opt-out)?
+  - **Proposal:** R08-BR6.
 - [ ] Does R8 v1 apply [[Compliance Rules Register#CR-18 State coercive-recovery overlays|CR-18]] state overlays and [[Compliance Rules Register#CR-20 Digital-lending pre-contact agent disclosure and data minimisation|CR-20]] first-contact agent disclosure templates automatically (`OQ-16` in [[Open Questions]])?
+  - **Proposal:** R08-BR7.
 
 Vault-wide questions live in [[Open Questions]].
 

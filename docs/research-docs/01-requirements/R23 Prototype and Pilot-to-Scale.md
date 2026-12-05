@@ -4,7 +4,7 @@ id: R23
 priority: must
 status: researching
 owner: AI
-updated: 2026-12-01
+updated: 2026-12-05
 tags: [requirement]
 ---
 
@@ -61,13 +61,41 @@ J1 live demo + rollout slide ([[Research Report#9. Business and impact case|§9]
 
 **Decision:** not yet recorded in [[Decision Log]].
 
+**Proposed rules:**
+
+> **Proposed by AI on 2026-12-05 (wave 4), not decided.** These answer the questions in §6. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+
+1. **R23-BR1 Demo path** (`J1`, about 7 minutes; the slot length is unknown, `Q2`). Steps marked **live** must run live; the rest may fall back to a recording if the laptop or network fails.
+
+   | # | Step | Live? |
+   |---|---|---|
+   | 1 | Import the CSV; re-import creates 0 new cases ([[R01 Case Intake\|R1]]) | **live** |
+   | 2 | Ranked queue with reasons ([[R02 Risk Scoring and Ranked Queue\|R2]]); track split and an audited override ([[R03 Channel Decision\|R3]]) | **live** |
+   | 3 | A nudge reaches a team phone; editing the window end time blocks the next one ([[R08 Digital Nudges\|R8]], [[R15 Audit and Compliance\|R15]]) | **live** |
+   | 4 | Agent app in airplane mode: check-in, Hindi voice note, promise; reconnect and sync ([[R05 Agent Mobile App\|R5]]–[[R07 Offline Capability\|R7]], [[R20 Borrower Note Capture\|R20]]) | **live** (transcript may be pre-made) |
+   | 5 | Razorpay test payment → webhook `PAID` → receipt ([[R09 Payment Collection and Receipt\|R9]], [[R10 Payment Confirmation\|R10]]) | **live** |
+   | 6 | Simulated time breaks a promise → escalation ([[R11 Promise-to-Pay and Escalation\|R11]]) | recording allowed |
+   | 7 | Dashboard, leaderboard drill-down, sentiment map ([[R12 Dashboards\|R12]], [[R13 Agent Leaderboard\|R13]], [[R19 Sentiment View\|R19]]) | recording allowed |
+   | 8 | Learning proposal approved; queue reorders ([[R14 Learning Loop\|R14]]) | recording allowed |
+   | 9 | Evidence pack; tamper with a row and verification fails ([[R15 Audit and Compliance\|R15]]) | **live** |
+
+   The live steps are the two chosen differentiators (D1 Compliance Guard, D5 field-proof app) and the money flow. A 90-second cut of the same path is the Round 0 video.
+2. **R23-BR2 Pilot.** Phase 0 as in §2: one branch, about 10 agents, 4 weeks. Success measures (a starting point, not sourced):
+   - Running: every outbound contact passes the Guard with zero unflagged violations; no sync loss; at least 80 % of agents active each working day.
+   - Outcome: promise kept rate and cure rate, treated cases vs the 5 % hold-out ([[R14 Learning Loop|R14]]-BR3), reported with `n` and without a lift claim unless the numbers support one.
+   - Cost per recovery ([[R12 Dashboards|R12]]-BR1) against the branch's previous month.
+3. **R23-BR3 Finals deliverable.** Not answerable by research: it waits on `Q6` and `S1` in [[Open Questions]]. Proposal: the owner sends `Q6` to the organisers this week; until they answer, the demo path above is built so that it can also be re-built at the finals from the vault.
+
 ## 6. Open questions
 
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
 - [ ] What is the demo path, and which steps must be live?
+  - **Proposal:** R23-BR1.
 - [ ] What does the pilot look like (size, duration, success measure)?
+  - **Proposal:** R23-BR2.
 - [ ] What is the finals deliverable, and may pre-built code be used (organiser question Q6)?
+  - **Proposal:** R23-BR3 (blocked on `Q6` / `S1`).
 
 Vault-wide questions live in [[Open Questions]].
 

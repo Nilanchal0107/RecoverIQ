@@ -4,7 +4,7 @@ id: R22
 priority: must
 status: researching
 owner: AI
-updated: 2026-12-01
+updated: 2026-12-05
 tags: [requirement]
 ---
 
@@ -67,13 +67,35 @@ Lender → portfolio → region → branch hierarchy in the data model from day 
 
 **Decision:** not yet recorded in [[Decision Log]].
 
+**Proposed rules:**
+
+> **Proposed by AI on 2026-12-05 (wave 4), not decided.** These answer the questions in §6. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+
+1. **R22-BR1 Scale in numbers.**
+
+   | | Demo | Pilot-lender design target |
+   |---|---|---|
+   | Lenders | 1 (plus 1 empty, to show isolation) | 1 |
+   | Portfolios | 2 (one `MFI`) | 3 |
+   | Regions · branches | 2 · 4 | 5 · 50 |
+   | Agents | 10 | 300 |
+   | Open cases | 2,000 | 50,000 |
+   | Nudges per day | ~300 | ~20,000 |
+
+   The target is a starting point, not sourced; it should be checked in a lender conversation (`OQ-04`, `OQ-06`). Proof: load 50,000 synthetic cases on the Azure VM ([[Integration - Hosting]]) and measure the queue at **< 2 s** p95 ([[03 Technical Brief#Non-functional requirements|03 Technical Brief]]). Beyond one lender: the path in [[Research Report#9. Business and impact case|Research Report §9]].
+2. **R22-BR2 Hierarchy.** The org tree is Lender → Region → Branch, with pin codes owned by branches ([[R17 Role Permissions|R17]]-BR3, [[R04 Allocation|R4]]-BR2). Portfolio (`PL`, `TW`, `MFI` …) is **not a tree level**: it is an attribute of the loan, and rule rows (contact window, default rule, track threshold) attach to it. This corrects the "lender → portfolio → region → branch" wording in §2, which would make a branch that serves two products appear twice.
+3. **R22-BR3 Built versus shown as a plan.** Built: all 23 musts at minimal depth (`S3`), a second portfolio added by configuration only, `lender_id` isolation with an empty second lender, the audit chain, the offline app. Slide only: multi-lender onboarding, DLT/WABA/1600-series production channels, partitioning and high availability, the due-diligence pack beyond its draft ([[R16 Security and Privacy|R16]]-BR6).
+
 ## 6. Open questions
 
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
 - [ ] What does "scale" mean in numbers (cases, agents, lenders, regions)?
+  - **Proposal:** R22-BR1.
 - [ ] What is the organisation hierarchy a lender is modelled with?
+  - **Proposal:** R22-BR2.
 - [ ] Which parts are built, and which are shown as a plan?
+  - **Proposal:** R22-BR3.
 
 Vault-wide questions live in [[Open Questions]].
 

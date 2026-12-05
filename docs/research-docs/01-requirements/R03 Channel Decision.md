@@ -4,7 +4,7 @@ id: R03
 priority: must
 status: researching
 owner: AI
-updated: 2026-12-01
+updated: 2026-12-05
 tags: [requirement]
 ---
 
@@ -33,13 +33,21 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R03-BR1`, `R03-BR2`, … One rule per line, with exact values._
 
-_To research._
+> **Proposed by AI on 2026-12-05 (wave 4), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+
+1. **R03-BR1 Two tracks.** `DIGITAL` (self-cure: nudges and payment links, [[R08 Digital Nudges|R8]]) and `FIELD` (allocated agent who calls through the bridge and visits, [[R04 Allocation|R4]]). No separate tele-calling track in v1: calls are an action inside `FIELD`. Reason: the problem statement names two tracks; a tele-calling desk needs its own staff and 1600-series numbers ([[Compliance Rules Register#CR-22 TRAI 1600-series BFSI calling and UCC enforcement|CR-22]]). Shown on the scale slide as a Phase 1 option.
+2. **R03-BR2 Split.** Per portfolio, stored as a versioned rule row. A case goes to `FIELD` if any of: score band High ([[R02 Risk Scoring and Ranked Queue|R2]]-BR4, default ≥ 70); bucket NPA (DPD > 90, [[R01 Case Intake|R1]]-BR4); `default_flag` set ([[R18 Default Classification|R18]]-BR5). Otherwise `DIGITAL`. Reason: industry works early buckets digitally and late buckets in the field [[Research Report#2. Domain in 60 seconds|Research Report §2]]; the score threshold is the one number the lender tunes. The L1 manager edits the threshold for their portfolios ([[R17 Role Permissions|R17]]); each change is versioned and audited, like [[R18 Default Classification|R18]]-BR4.
+3. **R03-BR3 Moves.** Re-checked on every new score ([[R02 Risk Scoring and Ranked Queue|R2]]-BR6). `DIGITAL → FIELD` happens automatically when R03-BR2 becomes true, or when self-cure fails: **14 days** on `DIGITAL` with no confirmed payment and no open promise, a second broken promise ([[R11 Promise-to-Pay and Escalation|R11]]-BR5), or the borrower opted out of every digital channel ([[R08 Digital Nudges|R8]]-BR6) (a starting point, not sourced). `FIELD → DIGITAL` never happens automatically, so a case does not bounce between agents and messages; only a manager override moves it back.
+4. **R03-BR4 Override.** L2 (own branch) or L1 sets the track with a reason code (`HARDSHIP`, `RELATIONSHIP`, `WRONG_SCORE`, `OTHER` + text). The override pins the track for **30 days** (a starting point, not sourced) or until a manager clears it; while pinned, automatic moves are suspended and the case shows "pinned by … until …". The write carries the case `version`; a stale version returns `409`. Every override is an audit event ([[R15 Audit and Compliance|R15]]-BR1).
+5. **R03-BR5 Leaving both tracks.** `PAID` and `CLOSED` cases leave both tracks at once ([[R21 Shared Case Record|R21]]-BR2); routing reads only confirmed payments ([[R10 Payment Confirmation|R10]]-BR1), so a borrower who has paid is never routed again (§5 case 2). A `DISPUTED` case keeps its track, with contact limited by [[R11 Promise-to-Pay and Escalation|R11]]-BR7.
 
 ## 4. States and transitions
 
 _The statuses this function owns and what moves a record between them. Write "Not applicable" if none._
 
-_To research._
+Proposed (see the banner in §3).
+
+- Case track: `UNROUTED → DIGITAL | FIELD` on the first score; `DIGITAL → FIELD` automatically or by override; `FIELD → DIGITAL` by override only (R03-BR3, R03-BR4). The case's own status belongs to [[R21 Shared Case Record|R21]].
 
 ## 5. Edge cases and failures
 
@@ -120,8 +128,11 @@ _To research._
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
 - [ ] What thresholds split field and digital, and who may change them?
+  - **Proposal:** R03-BR2.
 - [ ] Can a case move between tracks, and what triggers the move (for example, digital fails after N nudges)?
+  - **Proposal:** R03-BR3, R03-BR4.
 - [ ] Is there a middle track such as tele-calling?
+  - **Proposal:** No separate track in v1, R03-BR1.
 
 Vault-wide questions live in [[Open Questions]].
 

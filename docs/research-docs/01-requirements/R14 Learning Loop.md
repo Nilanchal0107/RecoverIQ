@@ -4,7 +4,7 @@ id: R14
 priority: must
 status: researching
 owner: AI
-updated: 2026-12-01
+updated: 2026-12-05
 tags: [requirement]
 ---
 
@@ -33,13 +33,28 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R14-BR1`, `R14-BR2`, … One rule per line, with exact values._
 
-_To research._
+> **Proposed by AI on 2026-12-05 (wave 4), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+
+1. **R14-BR1 Outcome label.** Each score row ([[R02 Risk Scoring and Ranked Queue|R2]]-BR6) is labelled **30 days** after it was written: good if, in those days, a confirmed payment of at least one EMI was made, the case reached `PAID`, or a promise was `KEPT`; bad otherwise. Cases in a dispute during the window are left out (a starting point, not sourced).
+2. **R14-BR2 What feeds back, and how often.** A nightly job (`O36`) writes the labels. Once a week (Sunday night), if at least **200** new labelled cases exist since the last proposal (a starting point, not sourced), it makes a proposal of one of two kinds:
+   - *Scorecard weights* ([[R02 Risk Scoring and Ranked Queue|R2]]-BR2): for each input, the observed bad rate with and without it, and new points that fit it.
+   - *Track threshold* ([[R03 Channel Decision|R3]]-BR2): the good rate per score band and track, and a suggested threshold.
+   A v2 model ([[R02 Risk Scoring and Ranked Queue|R2]]-BR8) goes through the same proposal and approval. The job never changes anything live.
+3. **R14-BR3 Hold-out.** **5 %** of cases, chosen at creation by `hash(case_id) mod 100 < 5`, permanent per case, receive no `REMINDER` nudges ([[R08 Digital Nudges|R8]]-BR4) [[Research Report#^src-43|43]]. They still receive every required notice (`AGENT_ASSIGNED`, `PAYMENT_RECEIVED`) and are worked in the field if routed there. The hold-out measures what the reminder cadence adds, nothing else.
+4. **R14-BR4 What the manager reviews.** A proposal screen shows: current and proposed values side by side; a plain sentence per change ("Bounced EMIs predicted non-payment more than expected: 62 % bad vs 48 %"); validation on the most recent 20 % of labelled cases (AUC and the bad rate per band, current vs proposed); how many open cases would change band and track; and a fairness check: the share of High cases per state, flagged if any state moves by more than **10** points ([[R02 Risk Scoring and Ranked Queue|R2]]-BR3, a starting point, not sourced).
+5. **R14-BR5 Approval.** Only an L1 manager approves or rejects, with a reason (`O20`). Approval takes effect at the next scoring run; the previous version is kept, and rollback is a new proposal that restores it. An L1 may draft weights by hand, but a different L1 or the Executive must approve that draft (maker-checker). Every step is an audit event ([[R15 Audit and Compliance|R15]]-BR1). A proposal not decided in **14 days** expires.
+6. **R14-BR6 Showing it without real outcomes** (`S4` in [[Open Questions]]):
+   - Backtest the v1 scorecard and the v2 model on Home Credit's real instalment history and report the AUC, once `OQ-01` clears ([[Integration - Risk Model Training Data]]).
+   - In the demo, outcomes come from the synthetic generator, labelled as simulated; "Run learning job now" (demo mode only) makes a proposal, the L1 approves it, and the queue reorders live.
+   - The hold-out is shown as a mechanism with its counts. No lift figure is claimed from simulated outcomes ([[04 Stress Test]] #7).
 
 ## 4. States and transitions
 
 _The statuses this function owns and what moves a record between them. Write "Not applicable" if none._
 
-_To research._
+Proposed (see the banner in §3).
+
+- Proposal / model version (`E25`): `PROPOSED → APPROVED → ACTIVE → RETIRED`; `PROPOSED → REJECTED | EXPIRED` (R14-BR5). One `ACTIVE` version per portfolio and kind.
 
 ## 5. Edge cases and failures
 
@@ -122,8 +137,11 @@ _To research._
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
 - [ ] Which outcomes feed back into scoring, and how often?
+  - **Proposal:** R14-BR1 to R14-BR3.
 - [ ] What exactly does a manager review and approve?
+  - **Proposal:** R14-BR4, R14-BR5.
 - [ ] How do we show the loop working without real outcome data?
+  - **Proposal:** R14-BR6.
 
 Vault-wide questions live in [[Open Questions]].
 

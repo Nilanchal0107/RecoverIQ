@@ -4,7 +4,7 @@ id: R19
 priority: must
 status: researching
 owner: AI
-updated: 2026-12-01
+updated: 2026-12-05
 tags: [requirement]
 ---
 
@@ -35,13 +35,32 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R19-BR1`, `R19-BR2`, … One rule per line, with exact values._
 
-_To research._
+> **Proposed by AI on 2026-12-05 (wave 4), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+
+1. **R19-BR1 Signals and scale** ([[Assumptions#AS3 Sentiment source|AS3]]). Each signal scores −1, 0 or +1:
+
+   | Signal | How it is scored |
+   |---|---|
+   | Note text or transcript ([[R20 Borrower Note Capture\|R20]]) | Sentiment model ([[Integration - Sentiment Model]]); confidence below **0.6** counts as 0 |
+   | Reply to a nudge (WhatsApp, SMS) | Same model |
+   | Call or visit outcome ([[R05 Agent Mobile App\|R5]]-BR7) | `PROMISED`, `PAID_NOW` +1 · `CALLBACK` 0 · `REFUSED`, `HARDSHIP` −1 · no contact (`NO_ANSWER`, `WRONG_NUMBER` …) is not a signal |
+   | Promise ([[R11 Promise-to-Pay and Escalation\|R11]]-BR3) | `KEPT` +1 · `PARTIALLY_KEPT` 0 · `BROKEN` −1 |
+
+   Each signal stores its reason: the note excerpt (first 80 characters, personal data masked) with the label and confidence, or the outcome code. The model version is stored with every label.
+2. **R19-BR2 Person score.** Mean of the person's signals in the last **90 days**, each weighted by recency (half-life **30 days**), giving −1 to +1. Bands: Negative below −0.33, Neutral, Positive above +0.33 (a starting point, not sourced).
+3. **R19-BR3 City and state roll-up.** Over borrowers with at least one signal in 90 days: the share Negative / Neutral / Positive and the mean, with `n` always shown. A city or state with **n < 10** borrowers is shown grey, "too few to show" (a starting point, not sourced); this also stops a small town's tile from pointing at one person. State comes from the borrower's pin code. Top 3 reasons: the most frequent outcome codes among Negative borrowers.
+4. **R19-BR4 What people do with it.** It informs, it does not act:
+   - Executive and L1: a watch-list of cities and states where the Negative share rose **10** points or more against the previous 30 days (a starting point, not sourced); from there, open the case list, or raise a threshold change through [[R14 Learning Loop|R14]]-BR2.
+   - L2 and the agent: the person's band and reasons on the case, to choose the approach (for example, `HARDSHIP` → refer for restructuring).
+   - Sentiment is never a score input ([[R02 Risk Scoring and Ranked Queue|R2]]-BR2) and never raises contact frequency, so a distressed borrower is not chased harder ([[Compliance Rules Register#CR-06 No harsh methods|CR-06]]).
+5. **R19-BR5 Who sees what.** Agent: own cases' person band. L2: branch. L1: region map and lists. Executive: lender map, aggregates only ([[R17 Role Permissions|R17]]-BR3).
+6. **R19-BR6 Running it.** A nightly batch on new signals only, never alongside speech-to-text (§5 case 2); a "Run now" button in demo mode. If the model is unavailable, keyword rules score the text and the label says "rules". The map carries the "demo data" badge and the OSM attribution ([[Compliance Rules Register#CR-23 Hackathon originality, IP and third-party attribution|CR-23]]).
 
 ## 4. States and transitions
 
 _The statuses this function owns and what moves a record between them. Write "Not applicable" if none._
 
-_To research._
+Not applicable. Sentiment is a value with history.
 
 ## 5. Edge cases and failures
 
@@ -127,8 +146,11 @@ _To research._
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
 - [ ] Which inputs produce sentiment, and on what scale?
+  - **Proposal:** R19-BR1, R19-BR2.
 - [ ] How are person scores rolled up to city and state (minimum sample size)?
+  - **Proposal:** R19-BR3.
 - [ ] What does a manager or executive do with the view?
+  - **Proposal:** R19-BR4, R19-BR5.
 
 Vault-wide questions live in [[Open Questions]].
 

@@ -59,9 +59,13 @@ R1, R2, R4, R15, R17, R21 · feeds docs 6 (data model), 7 (state machines), 8 (b
 
 R5, R6, R7, R9, R10, R11, R16 · feeds docs 7, 8, 12 (offline sync), 13 (integration specs), 14 (NFRs).
 
+**Progress (2026-12-05):** proposals written for all 24 open questions (`R05-BR1`–8, `R06-BR1`–9, `R07-BR1`–10, `R09-BR1`–6, `R10-BR1`–7, `R11-BR1`–8, `R16-BR1`–6), same "Proposed, not decided" banner as wave 2. Sources 208–213 added (expo-location, Android `Location`, Razorpay fetch, cancel, partial payments, webhook events); the poller endpoint in [[Integration - Payments]] is now verified. Two new questions: refunds after `PAID` ([[R10 Payment Confirmation|R10]] §11) and the lender's longer legal retention ([[R16 Security and Privacy|R16]] §11). **Next:** the owner decides the batch, starting with the choices that shape the data model and sync: the append-only conflict policy and per-row push results (R07-BR5, R07-BR6), one active link per case with `accept_partial = false` (R09-BR2), the payment paths that may set `PAID` (R10-BR1), the promise rules (R11-BR2, R11-BR3), and the masking and retention tables (R16-BR1, R16-BR2). Numbers marked "a starting point, not sourced" (GPS bands, 5 km flag, grace day, 99 %, escalation days, deposit deadline) are the ones to check in field interviews (`OQ-06`).
+
 ### Wave 4: channels, analytics and AI R-notes (8–10 Dec)
 
 R3, R8, R12, R13, R14, R18, R19, R20, R22, R23, R24 · feeds docs 1 (PRD), 2 (flows), 8, 14.
+
+**Progress (2026-12-05):** proposals written for all 33 open questions (`R03-BR1`–5, `R08-BR1`–8, `R12-BR1`–4, `R13-BR1`–6, `R14-BR1`–6, `R18-BR1`–5, `R19-BR1`–6, `R20-BR1`–8; for the quality notes `R22-BR1`–3, `R23-BR1`–3, `R24-BR1`–3 in §5), same "Proposed, not decided" banner. Sources 214–215 added (RBI IRACP clarification circular, Meta template categorization). `OQ-18` answered: RBI counts the due date as day 1, so [[R01 Case Intake|R1]]-BR4 is one day short (fix proposed in R18-BR2). Found a wording conflict: [[R22 Mobile-First Auditable Scalable|R22]] §2 puts portfolio inside the org tree, R17-BR3 does not (R22-BR2 proposes portfolio as a loan attribute). **Next:** the owner decides the batch, starting with what changes the data model: the DPD formula (R18-BR2 with R01-BR4), portfolio outside the tree (R22-BR2), the track rules (R03-BR2, R03-BR3), the stop conditions for nudges (R08-BR6), and the fair-score formula (R13-BR1). `R23-BR3` stays blocked on `Q6`; cost per recovery needs `OQ-09`.
 
 ### Wave 5: write the technical docs (8–13 Dec, overlapping)
 

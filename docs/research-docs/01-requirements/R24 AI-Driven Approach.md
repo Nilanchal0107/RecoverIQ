@@ -4,7 +4,7 @@ id: R24
 priority: bonus
 status: researching
 owner: AI
-updated: 2026-12-01
+updated: 2026-12-05
 tags: [requirement]
 ---
 
@@ -64,13 +64,41 @@ ML score v2 + SHAP, STT, multilingual sentiment model, learning loop
 
 **Decision:** not yet recorded in [[Decision Log]].
 
+**Proposed rules:**
+
+> **Proposed by AI on 2026-12-05 (wave 4), not decided.** These answer the questions in §6. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+
+1. **R24-BR1 Where AI is used, and its fallback.** The problem statement accepts rule-based logic equally (§2), so every AI step has a rule-based twin that keeps the product working.
+
+   | Use | AI | Fallback | Shown as |
+   |---|---|---|---|
+   | Risk score ([[R02 Risk Scoring and Ranked Queue\|R2]]) | v2 LightGBM, after approval ([[R02 Risk Scoring and Ranked Queue\|R2]]-BR8) | v1 scorecard ([[R02 Risk Scoring and Ranked Queue\|R2]]-BR2) | "scored by model v2" / "scored by rules" |
+   | Learning ([[R14 Learning Loop\|R14]]) | Weekly proposals ([[R14 Learning Loop\|R14]]-BR2) | L1 edits weights by hand, still approved ([[R14 Learning Loop\|R14]]-BR5) | Proposal screen |
+   | Speech-to-text ([[R20 Borrower Note Capture\|R20]]) | IndicConformer, faster-whisper ([[R20 Borrower Note Capture\|R20]]-BR1) | Typed note; audio kept ([[R20 Borrower Note Capture\|R20]]-BR6) | "transcript failed" |
+   | Sentiment ([[R19 Sentiment View\|R19]]) | XLM-RoBERTa ([[Integration - Sentiment Model]]) | Keyword rules ([[R19 Sentiment View\|R19]]-BR6) | "rules" label |
+
+   Track choice ([[R03 Channel Decision|R3]]), allocation ([[R04 Allocation|R4]]) and the default rule ([[R18 Default Classification|R18]]) are rules on purpose: a manager must be able to predict them.
+2. **R24-BR2 How each output is explained.** Score: top 3 reasons ([[R02 Risk Scoring and Ranked Queue|R2]]-BR5). Proposal: side-by-side values, a sentence per change and validation ([[R14 Learning Loop|R14]]-BR4). Transcript: play the audio and see the edit history ([[R20 Borrower Note Capture|R20]]-BR7). Sentiment: the excerpt or outcome code with label and confidence ([[R19 Sentiment View|R19]]-BR1). Every AI output carries an "AI" chip with the model name and version.
+3. **R24-BR3 What we claim, and the evidence** (`S4` in [[Open Questions]], [[Compliance Rules Register#CR-23 Hackathon originality, IP and third-party attribution|CR-23]]):
+
+   | Claim | Evidence | Until the evidence exists |
+   |---|---|---|
+   | Scores every case with reasons | Live demo | — |
+   | Backtested on real repayment history | Home Credit AUC ([[R14 Learning Loop\|R14]]-BR6) | Not said; needs `OQ-01` |
+   | Transcribes Hindi and Marathi | WER measured on ~50 consented clips, with `n` | Say "works", no accuracy number; needs `OQ-02` |
+   | Sentiment accuracy | F1 on a team-written labelled set, labelled synthetic ([[Integration - Sentiment Model]]) | No number |
+   | Recovery lift | None from synthetic data | Never claimed; vendor lifts quoted only as vendor claims |
+
 ## 6. Open questions
 
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
 - [ ] Where is AI used, and what is the rule-based fallback for each use?
+  - **Proposal:** R24-BR1.
 - [ ] How is each AI output explained to its user?
+  - **Proposal:** R24-BR2.
 - [ ] What do we claim about accuracy, and what evidence backs each claim?
+  - **Proposal:** R24-BR3.
 
 Vault-wide questions live in [[Open Questions]].
 

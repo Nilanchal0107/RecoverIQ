@@ -4,7 +4,7 @@ id: R20
 priority: must
 status: researching
 owner: AI
-updated: 2026-12-01
+updated: 2026-12-05
 tags: [requirement]
 ---
 
@@ -33,13 +33,24 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R20-BR1`, `R20-BR2`, … One rule per line, with exact values._
 
-_To research._
+> **Proposed by AI on 2026-12-05 (wave 4), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+
+1. **R20-BR1 Languages.** Voice: Hindi and Marathi through IndicConformer; English through faster-whisper `small` int8, because IndicConformer has no English ([[Integration - Speech-to-Text]]). Typed notes: any language and script, stored as UTF-8. Same three languages as the app ([[R05 Agent Mobile App|R5]]-BR8) and the score reasons ([[R02 Risk Scoring and Ranked Queue|R2]]-BR5) ([[Compliance Rules Register#CR-15 Vernacular borrower communication|CR-15]]).
+2. **R20-BR2 Choosing the language.** The agent picks it before recording; the default is the borrower's `preferred_language`. No automatic detection in v1.
+3. **R20-BR3 Recording limits.** At most **2 minutes** per voice note, mono AAC, which keeps a file under **2 MB**; this is the size limit [[R07 Offline Capability|R7]]-BR8 waits for (a starting point, not sourced).
+4. **R20-BR4 Consent.** Before recording, the agent reads a one-line statement in the chosen language ("I will record what you tell me so it is noted correctly on your loan record") and taps "Borrower agreed". Without it, only a typed note is allowed. The consent flag is stored with the note ([[Compliance Rules Register#CR-21 DPDP purpose notice, erasure and 90-day rights SLA|CR-21]]).
+5. **R20-BR5 After transcription.** The audio is kept on the server, encrypted, for the retention period in [[R16 Security and Privacy|R16]]-BR2, so a transcript can be checked in a dispute; then it is deleted with a tombstone. It is deleted from the phone once the server confirms the upload by its SHA-256 ([[R07 Offline Capability|R7]]-BR8). Who may play it: [[R16 Security and Privacy|R16]]-BR1. Audio never goes to an outside service in v1 ([[Compliance Rules Register#CR-09 Data stored in India|CR-09]]).
+6. **R20-BR6 Transcription.** A background job after upload; three retries. If it still fails, the note keeps its audio with "transcript failed", and the agent may type a summary.
+7. **R20-BR7 Corrections.** The agent who captured the note may correct its transcript for **7 days** (a starting point, not sourced). The machine transcript stays as version 1; each correction is a new version with editor and time. The case shows the latest with an "edited" mark and a link to the original; L2 and above see the history. Typed notes are not edited; a correction is a new note (append-only, as [[R07 Offline Capability|R7]]-BR6).
+8. **R20-BR8 Time stamps.** `captured_at` is the device time, with the GPS time and upload time beside it ([[R07 Offline Capability|R7]]-BR5).
 
 ## 4. States and transitions
 
 _The statuses this function owns and what moves a record between them. Write "Not applicable" if none._
 
-_To research._
+Proposed (see the banner in §3).
+
+- Voice note: `CAPTURED` (on the phone) `→ UPLOADED → TRANSCRIBING → TRANSCRIBED | FAILED`; `FAILED → TRANSCRIBING` on retry (R20-BR6); a `TRANSCRIBED` note gains versions when corrected (R20-BR7). Typed note: `CAPTURED → SYNCED`.
 
 ## 5. Edge cases and failures
 
@@ -122,8 +133,11 @@ _To research._
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
 - [ ] Which languages are supported at launch?
+  - **Proposal:** R20-BR1, R20-BR2.
 - [ ] What happens to the audio after transcription (storage, consent, retention)?
+  - **Proposal:** R20-BR4, R20-BR5.
 - [ ] Can the agent correct a wrong transcript, and is the original kept?
+  - **Proposal:** R20-BR7.
 
 Vault-wide questions live in [[Open Questions]].
 

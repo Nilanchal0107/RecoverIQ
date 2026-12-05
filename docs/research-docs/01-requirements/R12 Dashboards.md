@@ -4,7 +4,7 @@ id: R12
 priority: must
 status: researching
 owner: AI
-updated: 2026-12-01
+updated: 2026-12-05
 tags: [requirement]
 ---
 
@@ -33,13 +33,33 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R12-BR1`, `R12-BR2`, … One rule per line, with exact values._
 
-_To research._
+> **Proposed by AI on 2026-12-05 (wave 4), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+
+1. **R12-BR1 Formulas.** Period: month to date by default; any date range can be chosen. Money counts only `CONFIRMED` payments ([[R10 Payment Confirmation|R10]]-BR1). Definitions follow [[Collections Metrics]].
+
+   | Metric | Formula |
+   |---|---|
+   | Collection rate | Confirmed amount collected in the period ÷ (overdue amount at the start of the period + EMIs falling due in the period), for cases in scope |
+   | Resolution rate | Cases that reached `PAID`, or closed as `SETTLED`, or moved to a better bucket in the period ÷ cases open at any time in the period |
+   | Ageing | Overdue amount and case count per bucket SMA-0, SMA-1, SMA-2, NPA ([[R18 Default Classification\|R18]]-BR1), now; plus roll rate: share of cases in a worse bucket than 30 days ago |
+   | Cost per recovery | (Σ nudges × unit cost of their channel + Σ bridged call minutes × unit cost per minute + Σ visits × unit cost per visit) ÷ confirmed amount recovered, shown as ₹ per ₹100 recovered |
+   | Agent performance | The R13 numbers for agents in scope ([[R13 Agent Leaderboard\|R13]]-BR1) |
+   | Live field activity | Today's verified check-ins as pins (borrower masked), each agent's last check-in time, and counts of visits, calls and payments today |
+
+   Unit costs are set per lender. There is no default until `OQ-09` is answered: the metric shows "Set unit costs" until a value exists, and the demo tenant's values are labelled "demo value".
+2. **R12-BR2 Who sees what** (scope from [[R17 Role Permissions|R17]]-BR3, masking from [[R16 Security and Privacy|R16]]-BR1):
+   - Agent: no dashboard; their own progress screen ([[R13 Agent Leaderboard|R13]]-BR4).
+   - L2: branch dashboard with all metrics and the live map of their agents.
+   - L1: region dashboard, broken down by branch; the map shows their branches' check-ins.
+   - Executive: whole lender, broken down by region and portfolio; the map shows counts per branch, not individual pins.
+3. **R12-BR3 How live.** Live field activity and today's counts update by server-sent events as each event reaches the server ([[Sources#^src-207|207]]); target on screen within **5 s**. Offline visits appear when the phone syncs ([[R21 Shared Case Record|R21]]-BR8). Period metrics are recomputed every **5 minutes** and on "refresh", and show "as of hh:mm". Both numbers are a starting point, not sourced.
+4. **R12-BR4 Drill-down and labels.** Every number opens the list of cases or events behind it. A demo tenant shows a "Synthetic data" banner on every dashboard ([[Assumptions#AS6 Data|AS6]]; `S4` in [[Open Questions]]).
 
 ## 4. States and transitions
 
 _The statuses this function owns and what moves a record between them. Write "Not applicable" if none._
 
-_To research._
+Not applicable. Dashboards read data; they own no statuses.
 
 ## 5. Edge cases and failures
 
@@ -121,8 +141,11 @@ _To research._
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
 - [ ] What is the exact formula for each metric (collection rate, ageing, cost per recovery)?
+  - **Proposal:** R12-BR1 (unit-cost defaults wait for `OQ-09`).
 - [ ] Which role sees which dashboard, at which scope (own team, branch, region, all)?
+  - **Proposal:** R12-BR2.
 - [ ] How live is "live" (refresh interval)?
+  - **Proposal:** R12-BR3.
 
 Vault-wide questions live in [[Open Questions]].
 

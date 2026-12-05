@@ -4,7 +4,7 @@ id: R18
 priority: must
 status: researching
 owner: AI
-updated: 2026-12-01
+updated: 2026-12-05
 tags: [requirement]
 ---
 
@@ -33,13 +33,30 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R18-BR1`, `R18-BR2`, … One rule per line, with exact values._
 
-_To research._
+> **Proposed by AI on 2026-12-05 (wave 4), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+
+1. **R18-BR1 Two separate tags.** (a) The **RBI asset tag**, fixed and not configurable: SMA-0 up to 30 days overdue, SMA-1 more than 30 and up to 60, SMA-2 more than 60 and up to 90 [[Sources#^src-214|214]], NPA beyond 90 [[Research Report#^src-5|5]]. "Overdue" means principal, interest or any other amount wholly or partly overdue [[Sources#^src-214|214]]. The RBI circular applies to banks, co-operative banks and all NBFCs; for NBFCs it says the 90-day references are read with their applicable norms [[Sources#^src-214|214]]. (b) The lender's **`default_flag`**, set by the configurable rule (R18-BR4). Both are shown, never merged.
+2. **R18-BR2 Day count.** RBI flags an account overdue in the day-end process **for the due date**: a loan due 31 Mar 2021 and not paid by that day-end is overdue from 31 Mar, becomes SMA-1 at the day-end of 30 Apr, SMA-2 on 30 May and NPA on 29 Jun [[Sources#^src-214|214]]. So the due date itself is day 1: `dpd = as_of_date − oldest_unpaid_due_date + 1`. This **changes** the formula in [[R01 Case Intake|R1]]-BR4 (which gives 30, i.e. SMA-0, on 30 Apr); the owner decides both together. The nightly ageing job runs after midnight for the day just ended.
+3. **R18-BR3 NPA upgrade.** An NPA account returns to standard only when the entire arrears of interest and principal are paid [[Sources#^src-214|214]]. A partial payment that lowers DPD does not lift the NPA tag; it is re-checked after each confirmed payment ([[R10 Payment Confirmation|R10]]-BR1).
+4. **R18-BR4 Default rule.** Per portfolio, versioned (`E24`). The flag is set if **any** enabled condition is true:
+
+   | Parameter | Default | Allowed values |
+   |---|---|---|
+   | `missed_emis_gte` | 3, on | 1–24 |
+   | `dpd_gt` | 90, on | 1–720 |
+   | `overdue_amount_gte` (₹) | off | ≥ 1 |
+
+   Defaults follow the current plan (§8); the bounds are a starting point, not sourced. A missed EMI is an instalment with any unpaid amount after its due date's day-end. Only the L1 manager edits the rule ([[R17 Role Permissions|R17]]); values outside the bounds return `422`. A change takes effect at once: one job re-evaluates every open case in the portfolio and reports how many changed. Each case stores the rule version that set or cleared its flag; each edit is an audit event.
+5. **R18-BR5 What the flag changes.** A "Default" badge on the case and in queues; the case goes to the `FIELD` track ([[R03 Channel Decision|R3]]-BR2); it is counted on dashboards ([[R12 Dashboards|R12]]). It is **not** a score input, because DPD and missed EMIs already are ([[R02 Risk Scoring and Ranked Queue|R2]]-BR2). The flag clears by itself when no condition is true any more, logged like setting it.
 
 ## 4. States and transitions
 
 _The statuses this function owns and what moves a record between them. Write "Not applicable" if none._
 
-_To research._
+Proposed (see the banner in §3).
+
+- `default_flag`: `false ↔ true`, moved only by the rule job (R18-BR4, R18-BR5).
+- RBI tag: `STANDARD → SMA-0 → SMA-1 → SMA-2 → NPA` by DPD; `NPA → STANDARD` only on full payment of arrears (R18-BR2, R18-BR3).
 
 ## 5. Edge cases and failures
 
@@ -120,8 +137,11 @@ _To research._
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
 - [ ] What is the rule's default value, and which parameters are configurable?
+  - **Proposal:** R18-BR4.
 - [ ] What changes for a case once the borrower is flagged as a default?
+  - **Proposal:** R18-BR5.
 - [ ] How does this flag relate to the RBI SMA and NPA classification?
+  - **Proposal:** R18-BR1 to R18-BR3 (sourced; answers `OQ-18`).
 
 Vault-wide questions live in [[Open Questions]].
 

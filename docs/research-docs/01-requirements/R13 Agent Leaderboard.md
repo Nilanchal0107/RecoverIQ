@@ -4,7 +4,7 @@ id: R13
 priority: must
 status: researching
 owner: AI
-updated: 2026-12-01
+updated: 2026-12-05
 tags: [requirement]
 ---
 
@@ -33,13 +33,24 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R13-BR1`, `R13-BR2`, … One rule per line, with exact values._
 
-_To research._
+> **Proposed by AI on 2026-12-05 (wave 4), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+
+1. **R13-BR1 Ranking metric: fair score.** For each case allocated to the agent in the period: recovery ratio `r` = confirmed amount credited to the agent on that case ÷ overdue amount when allocated (capped at 1), times a difficulty weight for the bucket at allocation: SMA-0 **1.0**, SMA-1 **1.3**, SMA-2 **1.6**, NPA **2.0** (a starting point, not sourced). Fair score = 100 × Σ(`r` × weight) ÷ number of cases allocated, minus penalties: **5** per `FLAGGED_VIOLATION` ([[R15 Audit and Compliance|R15]]-BR5) and **10** per `AGENT_CONDUCT` dispute resolved for the borrower ([[R11 Promise-to-Pay and Escalation|R11]]-BR8). Floor 0. Dividing by cases allocated makes it a rate, so a large caseload does not win by volume. Blocked attempts are not penalised: the Guard stopped them. Weights and penalties are a versioned config the L1 manager edits, each change audited.
+2. **R13-BR2 Credit.** Only `CONFIRMED` payments ([[R10 Payment Confirmation|R10]]-BR1); provisional cash counts after the deposit is confirmed (§5 case 2). A payment is credited to the agent who held the `ACTIVE` allocation when the payment was started (link created or cash taken); a self-cure payment with no agent involved is credited to nobody.
+3. **R13-BR3 Period and peer group.** Calendar month to date; last month shown as final. Peers: agents in the same branch (L2 team). An agent with fewer than **5** cases allocated in the period is listed as "not ranked (fewer than 5 cases)" (a starting point, not sourced). L1 may view a region list across branches; the difficulty weights make that comparison fair enough to show, not to reward.
+4. **R13-BR4 What an agent sees.** Their own fair score, rank ("4 of 9"), weekly trend, and the events behind it. Other agents' names are not shown to agents, only the spread of scores, so the board does not become public pressure on the floor ([[Compliance Rules Register#CR-06 No harsh methods|CR-06]]). Managers see names.
+5. **R13-BR5 Proof that nothing is fabricated.**
+   - No endpoint writes a rank or score; the board is a read-only query over confirmed payments, allocations and audit events, recomputed when opened.
+   - Every row opens the list of payments and penalties behind it, with each event's audit hash ([[R15 Audit and Compliance|R15]]-BR3), so anyone can re-add the numbers.
+   - The screen shows the weights version used. Same data and same version always give the same board.
+   - Ties share a rank. In the demo, the scores come from the seeded synthetic cases and the actions taken during the demo, labelled synthetic ([[Compliance Rules Register#CR-23 Hackathon originality, IP and third-party attribution|CR-23]]).
+6. **R13-BR6 Shown but not ranked.** Confirmed ₹, promise kept rate, verified visits and contacts per case appear as columns; only the fair score orders the list.
 
 ## 4. States and transitions
 
 _The statuses this function owns and what moves a record between them. Write "Not applicable" if none._
 
-_To research._
+Not applicable. The leaderboard is a computed view; the weights config is versioned (R13-BR1).
 
 ## 5. Edge cases and failures
 
@@ -122,8 +133,11 @@ _To research._
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
 - [ ] Which metric ranks agents, and how is case difficulty adjusted for?
+  - **Proposal:** R13-BR1, R13-BR2.
 - [ ] Over what period and against which peer group is the ranking computed?
+  - **Proposal:** R13-BR3.
 - [ ] What must we show to prove a ranking is not fabricated?
+  - **Proposal:** R13-BR5.
 
 Vault-wide questions live in [[Open Questions]].
 
