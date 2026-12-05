@@ -128,9 +128,14 @@ _What this needs from other requirements, and what needs this._
 
 _What a judge can see that proves it works. Each line must be testable._
 
-- Draft from F14: No model or weight change goes live without approval · the hold-out is excluded from treatment · the proposal shows its reasons
+> **Proposed by AI on 2026-12-05 (input to [[PRD]] and [[Traceability Matrix]]), not decided.** Each line checks the proposed rules in §3 and changes when they change. The ID (`R14-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
-_To research._
+1. **R14-AC1** (Test) Each score row gets its good or bad label 30 days after it was written; cases in a dispute during the window are left out (R14-BR1).
+2. **R14-AC2** (Test) The learning job only creates proposals; no weight, threshold or model changes live until an L1 manager approves (R14-BR2, R14-BR5).
+3. **R14-AC3** (Live) "Run learning job now" makes a proposal showing current and proposed values, a sentence per change, validation, how many cases change band and track, and the per-state fairness check; the L1 manager approves and the queue reorders (R14-BR4, R14-BR6).
+4. **R14-AC4** (Test) Approval by anyone below L1 returns `403`; hand-drafted weights need a different L1 or the Executive to approve; an undecided proposal expires after 14 days; every step is an audit event (R14-BR5).
+5. **R14-AC5** (Test) Cases with `hash(case_id) mod 100 < 5` get no `REMINDER` nudge but still get `AGENT_ASSIGNED` and `PAYMENT_RECEIVED`; on the seed data the share is close to 5 % (R14-BR3).
+6. **R14-AC6** (Slide) The hold-out is shown as a mechanism with its counts, and no lift figure is claimed from simulated outcomes (R14-BR6).
 
 ## 11. Open questions
 

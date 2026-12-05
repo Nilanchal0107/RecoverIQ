@@ -2,7 +2,7 @@
 type: register
 status: researching
 owner: AI
-updated: 2026-12-01
+updated: 2026-12-05
 tags: [register, compliance]
 ---
 
@@ -20,7 +20,7 @@ tags: [register, compliance]
 - **Requires:** `"contact / visit the borrower / guarantor only between 08:00 hours and 19:00 hours"`, unless the borrower expressly asks for another time [[Research Report#^src-1|1]]; microfinance loans historically restrict calls to `09:00–18:00` (`para 91(2)` — retention alongside `100Y(4)` unconfirmed in `OQ-07`)
 - **Our response (draft):** Every outbound nudge, bridged call, and field visit passes through the Compliance Guard (`D1`, server + replicated device rule table using GPS fix time and re-checked on `/sync/push` per [[04 Stress Test]] #3); borrower-requested time exceptions require logged consent evidence
 - **Rulebook:** [[Rulebook - RBI Recovery Agent Directions 2026]]
-- **Applies to:** [[R06 Visit and Location Tracking|R6]] · [[R08 Digital Nudges|R8]] · [[R15 Audit and Compliance|R15]]
+- **Applies to:** [[R06 Visit and Location Tracking|R6]] · [[R07 Offline Capability|R7]] · [[R08 Digital Nudges|R8]] · [[R15 Audit and Compliance|R15]]
 - **Exact values to configure:** `default_contact_window = 08:00–19:00` (borrower local time); `microfinance_contact_window = 09:00–18:00` (configurable per portfolio pending `OQ-07`); `exception_override_requires_consent_log = true`; effective `2027-01-01` (pre-2027 calling baseline `08:00–19:00` already in force)
 - **Status:** researched (pending teammate review)
 
@@ -40,7 +40,7 @@ tags: [register, compliance]
 - **Requires:** Intimate details of the recovery agency to the borrower / guarantor `"at least one day prior to the first visit"` via SMS/email (NBFC: physical letter `>= 3` days prior if neither phone nor email is available) [[Research Report#^src-1|1]][[01 Domain and Regulation#2.1 RBI recovery-agent directions 2026 (final; effective 1 Jan 2027). THE core rulebook|01 Domain §2.1]]
 - **Our response (draft):** Auto-send agency name, agent ID, and contact notice on field allocation (`O11`/`O12`); compute and show `"visitable from"` (`notice_sent_at + 24 h`) in the agent worklist (`S14`) and block visit check-in until the window elapses ([[04 Stress Test]] #19)
 - **Rulebook:** [[Rulebook - RBI Recovery Agent Directions 2026]]
-- **Applies to:** [[R04 Allocation|R4]] · [[R06 Visit and Location Tracking|R6]] · [[R15 Audit and Compliance|R15]]
+- **Applies to:** [[R04 Allocation|R4]] · [[R06 Visit and Location Tracking|R6]] · [[R07 Offline Capability|R7]] · [[R15 Audit and Compliance|R15]]
 - **Exact values to configure:** `pre_visit_notice_digital_hours = 24` (`>= 1` day before first visit via SMS/email); `pre_visit_notice_postal_days = 3` (if no digital contact); effective `2027-01-01`
 - **Status:** researched (pending teammate review)
 
@@ -110,7 +110,7 @@ tags: [register, compliance]
 - **Requires:** Reasonable security safeguards (`encryption, obfuscation, masking or the use of virtual tokens`, access control, backups, processor contracts); retain security/processing logs and personal data **for at least 1 year** (`Rule 6(1)(e)` and `Rule 8(3)` apply to **all** Data Fiduciaries [[Sources#^src-173|173]]); notify affected Data Principals *without delay* and submit a detailed breach report to the Data Protection Board **within 72 hours** (`Rule 7`) [[01 Domain and Regulation#2.5 DPDP Act 2023 + DPDP Rules 2025|01 Domain §2.5]]
 - **Our response (draft):** AES-GCM column encryption + HMAC blind indexes, masked PII views (`98XXXXXX21`), RBAC (`R17`), logged unmasking (`O9`), `TelephonyProvider` proxy calling, hash-chained audit logs kept `>= 1` year, and a breach-incident runbook
 - **Rulebook:** [[Rulebook - DPDP Rules 2025]]
-- **Applies to:** [[R15 Audit and Compliance|R15]] · [[R16 Security and Privacy|R16]] · [[R17 Role Permissions|R17]]
+- **Applies to:** [[R07 Offline Capability|R7]] · [[R15 Audit and Compliance|R15]] · [[R16 Security and Privacy|R16]] · [[R17 Role Permissions|R17]]
 - **Exact values to configure:** `pii_encryption = AES-GCM` + `HMAC_blind_index`; `mask_phone_for_agent = true`; `processing_log_min_retention_days = 365` (1 year); `breach_board_report_hours = 72`; `breach_principal_notice = without_delay`; enforceable `2027-05-13` (statutory penalties up to `₹250 crore` / `₹200 crore`)
 - **Status:** researched (pending teammate review)
 

@@ -42,10 +42,13 @@ _The requirements and features that together deliver this quality._
 
 _What is shown live, what is shown on a slide._
 
-- Draft from F22: A second portfolio is added by configuration only
-- Draft from F23: Data labelled synthetic · simulated time is visible and logged next to real time
+> **Proposed by AI on 2026-12-05 (input to [[PRD]] and [[Traceability Matrix]]), not decided.** Each line checks the proposed rules in §5 and changes when they change. The ID (`R23-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
-_To research._
+1. **R23-AC1** (Live) Steps 1, 2, 3, 4, 5 and 9 of the R23-BR1 demo path run live end to end; steps 6 to 8 run live or from a recording (R23-BR1).
+2. **R23-AC2** (Live) A 90-second cut of the same path exists as the Round 0 video (R23-BR1).
+3. **R23-AC3** (Live) All demo data is labelled synthetic; simulated time shows a banner, is logged next to real time, and only an L1 manager can set it in demo mode ([[R01 Case Intake|R1]]-BR9, [[R17 Role Permissions|R17]]-BR2).
+4. **R23-AC4** (Test) The seed generator writes through the import path and refuses (`409`) when real data is present.
+5. **R23-AC5** (Slide) The pilot slide shows the Phase 0 measures in R23-BR2 with `n`, and no lift claim. The finals deliverable waits on `Q6` and `S1` (R23-BR3).
 
 ## 5. Approach
 

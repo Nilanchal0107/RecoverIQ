@@ -124,9 +124,15 @@ _What this needs from other requirements, and what needs this._
 
 _What a judge can see that proves it works. Each line must be testable._
 
-- Draft from F20: A Hindi or Marathi note produces a transcript on the case · WER reported on ~50 real samples
+> **Proposed by AI on 2026-12-05 (input to [[PRD]] and [[Traceability Matrix]]), not decided.** Each line checks the proposed rules in §3 and changes when they change. The ID (`R20-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
-_To research._
+1. **R20-AC1** (Live) A Hindi voice note recorded offline syncs and appears on the case with its transcript, language and time stamps; the transcript may be pre-made in the demo (R20-BR1, R20-BR6, R20-BR8).
+2. **R20-AC2** (Test) Without "Borrower agreed", recording is disabled and only a typed note is allowed; the consent flag is stored with the note (R20-BR4).
+3. **R20-AC3** (Test) Recording stops at 2 minutes and the file is under 2 MB (R20-BR3).
+4. **R20-AC4** (Test) After 3 failed transcription attempts the note keeps its audio and shows "transcript failed" (R20-BR6).
+5. **R20-AC5** (Test) The capturing agent can correct a transcript for 7 days; each correction is a new version, the machine transcript stays as version 1, and L2 and above see the history (R20-BR7).
+6. **R20-AC6** (Test) The phone deletes the audio once the server confirms its SHA-256, and no audio is sent to an outside service (R20-BR5).
+7. **R20-AC7** (Slide) Word error rate on about 50 consented clips is reported with `n` only once `OQ-02` is done ([[R24 AI-Driven Approach|R24]]-BR3).
 
 ## 11. Open questions
 

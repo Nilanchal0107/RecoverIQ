@@ -2,7 +2,7 @@
 type: requirement
 id: R09
 priority: must
-status: researching
+status: locked
 owner: AI
 updated: 2026-12-05
 tags: [requirement]
@@ -35,7 +35,7 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R09-BR1`, `R09-BR2`, … One rule per line, with exact values._
 
-> **Proposed by AI on 2026-12-05 (wave 3), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+> **Decided by the owner on 2026-12-05 (wave 3 grilling sitting, [[Decision Log]]).** Every rule below was accepted as written. Numbers marked "a starting point, not sourced" are now decisions; field interviews (`OQ-06`) may revise them through the change process in [[Conventions]] §4.
 
 1. **R09-BR1 Modes.** (a) **QR on the agent's phone**: the case's payment link shown as a QR code; online only. (b) **Link sent to the borrower** by SMS or email, the same link ([[R08 Digital Nudges|R8]]). (c) **Cash**, under R09-BR3. No cheques in v1. Offline, only cash works; the QR button reads "Needs network" ([[R07 Offline Capability|R7]]-BR2). UPI payment links are not supported in test mode, so v1 uses standard links ([[Research Report#^src-45|45]]).
 2. **R09-BR2 Links.** Created on the lender's own Razorpay account ([[Compliance Rules Register#CR-08 Repayment direct to the lender|CR-08]]), only when an agent, manager or nudge needs one, because test mode allows 30 links per business ([[Research Report#^src-45|45]]). One active link per case: creating a new one first cancels the old one, which Razorpay allows only while it is in `created` state ([[Sources#^src-211|211]]). `reference_id` = case ID plus an attempt number (≤ 40 characters, [[Research Report#^src-45|45]]). `amount` = the overdue amount by default; the agent or manager may lower it to what the borrower offers, never below ₹1 ([[Research Report#^src-45|45]]) or above the overdue amount. `accept_partial = false` (default, [[Sources#^src-212|212]]), so a link is paid in full or not at all, and the agent makes a smaller link instead. `notify = false`: we send the message ourselves. `expire_by`: **24 h** for an on-the-spot QR, **7 days** for a nudge link (a starting point, not sourced; minimum 15 min, [[Research Report#^src-45|45]]).
@@ -126,20 +126,25 @@ _What this needs from other requirements, and what needs this._
 
 _What a judge can see that proves it works. Each line must be testable._
 
-- Draft from F9: Receipt within seconds of confirmation · cash never makes a case PAID by itself · nudges pause on provisional cash
+> **Derived by AI on 2026-12-05 from the decided rules; accepted when the note was locked on 2026-12-05.** Each line checks the proposed rules in §3 and changes when they change. The ID (`R09-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
-_To research._
+1. **R09-AC1** (Live) The agent shows a QR for the case's payment link; creating a new link cancels the previous one, so a case has at most one active link (R09-BR1, R09-BR2).
+2. **R09-AC2** (Test) A link amount below ₹1 or above the overdue amount is refused; every link has `accept_partial = false` and a unique `reference_id` of at most 40 characters (R09-BR2).
+3. **R09-AC3** (Test) Cash of ₹2,00,000 or more, per payment or per borrower per day, is refused on the phone and on the server; one that arrives by sync is kept, flagged and escalated to the L2 manager (R09-BR3).
+4. **R09-AC4** (Live) Cash gives a PROVISIONAL receipt on screen at once; the case status does not change and nudges pause ([[R21 Shared Case Record|R21]]-BR4, R09-BR5).
+5. **R09-AC5** (Live) A digital payment gets a FINAL receipt within seconds of confirmation, carrying every field in R09-BR4 (R09-BR4, R09-BR5).
+6. **R09-AC6** (Test) A confirmed payment below the overdue amount lowers it and leaves the status unchanged (R09-BR6).
 
 ## 11. Open questions
 
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
-- [ ] Which payment modes are supported on the spot (QR, link, cash)?
-  - **Proposal:** R09-BR1, R09-BR2, R09-BR3.
-- [ ] What does a receipt contain, and when is it provisional versus final?
-  - **Proposal:** R09-BR4, R09-BR5.
-- [ ] Are partial payments allowed, and how do they change the case?
-  - **Proposal:** R09-BR6.
+- [x] Which payment modes are supported on the spot (QR, link, cash)?
+  - **Decided 2026-12-05:** accepted as proposed: R09-BR1, R09-BR2, R09-BR3.
+- [x] What does a receipt contain, and when is it provisional versus final?
+  - **Decided 2026-12-05:** accepted as proposed: R09-BR4, R09-BR5.
+- [x] Are partial payments allowed, and how do they change the case?
+  - **Decided 2026-12-05:** accepted as proposed: R09-BR6.
 
 Vault-wide questions live in [[Open Questions]].
 

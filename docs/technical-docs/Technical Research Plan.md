@@ -55,11 +55,15 @@ R1, R2, R4, R15, R17, R21 · feeds docs 6 (data model), 7 (state machines), 8 (b
 
 **Progress (2026-12-05):** proposals written for all 20 open questions. Each note now has numbered draft rules (`R01-BR1` …, `R21-BR1` …) under a "Proposed, not decided" banner, and each open question points to the rules that answer it. Sources 205–207 added; new `OQ-18` (RBI DPD counting) and a proposal for `OQ-16`. **Next:** the owner decides the batch in one sitting, starting with the choices that shape the data model: account and borrower keys (R01-BR1–2), reopen-not-duplicate (R21-BR6), score scale and weights (R02-BR2–4), pin-code ownership by branch (R04-BR2), one audit chain per lender (R15-BR3), and who manages users (R17-BR5). Numbers marked "a starting point, not sourced" (weights, capacity 25, caps 3/day and 10/week, token lifetimes) are the ones most worth checking against field interviews (`OQ-06`).
 
+**Decided (2026-12-05):** the owner accepted every wave 2 proposal in a grilling sitting (20 questions, [[Decision Log]]). R1, R2, R4, R15, R17 and R21 are **`locked`** (owner waived the second-teammate review, [[Decision Log]]). **Next:** group A of wave 5 (architecture, data model, state machines, business rules, permissions) can start.
+
 ### Wave 3: field and money R-notes (7–9 Dec)
 
 R5, R6, R7, R9, R10, R11, R16 · feeds docs 7, 8, 12 (offline sync), 13 (integration specs), 14 (NFRs).
 
 **Progress (2026-12-05):** proposals written for all 24 open questions (`R05-BR1`–8, `R06-BR1`–9, `R07-BR1`–10, `R09-BR1`–6, `R10-BR1`–7, `R11-BR1`–8, `R16-BR1`–6), same "Proposed, not decided" banner as wave 2. Sources 208–213 added (expo-location, Android `Location`, Razorpay fetch, cancel, partial payments, webhook events); the poller endpoint in [[Integration - Payments]] is now verified. Two new questions: refunds after `PAID` ([[R10 Payment Confirmation|R10]] §11) and the lender's longer legal retention ([[R16 Security and Privacy|R16]] §11). **Next:** the owner decides the batch, starting with the choices that shape the data model and sync: the append-only conflict policy and per-row push results (R07-BR5, R07-BR6), one active link per case with `accept_partial = false` (R09-BR2), the payment paths that may set `PAID` (R10-BR1), the promise rules (R11-BR2, R11-BR3), and the masking and retention tables (R16-BR1, R16-BR2). Numbers marked "a starting point, not sourced" (GPS bands, 5 km flag, grace day, 99 %, escalation days, deposit deadline) are the ones to check in field interviews (`OQ-06`).
+
+**Decided and locked (2026-12-05):** the owner accepted every wave 3 proposal in a grilling sitting (24 questions, [[Decision Log]]); refunds are out of v1 and the lender's longer retention is configuration. R5, R6, R7, R9, R10, R11 and R16 are `locked` (second-teammate review waived). `OQ-17` is answered; `OQ-10` stays open at slide level. **Next:** group B of wave 5 (offline sync, integration specs, seed data, NFRs) can start once the wave 1 integration notes are locked.
 
 ### Wave 4: channels, analytics and AI R-notes (8–10 Dec)
 
@@ -80,6 +84,8 @@ Each group starts once the notes it is written from are locked ([[Technical Docs
 | E | 15 Test plan · 17 Demo script · 18 Traceability · 19 Build plan | All of the above |
 
 Coding of the spine can start as soon as group A is locked. It does not need to wait for groups D and E.
+
+**Progress (2026-12-05), docs 1 and 18:** the research inputs are done; the documents themselves stay stubs until their notes are locked. Proposed acceptance criteria (146 lines, `R01-AC1` … `R24-AC4`) are in §10 of every R-note (§4 for R21–R24). Each one cites the rules it tests and is marked Live, Test or Slide. The draft trace F → screen → operation → entity is in [[Feature Catalogue#Draft trace to screens, operations and entities]], with 16 proposed behaviours that have no screen, operation or entity yet, and 4 draft entities the proposals contradict. What blocks each section is listed under "Open questions" in [[PRD]] and [[Traceability Matrix]]. **Next:** the owner accepts the acceptance criteria along with the wave 2–4 rules they test, and confirms the `RNN-ACn` ID scheme for [[Conventions]] §5.
 
 ## Decisions needed from the owner
 

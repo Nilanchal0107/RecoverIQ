@@ -2,7 +2,7 @@
 type: requirement
 id: R04
 priority: must
-status: researching
+status: locked
 owner: AI
 updated: 2026-12-05
 tags: [requirement]
@@ -35,14 +35,14 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R04-BR1`, `R04-BR2`, … One rule per line, with exact values._
 
-> **Proposed by AI on 2026-12-05 (wave 2), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+> **Decided by the owner on 2026-12-05 (wave 2 grilling sitting, [[Decision Log]]).** Every rule below was accepted as written. Numbers marked "a starting point, not sourced" are now decisions; field interviews (`OQ-06`) may revise them through the change process in [[Conventions]] §4.
 
 1. **R04-BR1 Scope.** Only cases on the `FIELD` channel ([[R03 Channel Decision|R3]]) are allocated to agents.
 2. **R04-BR2 Pin codes.** Each branch (`OrgUnit`, `E3`) owns a list of pin codes, loaded from a CSV by the L1 manager. A case belongs to the branch that owns its borrower's pin code. A pin code owned by no branch puts the case in an "Unmapped pin code" list for the L1 manager. Each agent belongs to one branch and serves that branch's pin codes. This is the pin-code filter in [[Assumptions#AS1 Allocation basis|AS1]].
 3. **R04-BR3 Hard filters (all must pass):** same branch (R04-BR2); the case's bucket is in the agent's `skills[]` ([[Assumptions#AS1 Allocation basis|AS1]]); certificate rule of [[Compliance Rules Register#CR-04 Certified agents only|CR-04]] as written in `E5` ([[04 API & Data Brief#Entities (key fields)|04 API & Data Brief]]); open field cases below capacity (R04-BR5); for microfinance portfolios, the [[Compliance Rules Register#CR-14 Microfinance designated-place collection|CR-14]] gate (R15-BR6).
 4. **R04-BR4 Ranking.** Cases are taken in queue order ([[R02 Risk Scoring and Ranked Queue|R2]]-BR7), so the riskiest cases are placed first. Each goes to the eligible agent with the highest `0.5 × proximity + 0.3 × performance + 0.2 × spare capacity`, where `proximity = 1 − min(distance_km, 20) / 20`, `performance` is R04-BR6 (0–1) and `spare capacity = 1 − open_cases / capacity`. Distance is straight-line PostGIS distance from the agent's **home pin-code centroid** to the case's pin-code centroid ([[Integration - Maps and Distance]]). The last GPS fix is not used: the app takes GPS only at check-in, never in the background ([[Compliance Rules Register#CR-20 Digital-lending pre-contact agent disclosure and data minimisation|CR-20]]), so it is sparse and stale. Weights are a starting point, not sourced.
 5. **R04-BR5 Capacity.** `capacity` = the most open field cases an agent may hold; default **25** (the `E5` example), editable per agent by the L2 manager.
-6. **R04-BR6 Performance.** For allocation, performance = (cases paid + promises kept) ÷ cases allocated, over the last 60 days; an agent with fewer than 10 cases in that period gets 0.5. It must use the same definition as the fair leaderboard once [[R13 Agent Leaderboard|R13]] is decided (wave 4).
+6. **R04-BR6 Performance.** For allocation, performance = (cases paid + promises kept) ÷ cases allocated, over the last 60 days; an agent with fewer than 10 cases in that period gets 0.5. Decided for v1. When wave 4 decides [[R13 Agent Leaderboard|R13]], the owner decides whether allocation switches to the fair score (R13-BR1).
 7. **R04-BR7 Method.** v1 is the greedy method above (`method = GREEDY`). OR-Tools is an optional upgrade after an install smoke test on the VM ([[04 Stress Test]] `K19`).
 8. **R04-BR8 Confirm step.** "Run allocation" returns proposed assignments; nothing is active until the L2 manager confirms (bulk confirm allowed).
 9. **R04-BR9 Notice and "visitable from".** On confirm, the borrower is sent the agent and agency details by SMS or email ([[Compliance Rules Register#CR-03 Pre-visit notice|CR-03]], [[Compliance Rules Register#CR-20 Digital-lending pre-contact agent disclosure and data minimisation|CR-20]]). `visitable_from = notice_sent_at + 24 h`; with no phone or email, a letter and `+ 3 days`. The agent sees the time in the worklist; no contact before it.
@@ -136,23 +136,29 @@ _What this needs from other requirements, and what needs this._
 
 _What a judge can see that proves it works. Each line must be testable._
 
-- Draft from F4: No case goes to an uncertified or over-capacity agent · reassignment moves open work and notifies both agents · per-agent load stays within capacity
-- Draft from F15: An out-of-window action is blocked online and flagged on sync if done offline · the evidence pack lists every contact with its check result
+> **Derived by AI on 2026-12-05 from the decided rules; accepted when the note was locked on 2026-12-05.** (Input to [[PRD]] and [[Traceability Matrix]].) Each line checks the proposed rules in §3 and changes when they change. The ID (`R04-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
-_To research._
+1. **R04-AC1** (Live) "Run allocation" proposes assignments only to agents who pass every hard filter (branch, bucket skill, certificate rule, capacity, microfinance gate); nothing is active until the L2 manager confirms (R04-BR3, R04-BR8).
+2. **R04-AC2** (Test) On fixed fixtures, the greedy method gives the expected agent for each case, taking cases in queue order, and no agent ends above capacity (R04-BR4, R04-BR5, R04-BR7).
+3. **R04-AC3** (Test) An agent without a valid certificate and outside the grace period is never proposed; a manual reassign to them returns `422` naming the failed filter; a case with no eligible agent lands in "Needs attention" with that filter (R04-BR3, R04-BR10).
+4. **R04-AC4** (Test) A case whose pin code no branch owns appears in the "Unmapped pin code" list (R04-BR2).
+5. **R04-AC5** (Live) On confirm, the borrower gets the agent notice and the agent sees "visitable from" = notice time + 24 h; a first visit before then is refused (R04-BR9, [[R06 Visit and Location Tracking|R6]]-BR7).
+6. **R04-AC6** (Live) Reassigning a case the losing agent acted on offline: their push returns `REJECTED_REASSIGNED`, their copy turns read-only with the banner, their notes and visits appear for the new owner, and the borrower gets a fresh notice with a new "visitable from" (R04-BR12, R04-BR13).
+7. **R04-AC7** (Test) Deactivating an agent, or their certificate ending, returns their cases to unassigned; a case with no field activity for 7 days is suggested to the L2 manager, not moved (R04-BR11).
+8. **R04-AC8** (Test) Two managers reassigning the same case at once: the second gets `409` (R04-BR14).
 
 ## 11. Open questions
 
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
-- [ ] How do pin codes map to agents and branches?
-  - **Proposal:** R04-BR2 to R04-BR4. Also answers the agent-location question in [[Integration - Maps and Distance#9. Open questions]].
-- [ ] What is an agent's capacity, and how is "performance" measured for allocation?
-  - **Proposal:** R04-BR5, R04-BR6. Field interviews (`OQ-06`) would test the default of 25.
-- [ ] What triggers reassignment, and what does the agent losing the case see?
-  - **Proposal:** R04-BR11 to R04-BR13.
-- [ ] Does R4 v1 include the [[Compliance Rules Register#CR-14 Microfinance designated-place collection|CR-14]] microfinance designated-place miss gate before allocating home visits (`OQ-16` in [[Open Questions]])?
-  - **Proposal:** yes, as R15-BR6 (one proposal for all of `OQ-16` lives in [[R15 Audit and Compliance#11. Open questions|R15 §11]]).
+- [x] How do pin codes map to agents and branches?
+  - **Decided 2026-12-05:** accepted as proposed. R04-BR2 to R04-BR4. Also answers the agent-location question in [[Integration - Maps and Distance#9. Open questions]].
+- [x] What is an agent's capacity, and how is "performance" measured for allocation?
+  - **Decided 2026-12-05:** accepted as proposed. R04-BR5, R04-BR6. Field interviews (`OQ-06`) would test the default of 25.
+- [x] What triggers reassignment, and what does the agent losing the case see?
+  - **Decided 2026-12-05:** accepted as proposed. R04-BR11 to R04-BR13.
+- [x] Does R4 v1 include the [[Compliance Rules Register#CR-14 Microfinance designated-place collection|CR-14]] microfinance designated-place miss gate before allocating home visits (`OQ-16` in [[Open Questions]])?
+  - **Decided 2026-12-05:** accepted as proposed: yes, as R15-BR6 (the `OQ-16` answer lives in [[R15 Audit and Compliance#11. Open questions|R15 §11]]).
 
 Vault-wide questions live in [[Open Questions]].
 

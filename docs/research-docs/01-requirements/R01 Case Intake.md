@@ -2,7 +2,7 @@
 type: requirement
 id: R01
 priority: must
-status: researching
+status: locked
 owner: AI
 updated: 2026-12-05
 tags: [requirement]
@@ -35,12 +35,12 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R01-BR1`, `R01-BR2`, … One rule per line, with exact values._
 
-> **Proposed by AI on 2026-12-05 (wave 2), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+> **Decided by the owner on 2026-12-05 (wave 2 grilling sitting, [[Decision Log]]).** Every rule below was accepted as written. Numbers marked "a starting point, not sourced" are now decisions; field interviews (`OQ-06`) may revise them through the change process in [[Conventions]] §4.
 
 1. **R01-BR1 Account key.** An account is identified by `(lender_id, loan_account_no)`; that pair is unique (`E7` in [[04 API & Data Brief#Entities (key fields)|04 API & Data Brief]]). Each account has exactly one case for its whole life (see [[R21 Shared Case Record|R21]]-BR6 on reopening).
 2. **R01-BR2 Borrower key.** Within one lender, rows with the same phone number (matched on `phone_bidx`) attach to one `Borrower`, so a borrower with several loans has several cases but one person record. Contact caps then count per borrower, as [[Compliance Rules Register#CR-06 No harsh methods|CR-06]] requires. Records are never matched across lenders (tenant isolation, [[Compliance Rules Register#CR-24 RBI outsourcing due-diligence and exit portability|CR-24]]).
 3. **R01-BR3 Required columns:** `loan_account_no`, `portfolio_code`, `borrower_name`, `phone`, `pincode`, `state`, `emi_amount`, `overdue_principal`, `overdue_interest`, `oldest_unpaid_due_date`. **Optional:** `email`, `address`, `city`, `preferred_language` (default: the lender's default language), `penal_charges` and `penal_reason` (default 0; kept separate and never added to principal or interest, [[Compliance Rules Register#CR-16 Penal charge transparency and no capitalisation|CR-16]]), `outstanding_total`, `missed_emis`, `bounce_count`. Reason: these are the fields the score ([[R02 Risk Scoring and Ranked Queue|R2]]), allocation ([[R04 Allocation|R4]]), nudges and DPD need; everything else can be added later.
-4. **R01-BR4 DPD and bucket.** `dpd = as_of_date − oldest_unpaid_due_date` in whole days, where `as_of_date` is the batch's as-of date (default: upload date, India time). Bucket: `0` current, `1–30` SMA-0, `31–60` SMA-1, `61–90` SMA-2, `>90` NPA [[Research Report#^src-5|5]]. A nightly job ages DPD between imports. The exact RBI day-count convention is not yet verified (`OQ-18` in [[Open Questions]]). Wave 4 found it: the due date counts as day 1, so this formula gives one day less than RBI; proposed fix in [[R18 Default Classification|R18]]-BR2.
+4. **R01-BR4 DPD and bucket.** `dpd = as_of_date − oldest_unpaid_due_date + 1` in whole days (the due date is day 1, as RBI counts it [[Sources#^src-214|214]]; [[R18 Default Classification|R18]]-BR2), where `as_of_date` is the batch's as-of date (default: upload date, India time). Bucket: `0` current, `1–30` SMA-0, `31–60` SMA-1, `61–90` SMA-2, `>90` NPA [[Research Report#^src-5|5]]. A nightly job ages DPD between imports. The nightly job runs after midnight for the day just ended.
 5. **R01-BR5 Re-import.** A row whose key exists updates the account fields, recomputes DPD and bucket, and keeps the case's ID, owner, history and status. An identical row changes nothing. Each batch writes one audit event with its counts.
 6. **R01-BR6 No longer overdue.** A row with `overdue_principal + overdue_interest + penal_charges = 0` moves an open case to `CLOSED` with reason `CURED_PER_LENDER_FILE`, never to `PAID` (only a confirmed payment sets `PAID`, [[R10 Payment Confirmation|R10]]). If the case has a provisional cash payment or an open dispute, it is not closed; it is flagged for the L2 manager instead. An account **missing** from a file is left unchanged, because files may be partial.
 7. **R01-BR7 Duplicate keys inside one file.** Every row of a key that appears more than once in the same file is rejected with the error `DUPLICATE_KEY_IN_FILE`; no row is silently chosen.
@@ -126,23 +126,28 @@ _What this needs from other requirements, and what needs this._
 
 _What a judge can see that proves it works. Each line must be testable._
 
-- Draft from F1: Re-importing the same file creates 0 new cases · DPD correct against fixtures · rejected rows reported
+> **Derived by AI on 2026-12-05 from the decided rules; accepted when the note was locked on 2026-12-05.** (Input to [[PRD]] and [[Traceability Matrix]].) Each line checks the proposed rules in §3 and changes when they change. The ID (`R01-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
-_To research._
+1. **R01-AC1** (Live) Importing the same file twice creates 0 new cases and 0 new borrowers; the second batch reports every row as unchanged and writes one audit event with its counts (R01-BR1, R01-BR5).
+2. **R01-AC2** (Test) On a fixture file with known due dates and as-of date, every case's DPD and bucket match the expected values, including the 30/31, 60/61 and 90/91-day edges (R01-BR4; the formula waits on [[R18 Default Classification|R18]]-BR2).
+3. **R01-AC3** (Test) Two loans with the same phone under one lender create two cases and one borrower; the same phone under a second lender creates a separate borrower (R01-BR2).
+4. **R01-AC4** (Test) A file missing a required header is rejected whole with `400`; a file with bad rows imports the good rows and lists each rejected row with its number and reason; every row of a key repeated in the file is rejected with `DUPLICATE_KEY_IN_FILE` (R01-BR3, R01-BR7, R01-BR8).
+5. **R01-AC5** (Test) A row with nothing overdue moves an open case to `CLOSED` with reason `CURED_PER_LENDER_FILE`, never `PAID`; with provisional cash or an open dispute the case stays open and is flagged to the L2 manager; an account missing from the file is unchanged (R01-BR6).
+6. **R01-AC6** (Live) Every imported row has `is_synthetic = true`, and every screen and export that shows it carries the "Synthetic data" badge (R01-BR9).
 
 ## 11. Open questions
 
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
-- [ ] Which columns must an intake file contain, and which are optional?
-  - **Proposal:** R01-BR3.
-- [ ] What uniquely identifies an account when one borrower has several loans, or two lenders upload?
-  - **Proposal:** R01-BR1, R01-BR2, R01-BR7.
-- [ ] What happens to an existing case when a re-import shows the account is no longer overdue?
-  - **Proposal:** R01-BR5, R01-BR6.
-- [ ] What is the maximum file size or row count allowed per intake batch?
-  - **Proposal:** R01-BR8.
-- [ ] Fact to verify: how RBI counts DPD (day-end processing) and when an NPA account may be upgraded (`OQ-18` in [[Open Questions]]). The 12 Nov 2021 IRACP clarification circular could not be opened on 2026-12-05.
+- [x] Which columns must an intake file contain, and which are optional?
+  - **Decided 2026-12-05:** accepted as proposed. R01-BR3.
+- [x] What uniquely identifies an account when one borrower has several loans, or two lenders upload?
+  - **Decided 2026-12-05:** accepted as proposed. R01-BR1, R01-BR2, R01-BR7.
+- [x] What happens to an existing case when a re-import shows the account is no longer overdue?
+  - **Decided 2026-12-05:** accepted as proposed. R01-BR5, R01-BR6.
+- [x] What is the maximum file size or row count allowed per intake batch?
+  - **Decided 2026-12-05:** accepted as proposed. R01-BR8.
+- [x] Fact to verify (answered 2026-12-05, `OQ-18`, [[Sources#^src-214|214]]; `+1` adopted in R01-BR4): how RBI counts DPD (day-end processing) and when an NPA account may be upgraded (`OQ-18` in [[Open Questions]]). The 12 Nov 2021 IRACP clarification circular could not be opened on 2026-12-05.
 
 Vault-wide questions live in [[Open Questions]].
 

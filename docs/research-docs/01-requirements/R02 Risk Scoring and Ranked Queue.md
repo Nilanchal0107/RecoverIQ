@@ -2,7 +2,7 @@
 type: requirement
 id: R02
 priority: must
-status: researching
+status: locked
 owner: AI
 updated: 2026-12-05
 tags: [requirement]
@@ -33,7 +33,7 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R02-BR1`, `R02-BR2`, … One rule per line, with exact values._
 
-> **Proposed by AI on 2026-12-05 (wave 2), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+> **Decided by the owner on 2026-12-05 (wave 2 grilling sitting, [[Decision Log]]).** Every rule below was accepted as written. Numbers marked "a starting point, not sourced" are now decisions; field interviews (`OQ-06`) may revise them through the change process in [[Conventions]] §4.
 
 1. **R02-BR1 Meaning.** The score is the case's **risk of not paying without effort**: higher means work it sooner.
 2. **R02-BR2 v1 scorecard (points, total 0–100).** The weights are stored as data (a `ModelVersion`, `E25`), not in code, so [[R14 Learning Loop|R14]] can propose changes.
@@ -135,20 +135,25 @@ _What this needs from other requirements, and what needs this._
 
 _What a judge can see that proves it works. Each line must be testable._
 
-- Draft from F2: Every case has a score + ≥ 1 reason · the queue is sorted by score · the score updates on case events
+> **Derived by AI on 2026-12-05 from the decided rules; accepted when the note was locked on 2026-12-05.** (Input to [[PRD]] and [[Traceability Matrix]].) Each line checks the proposed rules in §3 and changes when they change. The ID (`R02-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
-_To research._
+1. **R02-AC1** (Live) Every open case has an integer score 0–100, a band (High ≥ 70, Medium 40–69, Low < 40) and 1 to 3 reasons, each with its number, and no reason mentions a place (R02-BR4, R02-BR5).
+2. **R02-AC2** (Test) Scoring a case again with its pin code, city, state, name, gender or language changed gives the same score (R02-BR3).
+3. **R02-AC3** (Live) The queue is ordered by score, then DPD, then overdue amount, all descending; `PAID` and `CLOSED` cases are not in it (R02-BR7).
+4. **R02-AC4** (Test) Each trigger in R02-BR6 writes a new score row carrying `model_version_id`; earlier rows are kept and the case points to the newest (R02-BR6).
+5. **R02-AC5** (Test) With the AI worker stopped, cases are still scored by the v1 scorecard and show "scored by rules"; a v2 model that is not `APPROVED` never scores a case (R02-BR8).
+6. **R02-AC6** (Test) Reasons render in English, Hindi and Marathi from the same fixed templates (R02-BR5).
 
 ## 11. Open questions
 
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
-- [ ] Which inputs feed the score, and what weight does each carry in the first version?
-  - **Proposal:** R02-BR1 to R02-BR3.
-- [ ] What is the score scale, and what counts as high versus low?
-  - **Proposal:** R02-BR4.
-- [ ] When is a score recalculated, and how is each reason worded for the user?
-  - **Proposal:** R02-BR5 to R02-BR8.
+- [x] Which inputs feed the score, and what weight does each carry in the first version?
+  - **Decided 2026-12-05:** accepted as proposed. R02-BR1 to R02-BR3.
+- [x] What is the score scale, and what counts as high versus low?
+  - **Decided 2026-12-05:** accepted as proposed. R02-BR4.
+- [x] When is a score recalculated, and how is each reason worded for the user?
+  - **Decided 2026-12-05:** accepted as proposed. R02-BR5 to R02-BR8.
 
 Vault-wide questions live in [[Open Questions]].
 

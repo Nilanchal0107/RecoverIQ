@@ -137,9 +137,14 @@ _What this needs from other requirements, and what needs this._
 
 _What a judge can see that proves it works. Each line must be testable._
 
-- Draft from F19: Each label has a reason · aggregates recompute on schedule · the map is labelled "demo data"
+> **Proposed by AI on 2026-12-05 (input to [[PRD]] and [[Traceability Matrix]]), not decided.** Each line checks the proposed rules in §3 and changes when they change. The ID (`R19-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
-_To research._
+1. **R19-AC1** (Test) Each signal type is scored as the R19-BR1 table says; model confidence below 0.6 counts as 0; every label stores its reason and model version (R19-BR1).
+2. **R19-AC2** (Test) A person's score is the recency-weighted mean of the last 90 days (half-life 30 days), banded at −0.33 and +0.33 (R19-BR2).
+3. **R19-AC3** (Live) The map shows state and city shares with `n`; an area with `n` < 10 is grey, "too few to show"; drill-down shows the top 3 reasons; the map carries the "demo data" badge and the OSM attribution (R19-BR3, R19-BR6).
+4. **R19-AC4** (Test) Sentiment is never a score input and never raises contact frequency ([[R02 Risk Scoring and Ranked Queue|R2]]-BR3, R19-BR4).
+5. **R19-AC5** (Test) Each role sees the level R19-BR5 gives it; the Executive sees aggregates only (R19-BR5).
+6. **R19-AC6** (Test) With the model unavailable, keyword rules score the text and the label says "rules"; the batch never runs while speech-to-text is running (R19-BR6).
 
 ## 11. Open questions
 

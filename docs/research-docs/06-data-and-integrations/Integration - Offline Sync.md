@@ -93,10 +93,10 @@ _The event's terms require permission for third-party APIs and datasets ([[Rules
 
 ## 9. Open questions
 
-- [ ] `OQ-17` remote revoke: **Proposal:** the server keeps a device record; revoking it rejects the device's token, and on its next contact the app deletes the database and the SecureStore key. A phone that never reconnects keeps encrypted data it cannot unlock without the app login. Owner to decide, then record in [[R16 Security and Privacy|R16]].
-- [ ] `OQ-17` key unlock: should reading the key need the phone's biometrics (`requireAuthentication`)? On Android that applies to every read, and the key is invalidated when biometrics change [[Sources#^src-186|186]]. **Proposal (wave 3):** no, [[R07 Offline Capability|R7]]-BR4.
-- [ ] Conflict policy per entity (case fields vs append-only visit/note/payment events). **Proposal (wave 3):** [[R07 Offline Capability|R7]]-BR6.
-- [ ] How much data each agent holds offline (today's queue only, or a rolling window) and how voice-note audio is queued. **Proposal (wave 3):** [[R07 Offline Capability|R7]]-BR3, R07-BR8.
+- [x] (decided 2026-12-05, wave 3) `OQ-17` remote revoke: **Proposal:** the server keeps a device record; revoking it rejects the device's token, and on its next contact the app deletes the database and the SecureStore key. A phone that never reconnects keeps encrypted data it cannot unlock without the app login. Owner to decide, then record in [[R16 Security and Privacy|R16]].
+- [x] (decided 2026-12-05, wave 3) `OQ-17` key unlock: should reading the key need the phone's biometrics (`requireAuthentication`)? On Android that applies to every read, and the key is invalidated when biometrics change [[Sources#^src-186|186]]. **Proposal (wave 3):** no, [[R07 Offline Capability|R7]]-BR4.
+- [x] (decided 2026-12-05, wave 3) Conflict policy per entity (case fields vs append-only visit/note/payment events). **Proposal (wave 3):** [[R07 Offline Capability|R7]]-BR6.
+- [x] (decided 2026-12-05, wave 3) How much data each agent holds offline (today's queue only, or a rolling window) and how voice-note audio is queued. **Proposal (wave 3):** [[R07 Offline Capability|R7]]-BR3, R07-BR8.
 - [ ] Is PowerSync Open Edition free to self-host? Check its pricing page again.
 
 ## Sources

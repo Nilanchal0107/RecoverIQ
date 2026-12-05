@@ -2,7 +2,7 @@
 type: requirement
 id: R07
 priority: must
-status: researching
+status: locked
 owner: AI
 updated: 2026-12-05
 tags: [requirement]
@@ -33,7 +33,7 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R07-BR1`, `R07-BR2`, … One rule per line, with exact values._
 
-> **Proposed by AI on 2026-12-05 (wave 3), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+> **Decided by the owner on 2026-12-05 (wave 3 grilling sitting, [[Decision Log]]).** Every rule below was accepted as written. Numbers marked "a starting point, not sourced" are now decisions; field interviews (`OQ-06`) may revise them through the change process in [[Conventions]] §4.
 
 1. **R07-BR1 Works offline.** Read the worklist and any cached case; check in a visit ([[R06 Visit and Location Tracking|R6]]); log an outcome ([[R05 Agent Mobile App|R5]]-BR7); record a promise or a dispute; record a cash payment and show its provisional receipt on screen ([[R09 Payment Collection and Receipt|R9]]-BR5); text and voice notes ([[R20 Borrower Note Capture|R20]]); record microfinance meeting attendance ([[R15 Audit and Compliance|R15]]-BR6); set a "call when online" reminder.
 2. **R07-BR2 Needs a connection.** Bridged calls; creating a payment link or QR ([[R09 Payment Collection and Receipt|R9]]-BR2); first login and device registration ([[R17 Role Permissions|R17]]-BR6); receiving new allocations and status changes. These buttons are shown greyed with "Needs network", never hidden.
@@ -48,7 +48,7 @@ _Number each rule `R07-BR1`, `R07-BR2`, … One rule per line, with exact values
 7. **R07-BR7 Pull.** Triggers as [[R21 Shared Case Record|R21]]-BR8. The cursor is the server timestamp of the last pull. A cursor older than **30 days**, or a schema change, returns `410` and the app does a full resync after pushing its outbox (a starting point, not sourced).
 8. **R07-BR8 Audio.** A voice note's JSON event is pushed first; the audio file follows separately, keyed by its SHA-256, after the JSON queue is empty. Size limits belong to [[R20 Borrower Note Capture|R20]] (wave 4).
 9. **R07-BR9 Visible state.** The sync screen shows counts of pending, sent and failed rows; the worklist shows "Last synced hh:mm" ([[R21 Shared Case Record|R21]]-BR8); a case with unsent rows carries a badge ([[R05 Agent Mobile App|R5]]-BR2) ([[Differentiator Register#D5 Field-Proof App|D5]]).
-10. **R07-BR10 Register (`OQ-17` sub-question).** List R7 under "Applies to" in [[Compliance Rules Register#CR-01 Contact window|CR-01]], [[Compliance Rules Register#CR-03 Pre-visit notice|CR-03]] and [[Compliance Rules Register#CR-10 Masking, logs and breach reporting|CR-10]]: the phone runs the first two offline and holds data the third protects. This is a register change for the owner to make.
+10. **R07-BR10 Register (`OQ-17` sub-question).** List R7 under "Applies to" in [[Compliance Rules Register#CR-01 Contact window|CR-01]], [[Compliance Rules Register#CR-03 Pre-visit notice|CR-03]] and [[Compliance Rules Register#CR-10 Masking, logs and breach reporting|CR-10]]: the phone runs the first two offline and holds data the third protects. Decided 2026-12-05; done in the register.
 
 ## 4. States and transitions
 
@@ -131,22 +131,28 @@ _What this needs from other requirements, and what needs this._
 
 _What a judge can see that proves it works. Each line must be testable._
 
-- Draft from F7: Airplane-mode actions sync with no duplicates after reconnect · retrying a push doesn't duplicate · a reassigned case becomes read-only
+> **Derived by AI on 2026-12-05 from the decided rules; accepted when the note was locked on 2026-12-05.** Each line checks the proposed rules in §3 and changes when they change. The ID (`R07-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
-_To research._
+1. **R07-AC1** (Live) In airplane mode the agent can do every action in R07-BR1; each action in R07-BR2 shows greyed with "Needs network" (R07-BR1, R07-BR2).
+2. **R07-AC2** (Live) After reconnecting, the outbox pushes in capture order and the server holds each action exactly once; pushing the same rows again returns `DUPLICATE` and creates nothing (R07-BR5).
+3. **R07-AC3** (Test) A rejected row stays under "Failed" with its reason; a network error or `5xx` retries the same rows with the stated backoff; no row is dropped (R07-BR5).
+4. **R07-AC4** (Test) A pull overwrites server-owned fields on the phone; a phone-created event never overwrites a case field; registering a second device revokes the first (R07-BR6).
+5. **R07-AC5** (Test) The local database is SQLCipher-encrypted (`PRAGMA cipher_version` is not empty) and holds no raw phone number; a revoked device deletes its database and key on its next contact (R07-BR4).
+6. **R07-AC6** (Test) A cursor older than 30 days returns `410`, and the app pushes its outbox then resyncs in full; a voice note's JSON is pushed before its audio (R07-BR7, R07-BR8).
+7. **R07-AC7** (Live) The sync screen shows pending, sent and failed counts; the worklist shows "Last synced hh:mm"; a case with unsent rows carries a badge (R07-BR9).
 
 ## 11. Open questions
 
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
-- [ ] Which actions work offline, and which need a connection?
-  - **Proposal:** R07-BR1, R07-BR2.
-- [ ] How are conflicts resolved (two devices, or a case reassigned while the agent is offline)?
-  - **Proposal:** R07-BR6, and R07-BR5 for retries.
-- [ ] How much data is cached on the phone, and how is it protected if the phone is lost?
-  - **Proposal:** R07-BR3, R07-BR4.
-- [ ] Should [[Compliance Rules Register]] explicitly list R7 under CR-01, CR-03, and CR-10 for offline rule checks and local SQLite PII caching (`OQ-17` in [[Open Questions]])?
-  - **Proposal:** yes, R07-BR10.
+- [x] Which actions work offline, and which need a connection?
+  - **Decided 2026-12-05:** accepted as proposed: R07-BR1, R07-BR2.
+- [x] How are conflicts resolved (two devices, or a case reassigned while the agent is offline)?
+  - **Decided 2026-12-05:** accepted as proposed: R07-BR6, and R07-BR5 for retries.
+- [x] How much data is cached on the phone, and how is it protected if the phone is lost?
+  - **Decided 2026-12-05:** accepted as proposed: R07-BR3, R07-BR4.
+- [x] Should [[Compliance Rules Register]] explicitly list R7 under CR-01, CR-03, and CR-10 for offline rule checks and local SQLite PII caching (`OQ-17` in [[Open Questions]])?
+  - **Decided 2026-12-05:** accepted as proposed: yes, R07-BR10.
 
 Vault-wide questions live in [[Open Questions]].
 

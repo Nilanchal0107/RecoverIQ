@@ -128,9 +128,13 @@ _What this needs from other requirements, and what needs this._
 
 _What a judge can see that proves it works. Each line must be testable._
 
-- Draft from F18: Changing the rule reclassifies cases and logs the version
+> **Proposed by AI on 2026-12-05 (input to [[PRD]] and [[Traceability Matrix]]), not decided.** Each line checks the proposed rules in §3 and changes when they change. The ID (`R18-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
-_To research._
+1. **R18-AC1** (Test) On fixtures that include RBI's own example (due 31 Mar: SMA-1 at the day-end of 30 Apr, SMA-2 on 30 May, NPA on 29 Jun), the asset tag matches day for day (R18-BR1, R18-BR2).
+2. **R18-AC2** (Test) A partial payment on an NPA account does not lift the NPA tag; paying all arrears does (R18-BR3).
+3. **R18-AC3** (Live) The L1 manager edits the default rule; one job re-evaluates every open case in the portfolio and reports how many changed; each case stores the rule version that set or cleared its flag; the edit is an audit event (R18-BR4).
+4. **R18-AC4** (Test) Values outside the bounds return `422`; an edit by anyone but an L1 manager returns `403` (R18-BR4).
+5. **R18-AC5** (Test) A set flag shows the "Default" badge and puts the case on `FIELD`, does not change its score, and clears itself (logged) when no condition holds; the asset tag and the flag are shown separately (R18-BR1, R18-BR5).
 
 ## 11. Open questions
 

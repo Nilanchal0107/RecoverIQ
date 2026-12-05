@@ -2,7 +2,7 @@
 type: requirement
 id: R16
 priority: must
-status: researching
+status: locked
 owner: AI
 updated: 2026-12-05
 tags: [requirement]
@@ -33,7 +33,7 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R16-BR1`, `R16-BR2`, … One rule per line, with exact values._
 
-> **Proposed by AI on 2026-12-05 (wave 3), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+> **Decided by the owner on 2026-12-05 (wave 3 grilling sitting, [[Decision Log]]).** Every rule below was accepted as written. Numbers marked "a starting point, not sourced" are now decisions; field interviews (`OQ-06`) may revise them through the change process in [[Conventions]] §4.
 
 1. **R16-BR1 Personal fields and masking.** Personal data: borrower name, phone, email, address, loan account number; recordings, voice notes and transcripts; agent name and phone. Pin code, state, amounts, DPD and score are not shown masked.
 
@@ -57,7 +57,7 @@ _Number each rule `R16-BR1`, `R16-BR2`, … One rule per line, with exact values
    | Audit events | for the life of the lender's account; at least 1 year ([[Compliance Rules Register#CR-10 Masking, logs and breach reporting\|CR-10]]) | Payload tombstoned with the borrower's fields ([[R15 Audit and Compliance\|R15]]-BR4) |
    | Phone cache | until the case leaves the agent ([[R07 Offline Capability\|R7]]-BR3) or the device is revoked | Deleted |
 
-   A `legal_hold` (dispute or court case) suspends every deletion for that case ([[Compliance Rules Register#CR-02 Call recording and retention|CR-02]]). The purge runs daily (`O37`). A lender with a longer legal duty (tax, anti-money-laundering) sets a longer period; that duty is not researched here (§11).
+   A `legal_hold` (dispute or court case) suspends every deletion for that case ([[Compliance Rules Register#CR-02 Call recording and retention|CR-02]]). The purge runs daily (`O37`). A lender may set a **longer** period per data type, never shorter than this table; stating its own legal duty (tax, anti-money-laundering) is the lender's job at onboarding. At exit, RecoverIQ hands the data back through the exit export ([[Compliance Rules Register#CR-24 RBI outsourcing due-diligence and exit portability|CR-24]]) and deletes its copy (decided 2026-12-05).
 3. **R16-BR3 Encryption at rest.** Phone, email, address and loan account number are encrypted in the application with AES-256-GCM before they reach PostgreSQL; each value stores the ID of the key that encrypted it, so keys can be rotated. Phone and loan account number also get an HMAC-SHA-256 blind index (a second, separate key), so lookups and UNIQUE checks still work ([[04 Stress Test]] #17). Names stay plain so managers can search them. On the phone: [[R07 Offline Capability|R7]]-BR4. Backups contain only the ciphertext.
 4. **R16-BR4 Encryption in transit.** HTTPS (TLS 1.2 or newer) everywhere, ended at the reverse proxy on the India-region host ([[Integration - Hosting]]); Razorpay webhooks also require TLS 1.2+ ([[Sources#^src-179|179]]). Plain HTTP only redirects.
 5. **R16-BR5 Keys.** Two keys (encryption, blind index) per environment, generated on the server, held in an environment file outside the repository and the database, readable only by the API's system user; never in the vault ([[Conventions]] §6). A paid key-management service is out of the ₹0 budget; whether a free tier of one fits is not researched.
@@ -148,24 +148,30 @@ _What this needs from other requirements, and what needs this._
 
 _What a judge can see that proves it works. Each line must be testable._
 
-- Draft from F17: An agent never receives a raw phone number · unmasking creates an audit event · retention jobs run
-- Draft from F21: Agent never sees the number · recording exists for each bridged call in the demo · **TBD — owner decision needed (S2)**
+> **Derived by AI on 2026-12-05 from the decided rules; accepted when the note was locked on 2026-12-05.** Each line checks the proposed rules in §3 and changes when they change. The ID (`R16-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
-_To research._
+1. **R16-AC1** (Test) For each role, every API response masks exactly the fields R16-BR1 lists; no response to the agent role contains a raw phone number (R16-BR1).
+2. **R16-AC2** (Live) An L2 unmask needs a reason and writes an audit event; an Executive unmask returns `403` ([[R17 Role Permissions|R17]]-BR2).
+3. **R16-AC3** (Test) In PostgreSQL, phone, email, address and loan account number are ciphertext carrying a key ID, and lookup by phone still works through the blind index (R16-BR3).
+4. **R16-AC4** (Test) Plain HTTP only redirects to HTTPS, and TLS below 1.2 is refused (R16-BR4).
+5. **R16-AC5** (Test) Under simulated time, the daily purge deletes recordings and voice notes past 6 months and erases borrower fields 1 year after `PAID` or `CLOSED`, each with a tombstone; `legal_hold` stops every deletion for that case (R16-BR2).
+6. **R16-AC6** (Test) A scan finds no key in the repository, the database or the vault (R16-BR5).
+7. **R16-AC7** (Slide) A due-diligence pack draft exists with the contents in R16-BR6. What RBI requires waits on `OQ-10`.
 
 ## 11. Open questions
 
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
-- [ ] Which fields are personal data, and how is each masked for each role?
-  - **Proposal:** R16-BR1.
-- [ ] What is kept for how long, and what happens when the period ends?
-  - **Proposal:** R16-BR2.
-- [ ] What is encrypted at rest and in transit, and where are the keys kept?
-  - **Proposal:** R16-BR3, R16-BR4, R16-BR5.
-- [ ] What belongs in an RBI Outsourcing & DPDP vendor due-diligence pack (`OQ-10` in [[Open Questions]]) for `P6` buyer reviews?
-  - **Proposal:** a draft list in R16-BR6; the RBI outsourcing text itself is still unresearched.
-- [ ] Which longer retention duties (tax, anti-money-laundering) bind the lender's borrower data, and does RecoverIQ keep it for them or hand it back? Not researched.
+- [x] Which fields are personal data, and how is each masked for each role?
+  - **Decided 2026-12-05:** accepted as proposed: R16-BR1.
+- [x] What is kept for how long, and what happens when the period ends?
+  - **Decided 2026-12-05:** accepted as proposed: R16-BR2.
+- [x] What is encrypted at rest and in transit, and where are the keys kept?
+  - **Decided 2026-12-05:** accepted as proposed: R16-BR3, R16-BR4, R16-BR5.
+- [x] What belongs in an RBI Outsourcing & DPDP vendor due-diligence pack (`OQ-10` in [[Open Questions]]) for `P6` buyer reviews?
+  - **Decided 2026-12-05:** the draft list in R16-BR6 is the v1 pack. The formal RBI checklist stays open as `OQ-10` in [[Open Questions]]; it does not block code.
+- [x] Which longer retention duties (tax, anti-money-laundering) bind the lender's borrower data, and does RecoverIQ keep it for them or hand it back?
+  - **Decided 2026-12-05:** lender-configurable longer retention and hand-back on exit, R16-BR2.
 
 Vault-wide questions live in [[Open Questions]].
 

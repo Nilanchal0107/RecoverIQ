@@ -2,7 +2,7 @@
 type: requirement
 id: R05
 priority: must
-status: researching
+status: locked
 owner: AI
 updated: 2026-12-05
 tags: [requirement]
@@ -33,7 +33,7 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R05-BR1`, `R05-BR2`, … One rule per line, with exact values._
 
-> **Proposed by AI on 2026-12-05 (wave 3), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+> **Decided by the owner on 2026-12-05 (wave 3 grilling sitting, [[Decision Log]]).** Every rule below was accepted as written. Numbers marked "a starting point, not sourced" are now decisions; field interviews (`OQ-06`) may revise them through the change process in [[Conventions]] §4.
 
 1. **R05-BR1 One worklist.** All the agent's cases in one list, whatever the bucket (SMA-0 to NPA): no tabs per bucket ([[Research Report#^src-27|27]]). The list holds exactly the cases in the agent's data scope ([[R17 Role Permissions|R17]]-BR3).
 2. **R05-BR2 Row content.** Borrower name as [[R16 Security and Privacy|R16]]-BR1 allows for agents; locality and pin code; bucket and DPD; overdue amount; score band and the first reason ([[R02 Risk Scoring and Ranked Queue|R2]]-BR4, BR5); case status ([[R21 Shared Case Record|R21]]-BR1); the "visitable from" chip until that time passes ([[R04 Allocation|R4]]-BR9); the open promise's due date, if any; straight-line distance in km from the agent's home pin code ([[R04 Allocation|R4]]-BR4); a badge when the case has unsent outbox items ([[R07 Offline Capability|R7]]-BR9).
@@ -129,20 +129,25 @@ _What this needs from other requirements, and what needs this._
 
 _What a judge can see that proves it works. Each line must be testable._
 
-- Draft from F5: Same status in the app and on the web within one sync · timeline shows calls, visits, nudges, payments, PTPs
+> **Derived by AI on 2026-12-05 from the decided rules; accepted when the note was locked on 2026-12-05.** Each line checks the proposed rules in §3 and changes when they change. The ID (`R05-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
-_To research._
+1. **R05-AC1** (Live) The worklist shows all and only the agent's in-scope cases in one list, in the same order as the manager's queue, with promises due today and promises broken since the last sync on top and not-yet-visitable cases at the bottom with their chip (R05-BR1, R05-BR3).
+2. **R05-AC2** (Test) Each row shows the fields in R05-BR2, and no response the app receives contains a raw phone number (R05-BR2, [[R17 Role Permissions|R17]]-BR2).
+3. **R05-AC3** (Live) The case screen shows amounts split into principal, interest and penal charges, the score with three reasons, the full timeline newest first, and the agent's ID card and authorisation letter one tap away (R05-BR4).
+4. **R05-AC4** (Test) Every forbidden action in R05-BR6 is absent from the app, and the server refuses it when called directly (R05-BR6).
+5. **R05-AC5** (Test) An outcome uses only the R05-BR7 codes; a result is accepted only when the borrower or guarantor was reached; `PROMISED`, `PAID_NOW`, `CLAIMS_PAID` and `DISPUTE` open their forms (R05-BR7).
+6. **R05-AC6** (Live) Switching the app to Hindi or Marathi changes all app text (R05-BR8).
 
 ## 11. Open questions
 
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
-- [ ] What does one worklist row show, and how is the list ordered?
-  - **Proposal:** R05-BR1, R05-BR2, R05-BR3.
-- [ ] What can an agent do on a case, and what is forbidden?
-  - **Proposal:** R05-BR4, R05-BR5, R05-BR6.
-- [ ] Which call and visit outcome codes exist?
-  - **Proposal:** R05-BR7.
+- [x] What does one worklist row show, and how is the list ordered?
+  - **Decided 2026-12-05:** accepted as proposed: R05-BR1, R05-BR2, R05-BR3.
+- [x] What can an agent do on a case, and what is forbidden?
+  - **Decided 2026-12-05:** accepted as proposed: R05-BR4, R05-BR5, R05-BR6.
+- [x] Which call and visit outcome codes exist?
+  - **Decided 2026-12-05:** accepted as proposed: R05-BR7.
 
 Vault-wide questions live in [[Open Questions]].
 

@@ -154,10 +154,15 @@ _What this needs from other requirements, and what needs this._
 
 _What a judge can see that proves it works. Each line must be testable._
 
-- Draft from F8: A cap or window breach is blocked with a reason · each channel can be toggled · [[G7 Rules That Protect Borrowers#Grievance Redressal and GRO|grievance]] footer present
-- Draft from F15: An out-of-window action is blocked online and flagged on sync if done offline · the evidence pack lists every contact with its check result
+> **Proposed by AI on 2026-12-05 (input to [[PRD]] and [[Traceability Matrix]]), not decided.** Each line checks the proposed rules in §3 and changes when they change. The ID (`R08-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
-_To research._
+1. **R08-AC1** (Live) A nudge reaches a team phone with a payment link and the grievance footer, in the borrower's language (R08-BR5, R08-BR8).
+2. **R08-AC2** (Live) After the window end time is edited to before now, a manual send is blocked with the rule ID, and a scheduled step is `DEFERRED` to the next opening (R08-BR3).
+3. **R08-AC3** (Test) The message that would pass the per-borrower daily or weekly cap, counted across all loans and channels, is blocked; blocked attempts do not count toward the cap (R08-BR2, [[R15 Audit and Compliance|R15]]-BR5).
+4. **R08-AC4** (Test) With a channel switched off or failing, the same step goes to the next allowed channel and is never sent on two (R08-BR1).
+5. **R08-AC5** (Test) Each stop condition in R08-BR6 is checked at send time: a payment confirmed after a step was scheduled stops that step (R08-BR6).
+6. **R08-AC6** (Test) Under simulated time, the day 0, 3, 7 and 14 steps and `PTP_DUE` fire as R08-BR4 says, and day 14 with no payment and no promise moves the case to `FIELD` (R08-BR4).
+7. **R08-AC7** (Live) A message to a synthetic borrower off the allow-list is recorded as `SIMULATED` in the labelled demo inbox and not sent (R08-BR8).
 
 ## 11. Open questions
 

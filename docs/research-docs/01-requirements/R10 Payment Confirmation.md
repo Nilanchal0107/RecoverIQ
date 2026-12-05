@@ -2,7 +2,7 @@
 type: requirement
 id: R10
 priority: must
-status: researching
+status: locked
 owner: AI
 updated: 2026-12-05
 tags: [requirement]
@@ -35,7 +35,7 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R10-BR1`, `R10-BR2`, … One rule per line, with exact values._
 
-> **Proposed by AI on 2026-12-05 (wave 3), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+> **Decided by the owner on 2026-12-05 (wave 3 grilling sitting, [[Decision Log]]).** Every rule below was accepted as written. Numbers marked "a starting point, not sourced" are now decisions; field interviews (`OQ-06`) may revise them through the change process in [[Conventions]] §4.
 
 1. **R10-BR1 What changes state.** Only three things: the Razorpay webhook `payment_link.paid` (or `payment_link.partially_paid`, handled the same way though R09-BR2 avoids it); the reconciliation poller finding a payment the webhook missed (R10-BR4); an L2 manager's cash deposit confirmation (R10-BR5). Each creates one `CONFIRMED` payment and, in the same transaction: ledger post, lower overdue amount, case status per [[R21 Shared Case Record|R21]]-BR2/BR3, promise update ([[R11 Promise-to-Pay and Escalation|R11]]-BR3), final receipt queued ([[R09 Payment Collection and Receipt|R9]]-BR5), nudges stopped ([[R08 Digital Nudges|R8]], [[Differentiator Register#D2 Payment Truth|D2]]), audit event ([[R15 Audit and Compliance|R15]]-BR1). `payment_link.expired` and `payment_link.cancelled` ([[Sources#^src-213|213]]) change only the link. No button marks a case paid.
 2. **R10-BR2 Webhook handling.** Verify `X-Razorpay-Signature` over the raw body before parsing; a bad signature returns `400` with no effect ([[Research Report#^src-47|47]]). Insert `x-razorpay-event-id` into a table with a UNIQUE key and post the payment in the same transaction ([[Sources#^src-179|179]]). Answer `2xx` within 5 s ([[Sources#^src-179|179]]). An event for a link we cannot find yet (it raced the link's own commit) is stored as `UNMATCHED`, answered `2xx`, and matched by the poller.
@@ -47,7 +47,7 @@ _Number each rule `R10-BR1`, `R10-BR2`, … One rule per line, with exact values
    - *L2 and L1:* a pending list: links not yet paid with age, cash awaiting deposit with age (overdue ones first), unmatched webhook events. The case shows the pending amount apart from the overdue amount.
    - *EXEC:* totals only.
    - *Borrower:* the provisional receipt for cash; nudges paused while cash is pending ([[R21 Shared Case Record|R21]]-BR4).
-7. **R10-BR7 Refunds.** Out of v1. A refund after `PAID` is listed as a new open question (§11), because no refund event is among the payment-link webhooks we subscribe to ([[Sources#^src-213|213]]) and [[R21 Shared Case Record|R21]]-BR5 lets no manager action leave `PAID`.
+7. **R10-BR7 Refunds.** Out of v1 (decided 2026-12-05). The app has no refund state and does not subscribe to refund events, because no refund event is among the payment-link webhooks we subscribe to ([[Sources#^src-213|213]]) and [[R21 Shared Case Record|R21]]-BR5 lets no manager action leave `PAID`. A refund is handled in the lender's own books; a borrower who disputes it raises an `AMOUNT_WRONG` dispute ([[R11 Promise-to-Pay and Escalation|R11]]-BR8). Refunds are a Phase 1 item on the scale slide.
 
 ## 4. States and transitions
 
@@ -132,21 +132,28 @@ _What this needs from other requirements, and what needs this._
 
 _What a judge can see that proves it works. Each line must be testable._
 
-- Draft from F10: A duplicate webhook posts once · an invalid signature is rejected · PAID only via webhook or poller
+> **Derived by AI on 2026-12-05 from the decided rules; accepted when the note was locked on 2026-12-05.** Each line checks the proposed rules in §3 and changes when they change. The ID (`R10-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
-_To research._
+1. **R10-AC1** (Live) A Razorpay test payment produces, through the webhook and in one transaction: a `CONFIRMED` payment, case `PAID`, a FINAL receipt queued, nudges stopped and an audit event; `PAID` shows on the web within 5 s (R10-BR1, [[R21 Shared Case Record|R21]]-BR7).
+2. **R10-AC2** (Test) A webhook with a bad signature returns `400` and changes nothing (R10-BR2).
+3. **R10-AC3** (Test) The same event delivered twice, or the same payment seen by both webhook and poller, is posted once (R10-BR3).
+4. **R10-AC4** (Test) With the webhook disabled, the poller posts the missed payment within one 5-minute cycle with source `POLL` (R10-BR4).
+5. **R10-AC5** (Test) No endpoint or screen other than the three paths in R10-BR1 can set `PAID` (R10-BR1).
+6. **R10-AC6** (Live) The L2 manager confirms a cash deposit with a bank reference: the payment becomes `CONFIRMED` and a FINAL receipt is sent; a second confirmation returns `409`; a rejection sets `REJECTED`, resumes nudges and escalates to L1 (R10-BR5).
+7. **R10-AC7** (Test) A link already `paid` ignores a later `expired` or `cancelled`; each role sees the pending view R10-BR6 gives it (R10-BR3, R10-BR6).
 
 ## 11. Open questions
 
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
-- [ ] Which gateway events change case state, and what happens if the confirmation never arrives?
-  - **Proposal:** R10-BR1, R10-BR4.
-- [ ] How is a duplicate or out-of-order event detected?
-  - **Proposal:** R10-BR2, R10-BR3.
-- [ ] What does each role see while a payment is awaiting confirmation?
-  - **Proposal:** R10-BR6.
-- [ ] How is a refund or reversal after `PAID` recorded and verified (Razorpay refund events or API), and who may trigger it? Out of v1 per R10-BR7.
+- [x] Which gateway events change case state, and what happens if the confirmation never arrives?
+  - **Decided 2026-12-05:** accepted as proposed: R10-BR1, R10-BR4.
+- [x] How is a duplicate or out-of-order event detected?
+  - **Decided 2026-12-05:** accepted as proposed: R10-BR2, R10-BR3.
+- [x] What does each role see while a payment is awaiting confirmation?
+  - **Decided 2026-12-05:** accepted as proposed: R10-BR6.
+- [x] How is a refund or reversal after `PAID` recorded and verified (Razorpay refund events or API), and who may trigger it?
+  - **Decided 2026-12-05:** out of v1, see R10-BR7.
 
 Vault-wide questions live in [[Open Questions]].
 

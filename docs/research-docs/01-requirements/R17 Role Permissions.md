@@ -2,7 +2,7 @@
 type: requirement
 id: R17
 priority: must
-status: researching
+status: locked
 owner: AI
 updated: 2026-12-05
 tags: [requirement]
@@ -35,7 +35,7 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R17-BR1`, `R17-BR2`, … One rule per line, with exact values._
 
-> **Proposed by AI on 2026-12-05 (wave 2), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+> **Decided by the owner on 2026-12-05 (wave 2 grilling sitting, [[Decision Log]]).** Every rule below was accepted as written. Numbers marked "a starting point, not sourced" are now decisions; field interviews (`OQ-06`) may revise them through the change process in [[Conventions]] §4.
 
 1. **R17-BR1 Roles.** Four business roles: `AGENT`, `L2`, `L1`, `EXEC`, ranked by a configurable number (default `AGENT 1 < L2 2 < L1 3 < EXEC 4`, [[Assumptions#AS2 Manager seniority|AS2]]). Code checks the rank and the named permission, never the role name, so the opposite answer to `Q5` is a config change.
 2. **R17-BR2 Matrix.** Adopt [[04 API & Data Brief#Auth and roles|04 API & Data Brief › Auth and roles]] as the base, plus:
@@ -48,7 +48,7 @@ _Number each rule `R17-BR1`, `R17-BR2`, … One rule per line, with exact values
 3. **R17-BR3 Data scope.** AGENT: cases with an `ACTIVE` allocation to them, plus read-only copies they hold of cases reassigned while offline ([[R04 Allocation|R4]]-BR13). L2: cases whose pin code belongs to their branch ([[R04 Allocation|R4]]-BR2). L1: every branch under their region. EXEC: the whole lender. No role sees another lender's data. The org tree is Lender → Region → Branch (`E3`).
 4. **R17-BR4 Enforcement.** Every endpoint checks permission and scope on the server; out of scope returns `403` and is not logged as an audit event unless it is an unmask or export attempt ([[R15 Audit and Compliance|R15]]-BR1).
 5. **R17-BR5 Who manages users.** L1 creates, deactivates and edits agents and L2 managers in their region; EXEC does the same for L1 managers. Nobody can grant a role ranked at or above their own. A one-time platform setup account creates each lender's first EXEC user and is then disabled. Every change is an audit event. Reason: least privilege along the [[Assumptions#AS2 Manager seniority|AS2]] hierarchy; no fifth role appears in the demo (the `ADMIN` value in `E4` becomes the setup account only).
-6. **R17-BR6 Sessions.** Web: access token 15 min, refresh 12 h. Agent: OTP only when a device is first registered, then a device PIN; one active device per agent (`E4`); refresh 30 days while the device stays registered, so agents are not logged out mid-shift ([[Field App Review Themes]]). Revoking a device follows the `OQ-17` proposal in [[Integration - Offline Sync#9. Open questions]]. Token lifetimes are a starting point, not sourced.
+6. **R17-BR6 Sessions.** Web: access token 15 min, refresh 12 h. Agent: OTP only when a device is first registered, then a device PIN; one active device per agent (`E4`); refresh 30 days while the device stays registered, so agents are not logged out mid-shift ([[Field App Review Themes]]). Revoking a device follows `OQ-17` (decided in wave 3) in [[Integration - Offline Sync#9. Open questions]]. Token lifetimes are a starting point, not sourced.
 
 ## 4. States and transitions
 
@@ -127,21 +127,25 @@ _What this needs from other requirements, and what needs this._
 
 _What a judge can see that proves it works. Each line must be testable._
 
-- Draft from F12: Each role sees only its scope · metrics match fixtures
-- Draft from F17: An agent never receives a raw phone number · unmasking creates an audit event · retention jobs run
+> **Derived by AI on 2026-12-05 from the decided rules; accepted when the note was locked on 2026-12-05.** (Input to [[PRD]] and [[Traceability Matrix]].) Each line checks the proposed rules in §3 and changes when they change. The ID (`R17-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
-_To research._
+1. **R17-AC1** (Test) For every role and every operation in the matrix, the server allows or returns `403` exactly as the matrix says (one generated test per cell) (R17-BR2, R17-BR4).
+2. **R17-AC2** (Test) Data scope holds: an agent sees only active allocations and their read-only copies, L2 their branch, L1 their region, the Executive the lender, and nobody another lender (R17-BR3).
+3. **R17-AC3** (Test) Swapping the rank numbers of L1 and L2 in configuration swaps their powers with no code change (R17-BR1).
+4. **R17-AC4** (Test) Nobody can grant a role at or above their own; the setup account is disabled after it creates the first Executive; every user change is an audit event (R17-BR5).
+5. **R17-AC5** (Live) An agent logs in by OTP once, then by PIN; logging in on a second phone revokes the first; a registered phone is not logged out for 30 days (R17-BR6).
+6. **R17-AC6** (Test) The Executive role has no write action anywhere (R17-BR2).
 
 ## 11. Open questions
 
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
-- [ ] What can each of the four roles see and do (the full matrix)?
-  - **Proposal:** R17-BR1, R17-BR2, R17-BR4, R17-BR6.
-- [ ] What data scope does each role have (own cases, branch, region, all)?
-  - **Proposal:** R17-BR3.
-- [ ] Who creates users and changes roles?
-  - **Proposal:** R17-BR5.
+- [x] What can each of the four roles see and do (the full matrix)?
+  - **Decided 2026-12-05:** accepted as proposed. R17-BR1, R17-BR2, R17-BR4, R17-BR6.
+- [x] What data scope does each role have (own cases, branch, region, all)?
+  - **Decided 2026-12-05:** accepted as proposed. R17-BR3.
+- [x] Who creates users and changes roles?
+  - **Decided 2026-12-05:** accepted as proposed. R17-BR5.
 
 Vault-wide questions live in [[Open Questions]].
 

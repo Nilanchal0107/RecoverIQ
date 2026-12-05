@@ -2,7 +2,7 @@
 type: requirement
 id: R06
 priority: must
-status: researching
+status: locked
 owner: AI
 updated: 2026-12-05
 tags: [requirement]
@@ -33,7 +33,7 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R06-BR1`, `R06-BR2`, … One rule per line, with exact values._
 
-> **Proposed by AI on 2026-12-05 (wave 3), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+> **Decided by the owner on 2026-12-05 (wave 3 grilling sitting, [[Decision Log]]).** Every rule below was accepted as written. Numbers marked "a starting point, not sourced" are now decisions; field interviews (`OQ-06`) may revise them through the change process in [[Conventions]] §4.
 
 1. **R06-BR1 Capture.** On "Check in" the app asks for one fresh fix with `getCurrentPositionAsync` at high accuracy, using foreground location permission only; there is no background tracking ([[Sources#^src-208|208]], [[Compliance Rules Register#CR-20 Digital-lending pre-contact agent disclosure and data minimisation|CR-20]]). It stores `lat`, `lng`, `accuracy_m`, `gps_time` (the fix's own timestamp), `device_time`, uptime since boot, `fix_source` and `mocked` ([[Sources#^src-208|208]]). The fix is awaited for at most **20 s** (a starting point, not sourced).
 2. **R06-BR2 Accuracy bands.** `accuracy_m` is the radius within which the true position lies with 68 % confidence ([[Sources#^src-209|209]]). Bands: `GOOD` ≤ 50 m, `WEAK` 51–200 m, `POOR` > 200 m (a starting point, not sourced). A weak or poor fix never blocks the check-in; it is a warning ([[R15 Audit and Compliance|R15]]-BR7).
@@ -126,22 +126,27 @@ _What this needs from other requirements, and what needs this._
 
 _What a judge can see that proves it works. Each line must be testable._
 
-- Draft from F6: Check-in stores lat/long/accuracy/time · above the threshold → flagged on the manager view
+> **Derived by AI on 2026-12-05 from the decided rules; accepted when the note was locked on 2026-12-05.** Each line checks the proposed rules in §3 and changes when they change. The ID (`R06-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
-_To research._
+1. **R06-AC1** (Live) A check-in stores `lat`, `lng`, `accuracy_m`, `gps_time`, `device_time`, uptime, `fix_source` and `mocked`; the app holds foreground location permission only and never asks for background location (R06-BR1).
+2. **R06-AC2** (Test) With no fix in 20 s, a last-known fix at most 10 min old is used (`LAST_KNOWN`); with none, the visit is saved with `fix_source = NONE` and flagged; a check-in is never blocked for lack of GPS (R06-BR3).
+3. **R06-AC3** (Test) A visit is flagged `FAR` when distance minus accuracy exceeds 5 km, `MOCK_LOCATION` when the fix is mocked, and `CLOCK_MISMATCH` when GPS and device time differ by more than 5 min (R06-BR4 to R06-BR6).
+4. **R06-AC4** (Live) A flagged visit appears in the L2 review queue with map pin, pin-code centroid, distance, accuracy band and captured and received times; the manager marks it `ACCEPTED` or `QUERIED` with a note (R06-BR9).
+5. **R06-AC5** (Test) A double tap creates one visit; a second check-in by the same agent on the same case within 15 min is refused (R06-BR8).
+6. **R06-AC6** (Test) A first visit before "visitable from" is refused; the contact window is checked against `gps_time` on the phone and again on sync (R06-BR6, R06-BR7).
 
 ## 11. Open questions
 
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
-- [ ] What GPS accuracy is acceptable, and what happens when no fix is available?
-  - **Proposal:** R06-BR1 to R06-BR3.
-- [ ] How far from the borrower's location counts as suspicious when we only hold a pin code?
-  - **Proposal:** R06-BR5.
-- [ ] What does a manager see in order to verify a visit?
-  - **Proposal:** R06-BR9.
-- [ ] Does R6 v1 enforce the [[Compliance Rules Register#CR-14 Microfinance designated-place collection|CR-14]] microfinance two-missed-meetings gate before allowing home check-ins (`OQ-16` in [[Open Questions]])?
-  - **Proposal:** yes, R06-BR7, following the single `OQ-16` proposal in [[R15 Audit and Compliance#11. Open questions|R15 §11]] (R15-BR6, R15-BR10).
+- [x] What GPS accuracy is acceptable, and what happens when no fix is available?
+  - **Decided 2026-12-05:** accepted as proposed: R06-BR1 to R06-BR3.
+- [x] How far from the borrower's location counts as suspicious when we only hold a pin code?
+  - **Decided 2026-12-05:** accepted as proposed: R06-BR5.
+- [x] What does a manager see in order to verify a visit?
+  - **Decided 2026-12-05:** accepted as proposed: R06-BR9.
+- [x] Does R6 v1 enforce the [[Compliance Rules Register#CR-14 Microfinance designated-place collection|CR-14]] microfinance two-missed-meetings gate before allowing home check-ins (`OQ-16` in [[Open Questions]])?
+  - **Decided 2026-12-05 (wave 2, `OQ-16`):** yes, R06-BR7, following the `OQ-16` answer in [[R15 Audit and Compliance#11. Open questions|R15 §11]] (R15-BR6, R15-BR10).
 
 Vault-wide questions live in [[Open Questions]].
 

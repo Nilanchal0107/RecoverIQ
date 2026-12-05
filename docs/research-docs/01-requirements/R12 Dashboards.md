@@ -132,9 +132,12 @@ _What this needs from other requirements, and what needs this._
 
 _What a judge can see that proves it works. Each line must be testable._
 
-- Draft from F12: Each role sees only its scope · metrics match fixtures
+> **Proposed by AI on 2026-12-05 (input to [[PRD]] and [[Traceability Matrix]]), not decided.** Each line checks the proposed rules in §3 and changes when they change. The ID (`R12-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
-_To research._
+1. **R12-AC1** (Test) On fixture data each metric equals the value worked out by hand from [[Collections Metrics]], counting only `CONFIRMED` payments (R12-BR1). Cost per recovery waits on `OQ-09`.
+2. **R12-AC2** (Live) L2 sees only their branch, L1 their region broken down by branch, and the Executive the whole lender by region and portfolio with branch counts instead of pins; an out-of-scope filter returns `403` (R12-BR2).
+3. **R12-AC3** (Live) A synced check-in appears on the live map within 5 s; period metrics show "as of hh:mm" and refresh every 5 minutes and on "refresh" (R12-BR3).
+4. **R12-AC4** (Live) Every number opens the cases or events behind it, and the demo tenant shows the "Synthetic data" banner on every dashboard (R12-BR4).
 
 ## 11. Open questions
 

@@ -119,9 +119,13 @@ _What this needs from other requirements, and what needs this._
 
 _What a judge can see that proves it works. Each line must be testable._
 
-- Draft from F3: Above threshold → Field; below → Digital · an override creates an audit event
+> **Proposed by AI on 2026-12-05 (input to [[PRD]] and [[Traceability Matrix]]), not decided.** Each line checks the proposed rules in §3 and changes when they change. The ID (`R03-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
-_To research._
+1. **R03-AC1** (Live) After scoring, a case is on `FIELD` if its band is High, its bucket is NPA or its `default_flag` is set, and on `DIGITAL` otherwise; a fixture covers each condition (R03-BR2).
+2. **R03-AC2** (Test) A `DIGITAL` case moves to `FIELD` after 14 days with no confirmed payment and no open promise, after a second broken promise, or when opted out of every channel; a `FIELD` case never moves to `DIGITAL` without an override (R03-BR3).
+3. **R03-AC3** (Live) An L2 or L1 override needs a reason code, pins the track for 30 days with "pinned by … until …", suspends automatic moves and writes an audit event; a stale `version` returns `409` (R03-BR4).
+4. **R03-AC4** (Test) Only an L1 manager can change the threshold; each change creates a new rule version and an audit event (R03-BR2).
+5. **R03-AC5** (Test) `PAID` and `CLOSED` cases leave both tracks; a `DISPUTED` case keeps its track (R03-BR5).
 
 ## 11. Open questions
 

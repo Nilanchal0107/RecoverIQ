@@ -45,10 +45,12 @@ _The requirements and features that together deliver this quality._
 
 _What is shown live, what is shown on a slide._
 
-- Draft from F2: Every case has a score + ≥ 1 reason · the queue is sorted by score · the score updates on case events
-- Draft from F14: No model or weight change goes live without approval · the hold-out is excluded from treatment · the proposal shows its reasons
+> **Proposed by AI on 2026-12-05 (input to [[PRD]] and [[Traceability Matrix]]), not decided.** Each line checks the proposed rules in §5 and changes when they change. The ID (`R24-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
-_To research._
+1. **R24-AC1** (Live) Every AI output carries an "AI" chip with model name and version; a rule-based output says "rules" (R24-BR2).
+2. **R24-AC2** (Test) With the AI worker stopped, each fallback in the R24-BR1 table keeps its step working (R24-BR1).
+3. **R24-AC3** (Test) Track choice, allocation and the default rule use no model (R24-BR1).
+4. **R24-AC4** (Slide) Every AI claim on a slide is in the R24-BR3 table with its evidence; none is made before its evidence exists (R24-BR3).
 
 ## 5. Approach
 

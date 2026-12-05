@@ -124,9 +124,14 @@ _What this needs from other requirements, and what needs this._
 
 _What a judge can see that proves it works. Each line must be testable._
 
-- Draft from F13: Every rank links to the confirmed events behind it · no manual rank edits possible
+> **Proposed by AI on 2026-12-05 (input to [[PRD]] and [[Traceability Matrix]]), not decided.** Each line checks the proposed rules in §3 and changes when they change. The ID (`R13-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
-_To research._
+1. **R13-AC1** (Test) On fixtures, each agent's fair score equals the R13-BR1 formula worked by hand, with difficulty weights, penalties and the floor of 0 (R13-BR1).
+2. **R13-AC2** (Test) Only `CONFIRMED` payments count, credited to the agent who held the active allocation when the payment started; a self-cure payment is credited to nobody (R13-BR2).
+3. **R13-AC3** (Live) Every row opens the payments and penalties behind it with each event's audit hash, and the screen shows the weights version used (R13-BR5).
+4. **R13-AC4** (Test) No endpoint writes a rank or score, and the same data with the same weights version always gives the same board (R13-BR5).
+5. **R13-AC5** (Live) An agent sees their own fair score, rank ("4 of 9"), trend and the spread of scores, but no other agent's name; managers see names (R13-BR4).
+6. **R13-AC6** (Test) An agent with fewer than 5 cases in the period is listed as "not ranked" (R13-BR3).
 
 ## 11. Open questions
 

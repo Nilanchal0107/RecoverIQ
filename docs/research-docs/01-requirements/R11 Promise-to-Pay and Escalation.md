@@ -2,7 +2,7 @@
 type: requirement
 id: R11
 priority: must
-status: researching
+status: locked
 owner: AI
 updated: 2026-12-05
 tags: [requirement]
@@ -35,7 +35,7 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R11-BR1`, `R11-BR2`, … One rule per line, with exact values._
 
-> **Proposed by AI on 2026-12-05 (wave 3), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+> **Decided by the owner on 2026-12-05 (wave 3 grilling sitting, [[Decision Log]]).** Every rule below was accepted as written. Numbers marked "a starting point, not sourced" are now decisions; field interviews (`OQ-06`) may revise them through the change process in [[Conventions]] §4.
 
 1. **R11-BR1 Recording a promise.** Amount from ₹1 up to the overdue amount; due date from today to **30 days** ahead (a starting point, not sourced); the borrower's words optional. One open promise per case: a new one cancels the open one (`CANCELLED`, reason "replaced").
 2. **R11-BR2 What counts.** Only `CONFIRMED` payments ([[R10 Payment Confirmation|R10]]-BR1) made between the promise's creation and its deadline (due date + grace). Grace: until **23:59 India time of the day after the due date** (a starting point, not sourced). A provisional cash payment does not count yet, but while one is pending the promise is not judged ([[R10 Payment Confirmation|R10]]-BR5): it waits for the deposit, so nobody is escalated for an unconfirmed payment (§5).
@@ -137,20 +137,25 @@ _What this needs from other requirements, and what needs this._
 
 _What a judge can see that proves it works. Each line must be testable._
 
-- Draft from F11: A missed PTP becomes Broken and is escalated · a dispute is routed to its owner and pauses nudges
+> **Derived by AI on 2026-12-05 from the decided rules; accepted when the note was locked on 2026-12-05.** Each line checks the proposed rules in §3 and changes when they change. The ID (`R11-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
-_To research._
+1. **R11-AC1** (Test) A promise is accepted only for ₹1 up to the overdue amount and a due date from today to 30 days ahead; a new promise cancels the open one with reason "replaced" (R11-BR1).
+2. **R11-AC2** (Live) Under simulated time, an unpaid promise past its due date plus grace becomes `BROKEN`, the case returns to `IN_PROGRESS`, and the agent gets a call task due in 1 day (R11-BR3 to R11-BR5).
+3. **R11-AC3** (Test) Confirmed payments reaching 99 % of the promise make it `KEPT` at once; some but less makes it `PARTIALLY_KEPT` at the deadline; pending cash holds judgement until the deposit is decided (R11-BR2, R11-BR3).
+4. **R11-AC4** (Test) A second broken promise within 60 days escalates to the L2 manager; an escalation not actioned in 3 days moves to the L1 manager (R11-BR5, R11-BR6).
+5. **R11-AC5** (Live) A dispute goes to the owner for its type, the case becomes `DISPUTED` and nudges stop; for `AGENT_CONDUCT` the case's agent cannot contact the borrower; resolving it restores the earlier status (R11-BR7, R11-BR8).
+6. **R11-AC6** (Test) A dispute open more than 7 days escalates one level (R11-BR8).
 
 ## 11. Open questions
 
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
-- [ ] What makes a promise kept, partially kept or broken (grace period, amount tolerance)?
-  - **Proposal:** R11-BR2, R11-BR3.
-- [ ] What is the next action after a broken promise, and when does it escalate, and to whom?
-  - **Proposal:** R11-BR5, R11-BR6.
-- [ ] Which dispute types exist, and who owns each?
-  - **Proposal:** R11-BR7, R11-BR8.
+- [x] What makes a promise kept, partially kept or broken (grace period, amount tolerance)?
+  - **Decided 2026-12-05:** accepted as proposed: R11-BR2, R11-BR3.
+- [x] What is the next action after a broken promise, and when does it escalate, and to whom?
+  - **Decided 2026-12-05:** accepted as proposed: R11-BR5, R11-BR6.
+- [x] Which dispute types exist, and who owns each?
+  - **Decided 2026-12-05:** accepted as proposed: R11-BR7, R11-BR8.
 
 Vault-wide questions live in [[Open Questions]].
 

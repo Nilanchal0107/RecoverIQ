@@ -2,7 +2,7 @@
 type: requirement
 id: R15
 priority: must
-status: researching
+status: locked
 owner: AI
 updated: 2026-12-05
 tags: [requirement]
@@ -33,7 +33,7 @@ _Who uses it, what starts it, what goes in, what comes out._
 
 _Number each rule `R15-BR1`, `R15-BR2`, … One rule per line, with exact values._
 
-> **Proposed by AI on 2026-12-05 (wave 2), not decided.** These answer the questions in §11. The owner accepts, changes or rejects each one; then the question is ticked and a line goes into [[Decision Log]]. Do not build from them before that ([[Technical Research Plan#Method|method]]).
+> **Decided by the owner on 2026-12-05 (wave 2 grilling sitting, [[Decision Log]]).** Every rule below was accepted as written. Numbers marked "a starting point, not sourced" are now decisions; field interviews (`OQ-06`) may revise them through the change process in [[Conventions]] §4.
 
 **What is logged**
 
@@ -171,24 +171,29 @@ _What this needs from other requirements, and what needs this._
 
 _What a judge can see that proves it works. Each line must be testable._
 
-- Draft from F15: An out-of-window action is blocked online and flagged on sync if done offline · the evidence pack lists every contact with its check result
-- Draft from F16: Tampering with a row breaks verification · a purge keeps the chain valid
-- Draft from F21: Agent never sees the number · recording exists for each bridged call in the demo · **TBD — owner decision needed (S2)**
+> **Derived by AI on 2026-12-05 from the decided rules; accepted when the note was locked on 2026-12-05.** (Input to [[PRD]] and [[Traceability Matrix]].) Each line checks the proposed rules in §3 and changes when they change. The ID (`R15-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
-_To research._
+1. **R15-AC1** (Live) Each hard block in R15-BR5 is refused online with the rule ID shown; in the demo, editing the window end time blocks the next nudge (R15-BR5).
+2. **R15-AC2** (Live) The same blocked action done offline is accepted on sync as `FLAGGED_VIOLATION` and escalated to the L2 manager (R15-BR5).
+3. **R15-AC3** (Test) Every action listed in R15-BR1 writes exactly one audit event with the fields in R15-BR2, and no payload contains raw personal data (R15-BR1, R15-BR2).
+4. **R15-AC4** (Live) Editing one audit row in the database makes "Verify chain" fail at that row's `seq`; a retention purge leaves the chain valid (R15-BR3, R15-BR4).
+5. **R15-AC5** (Test) The application's database user cannot update or delete audit rows (R15-BR4).
+6. **R15-AC6** (Live) The evidence pack for a case, as PDF and JSON, holds every item in R15-BR8 and its chain check passes; an agent cannot export one; each export is itself an audit event (R15-BR8, R15-BR9).
+7. **R15-AC7** (Test) For a microfinance case, a home visit is refused until 2 missed meetings are recorded; each warning in R15-BR7 is shown and logged without blocking (R15-BR6, R15-BR7).
+8. **R15-AC8** (Test) Every bridged call goes through the bridge with the recording notice and stores `retain_until`; the agent never sees the number. **Waits on `S2`** (bridge scope) in [[Open Questions]] (R15-BR5).
 
 ## 11. Open questions
 
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
-- [ ] Which actions are logged, and what does each log entry contain?
-  - **Proposal:** R15-BR1 to R15-BR4.
-- [ ] Which rules are hard blocks and which are warnings?
-  - **Proposal:** R15-BR5 to R15-BR7.
-- [ ] What goes into an evidence pack, and who may export it?
-  - **Proposal:** R15-BR8, R15-BR9.
-- [ ] Which candidate research additions (CR-13 7-day agency list export, CR-14 MFI designated-place miss tracking, CR-18 state coercive overlays) belong in R15 v1 vs later rollout?
-  - **Proposal:** R15-BR10 (answers `OQ-16` for [[R04 Allocation|R4]] too).
+- [x] Which actions are logged, and what does each log entry contain?
+  - **Decided 2026-12-05:** accepted as proposed. R15-BR1 to R15-BR4.
+- [x] Which rules are hard blocks and which are warnings?
+  - **Decided 2026-12-05:** accepted as proposed. R15-BR5 to R15-BR7.
+- [x] What goes into an evidence pack, and who may export it?
+  - **Decided 2026-12-05:** accepted as proposed. R15-BR8, R15-BR9.
+- [x] Which candidate research additions (CR-13 7-day agency list export, CR-14 MFI designated-place miss tracking, CR-18 state coercive overlays) belong in R15 v1 vs later rollout?
+  - **Decided 2026-12-05:** accepted as proposed. R15-BR10 (answers `OQ-16` for [[R04 Allocation|R4]] too).
 
 Vault-wide questions live in [[Open Questions]].
 

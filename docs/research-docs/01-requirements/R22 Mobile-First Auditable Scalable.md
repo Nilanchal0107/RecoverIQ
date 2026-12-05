@@ -44,12 +44,13 @@ _The requirements and features that together deliver this quality._
 
 _What is shown live, what is shown on a slide._
 
-- Draft from F1: Re-importing the same file creates 0 new cases · DPD correct against fixtures · rejected rows reported
-- Draft from F15: An out-of-window action is blocked online and flagged on sync if done offline · the evidence pack lists every contact with its check result
-- Draft from F16: Tampering with a row breaks verification · a purge keeps the chain valid
-- Draft from F22: A second portfolio is added by configuration only
+> **Proposed by AI on 2026-12-05 (input to [[PRD]] and [[Traceability Matrix]]), not decided.** Each line checks the proposed rules in §5 and changes when they change. The ID (`R22-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
-_To research._
+1. **R22-AC1** (Test) With 50,000 synthetic cases on the Azure VM, the queue loads in under 2 s at p95 (R22-BR1).
+2. **R22-AC2** (Live) A second portfolio is added by configuration only (rule rows, no code change and no deploy), and its cases follow its own contact window (R22-BR2, R22-BR3).
+3. **R22-AC3** (Test) An empty second lender sees none of the first lender's data through any endpoint (R22-BR3).
+4. **R22-AC4** (Live) The demo path's agent steps run on the team's lowest-spec Android phone ([[R05 Agent Mobile App|R5]], [[R07 Offline Capability|R7]]).
+5. **R22-AC5** (Slide) The slide-only items in R22-BR3 are shown as the scale plan, not as built.
 
 ## 5. Approach
 

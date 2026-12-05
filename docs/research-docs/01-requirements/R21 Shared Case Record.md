@@ -2,7 +2,7 @@
 type: quality-requirement
 id: R21
 priority: must
-status: researching
+status: locked
 owner: AI
 updated: 2026-12-05
 tags: [requirement]
@@ -42,10 +42,15 @@ _The requirements and features that together deliver this quality._
 
 _What is shown live, what is shown on a slide._
 
-- Draft from F5: Same status in the app and on the web within one sync · timeline shows calls, visits, nudges, payments, PTPs
-- Draft from F7: Airplane-mode actions sync with no duplicates after reconnect · retrying a push doesn't duplicate · a reassigned case becomes read-only
+> **Derived by AI on 2026-12-05 from the decided rules; accepted when the note was locked on 2026-12-05.** (Input to [[PRD]] and [[Traceability Matrix]].) Each line checks the proposed rules in §5 and changes when they change. The ID (`R21-AC1` …) is proposed as the test ID in [[Test Plan]] and [[Traceability Matrix]]. **Live**: shown in the demo; **Test**: automated test; **Slide**: shown as evidence, not run. These replace the draft lines copied from [[01 Product Brief]].
 
-_To research._
+1. **R21-AC1** (Live) A payment confirmed while a manager has the case open changes its status on the web within 2 s of commit, without reload; webhook to `PAID` takes under 5 s end to end (R21-BR7).
+2. **R21-AC2** (Live) The agent app shows the same status after its next pull: on open, on reconnect, after a push, every 60 s while online, and on pull-to-refresh (R21-BR8).
+3. **R21-AC3** (Test) Each transition in R21-BR2 happens only by its listed cause and actor; no endpoint sets status directly (R21-BR1, R21-BR2).
+4. **R21-AC4** (Test) A `PAID` or `CLOSED` case cannot be left by any user action (R21-BR5).
+5. **R21-AC5** (Test) Re-importing a `PAID` account that is overdue again reopens the same case as `OPEN` with its history; a second case is never created (R21-BR6).
+6. **R21-AC6** (Test) A manager write with a stale `version` returns `409`; a system transition bumps the version, so a pending manager edit then gets `409` (R21-BR9, R21-BR10).
+7. **R21-AC7** (Test) A promise pushed from the phone after the case became `PAID` is stored on the timeline and the status stays `PAID` (R21-BR11).
 
 ## 5. Approach
 
@@ -57,7 +62,7 @@ One `case` row is the truth; status changes only through server commands; app an
 
 **In the demo:** Real
 
-**Proposed rules (AI, 2026-12-05, wave 2; not decided).** They answer §6. The owner accepts, changes or rejects each; do not build from them before that ([[Technical Research Plan#Method|method]]).
+**Decided by the owner on 2026-12-05 (wave 2 grilling sitting, [[Decision Log]]).** Every rule below was accepted as written. Numbers marked "a starting point, not sourced" are now decisions; field interviews (`OQ-06`) may revise them through the change process in [[Conventions]] §4.
 
 *Statuses and who changes them*
 
@@ -106,12 +111,12 @@ One `case` row is the truth; status changes only through server commands; app an
 
 _Anything unanswered. Tick when answered and move the answer into the section above._
 
-- [ ] What are the case statuses, and who or what may change each?
-  - **Proposal:** R21-BR1 to R21-BR6 (§5).
-- [ ] How quickly must a change appear in other sessions?
-  - **Proposal:** R21-BR7, R21-BR8 and option 1 (§5).
-- [ ] What happens when two people act on the same case at once?
-  - **Proposal:** R21-BR9 to R21-BR11 (§5).
+- [x] What are the case statuses, and who or what may change each?
+  - **Decided 2026-12-05:** accepted as proposed. R21-BR1 to R21-BR6 (§5).
+- [x] How quickly must a change appear in other sessions?
+  - **Decided 2026-12-05:** accepted as proposed. R21-BR7, R21-BR8 and option 1 (§5).
+- [x] What happens when two people act on the same case at once?
+  - **Decided 2026-12-05:** accepted as proposed. R21-BR9 to R21-BR11 (§5).
 
 Vault-wide questions live in [[Open Questions]].
 
