@@ -22,7 +22,7 @@ Template asks: (a) business model: value proposition, target customers, revenue 
 | Block | Content |
 |---|---|
 | Value proposition | One scored queue, an offline field app, gateway-confirmed payments and an RBI evidence pack per case |
-| Target customers | Middle- and base-layer NBFCs (656 middle layer [[Research Report#^src-74\|74]]) and urban co-operative banks (1,457 in India at Mar 2025, 458 in Maharashtra; RBI and Lok Sabha data, see [[Sources#^src-169\|169]] and the verification log in [[PP Content Index]]); start in Maharashtra |
+| Target customers | Middle- and base-layer NBFCs (656 middle layer [[Research Report#^src-74\|74]]) and urban co-operative banks (1,457 in India at Mar 2025, 458 in Maharashtra; RBI and Lok Sabha data, see [[Sources#^src-169\|169]] and the verification log in [[PP Content Index]]); start in Maharashtra. Market: India debt-collection software ~USD 190.9 M (2025) [[Research Report#^src-76\|76]] |
 | Revenue | SaaS, per active agent per month. Working price ₹500–1,000 (AS: [[Research Report#9. Business and impact case\|RR §9]], to validate with a pilot) |
 | Costs | One small server per lender; SMS/WhatsApp fees passed through at cost; onboarding and support. No per-call AI bill (self-hosted models) |
 | Year-1 target (SOM) | 5 lenders × 50 agents × ₹750 × 12 = **₹22.5 lakh/year** (all inputs are labelled assumptions) |
@@ -85,4 +85,4 @@ Based on golden path J1 ([[Research Report#7b. Golden path (J1, about 5 minutes,
 - [ ] Price range is an assumption; validate with at least one lender conversation ([[USP Statement]] open questions).
 - [ ] Re-check the competitor Play Store ratings in the week of submission; they change.
 - [ ] Record the video, upload it, and test the link in a private browser window.
-- [ ] The market-size figure (USD 190.9 M) has one paid-analyst source ([[Research Report#^src-76|76]]); leave it off the slide unless cross-checked.
+- [ ] The market-size figure (USD 190.9 M) has one paid-analyst source ([[Research Report#^src-76|76]]); kept on the slide by owner decision (2026-12-04).

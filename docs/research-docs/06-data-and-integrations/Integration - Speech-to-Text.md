@@ -13,8 +13,8 @@ tags: [integration]
 ## 1. Snapshot
 
 - **Need:** Speech-to-text, Indian languages ([[Research Report#7a. Requirements coverage (Prescribed mode)|R20]])
-- **Free primary option:** IndicConformer on the 3050 (FastAPI)
-- **Fallback:** Sarvam credits; Vosk Hindi on the phone for offline drafts
+- **Free primary option:** IndicConformer on CPU in the FastAPI AI worker ([[Decision Log]] 2026-12-04)
+- **Fallback:** faster-whisper on CPU; Sarvam credits (data leaves the device, disclose)
 - **Catch:** Gated Hugging Face model; VRAM fit ⚠ estimate
 - **Evidence:** [[Research Report#^src-56|56]]–[[Research Report#^src-59|59]]
 - **Used by:** [[R20 Borrower Note Capture|R20]]

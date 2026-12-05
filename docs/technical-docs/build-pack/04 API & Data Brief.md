@@ -12,7 +12,7 @@ tags: [hackathon, build-pack, api]
 
 > 📖 New to a finance term? Linked words open the [[Glossary]].
 
-> Spring Boot REST API over MySQL holds the single case record (R21). The React Native app syncs through `/sync/push` and `/sync/pull`. The [[G5 Paying Back#Payment Gateway|Razorpay]] [[G5 Paying Back#Payment Confirmation|webhook]] is the only path to PAID. A FastAPI AI service sits behind the core. Endpoints are **drafts** for the contract author. IDs are shared with docs 01–03.
+> FastAPI REST API over PostgreSQL/PostGIS holds the single case record (R21). The React Native app syncs through `/sync/push` and `/sync/pull`. The [[G5 Paying Back#Payment Gateway|Razorpay]] [[G5 Paying Back#Payment Confirmation|webhook]] is the only path to PAID. An AI worker in the same Python codebase sits behind the core. Endpoints are **drafts** for the contract author. IDs are shared with docs 01–03.
 
 ## Entities (key fields)
 Conventions: `id` UUID (client-generated for mobile-created rows) · `lender_id` on every tenant row · `created_at` / `updated_at` UTC · PII marked 🔒 (AES-GCM, plus a `_bidx` HMAC blind index where lookups are needed).

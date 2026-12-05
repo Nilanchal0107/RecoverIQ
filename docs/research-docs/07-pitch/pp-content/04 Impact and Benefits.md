@@ -29,14 +29,15 @@ Template asks: (a) expected impact on the target audience, (b) social, economic 
 ### Why this matters (sourced numbers, pick 3)
 
 - **13,34,244** complaints to the RBI Ombudsman in FY25; **29.25%** about loans and advances. [[Research Report#^src-13|13]]
-- RBI fined Bajaj Finance **₹2.5 crore** (2021) over recovery-agent harassment [[Research Report#^src-81|81]] and barred Mahindra Finance from using third-party agents (2022) [[Research Report#^src-16|16]].
+- RBI fined Bajaj Finance **₹2.5 crore** (2021) over recovery-agent harassment [[Research Report#^src-81|81]] and RBL **₹2.27 crore** [[Research Report#^src-19|19]], and barred Mahindra Finance from using third-party agents (2022) [[Research Report#^src-16|16]].
+- **61%** of instant-loan-app users report harassment or extortion. [[Sources#^src-162|162]]
 - Microfinance loans 31–180 days overdue rose from **2.1% to 6.4%** of the portfolio between Mar and Dec 2024. [[Research Report#^src-6|6]]
 - About **9,000 NBFCs** in India (656 middle layer); every one is bound by the 1 Jan 2027 rules. [[Research Report#^src-74|74]][[Research Report#^src-75|75]][[Research Report#^src-1|1]]
 
 ### Benefits
 
 - **Social:** less harassment; fair, explainable decisions (location excluded from the model to avoid proxy discrimination, K20); borrower data masked and kept in India. ([[Research Report#7a. Requirements coverage (Prescribed mode)|RR §7a]] R2, R16)
-- **Economic:** low-risk borrowers cure through cheap digital reminders, so field visits go where they matter; fewer disputes; avoided penalties. ([[Research Report#9. Business and impact case|RR §9]])
+- **Economic:** low-risk borrowers cure through cheap digital reminders instead of telecalling at ₹38–62 per contact [[Sources#^src-140|140]], so field visits go where they matter (agency payouts reach 40–60% in late buckets [[Sources#^src-139|139]]); fewer disputes; avoided penalties. ([[Research Report#9. Business and impact case|RR §9]])
 - **Environmental:** fewer wasted field trips because allocation uses road distance and only high-risk cases go to the field; digital receipts instead of paper. *(Our inference from the design; no measured figure. Keep it to one line.)*
 
 ### Scalability: pilot to scale (timeline graphic)

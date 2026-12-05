@@ -22,8 +22,8 @@ Template asks: (a) technical, economic and operational feasibility, (b) challeng
 | Technical | Economic | Operational |
 |---|---|---|
 | All 23 required features mapped to a concrete build; nothing cut ([[Research Report#7a. Requirements coverage (Prescribed mode)\|RR §7a]]) | ₹0 build: open-source stack and free tiers only ([[Decision Log]]) | Starts from a CSV export; no core-banking integration needed on day 1 (R1) |
-| Proven pieces: Razorpay test mode needs no KYC [[Research Report#^src-44\|44]]; IndicConformer covers 22 Indian languages [[Research Report#^src-56\|56]]; Oracle free VM has 2 OCPU / 12 GB RAM [[Research Report#^src-72\|72]] | AI runs on our own open models, so there is no per-call AI bill ([[Research Report#9. Business and impact case\|RR §9]]) | One branch can go live with one Docker Compose stack ([[Research Report#9. Business and impact case\|RR §9]] phase 0) |
-| Team already shipped Spring Boot + MySQL in a past hackathon ([[Research Report#6a. Implementation options for the open decisions\|RR §6a]]) | Production running cost per small lender: one small server plus messaging at cost ([[Research Report#9. Business and impact case\|RR §9]]) | Agent UI in Hindi and Marathi; tested with 3–5 outside users ([[Research Report#7e. Build order (owner plan, everything working before Round 1)\|RR §7e]] week 6) |
+| Proven pieces: Razorpay test mode needs no KYC [[Research Report#^src-44\|44]]; IndicConformer covers 22 Indian languages [[Research Report#^src-56\|56]]; Azure for Students gives credits with no card needed, enough for one small VM | AI runs on our own open models, so there is no per-call AI bill ([[Research Report#9. Business and impact case\|RR §9]]) | One branch can go live with one Docker Compose stack ([[Research Report#9. Business and impact case\|RR §9]] phase 0) |
+| One Python codebase (FastAPI) for API and AI: the stack the team knows best ([[Decision Log]] 2026-12-04) | Production running cost per small lender: one small server plus messaging at cost ([[Research Report#9. Business and impact case\|RR §9]]) | Agent UI in Hindi and Marathi; tested with 3–5 outside users ([[Research Report#7e. Build order (owner plan, everything working before Round 1)\|RR §7e]] week 6) |
 
 ### Risks and how we handle them
 
@@ -34,7 +34,7 @@ Template asks: (a) technical, economic and operational feasibility, (b) challeng
 | WhatsApp policy prohibits debt collection [[Research Report#^src-7\|7]] | Opt-in utility reminder on a test number, per-channel switch, disclosed openly ([[Decision Log]]) |
 | Real SMS needs TRAI DLT registration [[Research Report#^src-12\|12]] | Demo SMS from a team SIM to allow-listed phones; DLT listed as a production step |
 | Payment webhook fails or repeats | Event ID stored once; status poller reconciles; Razorpay disables webhooks after 24 h of failures [[Research Report#^src-83\|83]] (K13) |
-| Two AI models don't fit in a 4 GB GPU together | Sentiment runs as a batch job (K11) |
+| AI runs on laptop CPUs, no GPU | Light models only: speech-to-text runs per note in the background, sentiment as a nightly batch; rules scorecard if the model is down (K11) |
 | No real borrower data | Synthetic, labelled data; model backtested on real Home Credit instalment history [[Research Report#^src-70\|70]]; we claim mechanisms, not results (K5) |
 
 ### Limitations (one line)
@@ -43,7 +43,7 @@ No live lender pilot yet; scores, sentiment and learning-loop outcomes run on sy
 
 ### Resources
 
-3-person team (app, backend, AI) · 1 RTX 3050 laptop · budget Android phones · Oracle free VM · free tiers of Razorpay, Brevo, Meta Cloud API. ([[Brief#Team (this event)|Brief › Team]], [[Research Report#5. Data and APIs|RR §5]])
+4-person team: Nilanchal Jena, Jamil Khan, Mahipal Singh, Neha Bagal · dev laptops (CPU) · budget Android phones · Azure for Students VM · free tiers of Razorpay, Brevo, Meta Cloud API. ([[Decision Log]] 2026-12-04, [[Research Report#5. Data and APIs|RR §5]])
 
 ## Visual
 

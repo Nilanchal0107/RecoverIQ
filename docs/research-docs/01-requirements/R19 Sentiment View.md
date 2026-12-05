@@ -48,7 +48,7 @@ _To research._
 _What can go wrong, and what the system does in each case._
 
 1. **Synthetic sentiment "self-portrait" inventing real-state claims:** If an LLM generates synthetic notes and another LLM scores them, state views invent conclusions about real states (e.g., *"Maharashtra is negative"*); must seed priors from cited CRIF state delinquency data [[Research Report#^src-6|6]], display sample counts `n`, and badge the map `"demo data"` ([[04 Stress Test]] #9 / Quick checks).
-2. **4 GB RTX 3050 VRAM collision with STT:** Gemma 3 4B uses ~3.4 GB VRAM in Ollama [[Research Report#^src-61|61]] and cannot share 4 GB VRAM alongside live IndicConformer STT without OOM/CPU stalls; sentiment must run as a batch job with `keep_alive: 0` or CPU MuRIL ([[04 Stress Test]] #13).
+2. **CPU contention with STT:** AI runs on dev-laptop CPUs only ([[Decision Log]] 2026-12-04), so sentiment must run as a nightly batch and never alongside live IndicConformer STT ([[04 Stress Test]] #13).
 3. **Code-mixed Hinglish and Indic text misclassification:** Borrowers and agents mix Hindi, Marathi, and English scripts; benchmark accuracy must be checked manually rather than assuming zero-shot perfection ([[03 Data and APIs#6. Sentiment (Indian languages / Hinglish)|03 Data and APIs §6]]; [[Research Report#5. Data and APIs|Research Report §5]]).
 4. **Cloud LLM free-tier PII exposure:** Sending unmasked notes to Gemini's free tier leaks borrower context because Google docs state free-tier data is *"Used to improve our products"* [[03 Data and APIs#6. Sentiment (Indian languages / Hinglish)|03 Data and APIs §6]]; PII must stay local or masked ([[04 Stress Test]] #12).
 5. **Small-sample city noise and OSM tile limits:** Cities with only 1–2 notes skew averages unless minimum `n` is displayed or gated (open in §11), and web map tiles must carry OSM attribution without bulk caching [[Research Report#^src-66|66]].
@@ -57,7 +57,7 @@ _What can go wrong, and what the system does in each case._
 
 _Link each rule in the [[Compliance Rules Register]] and say how this function obeys it._
 
-- [[Compliance Rules Register#CR-23 Hackathon originality, IP and third-party attribution|CR-23]]: Requires labelling synthetic sentiment maps honestly as demo data (`S4`), attributing open models (`Gemma 3` / `MuRIL`) and seeded CRIF state sources, and avoiding invented performance claims [[Rules#Terms & Conditions (last updated 20 Oct 2026)|Rules › T&C]][[04 Stress Test]].
+- [[Compliance Rules Register#CR-23 Hackathon originality, IP and third-party attribution|CR-23]]: Requires labelling synthetic sentiment maps honestly as demo data (`S4`), attributing open models (`XLM-RoBERTa` sentiment / `MuRIL`) and seeded CRIF state sources, and avoiding invented performance claims [[Rules#Terms & Conditions (last updated 20 Oct 2026)|Rules › T&C]][[04 Stress Test]].
 
 ## 7. How competitors do it
 
@@ -81,7 +81,7 @@ _What we considered, what we chose, and why._
 
 **Current plan (draft, from [[Research Report#7a. Requirements coverage (Prescribed mode)|Research Report §7a]]):**
 
-Every borrower note, call outcome and nudge reply is labelled −1 / 0 / +1 by the local LLM in a batch job (not alongside speech-to-text, to fit in VRAM) → aggregated per person, city and state → shown on a choropleth map with the reasons behind each label (AS3). The synthetic data generator is seeded from cited state stress figures (e.g. [[G2 Who Lends and Who Sets the Rules#Credit Bureau and Credit Score|CRIF]] [[Research Report#^src-6|6]]), so the map is not a self-portrait of random noise; it is labelled as a demo
+Every borrower note, call outcome and nudge reply is labelled −1 / 0 / +1 by a small multilingual sentiment model (XLM-RoBERTa, Cardiff NLP) on CPU in a nightly batch (not alongside speech-to-text) ([[Decision Log]] 2026-12-04) → aggregated per person, city and state → shown on a choropleth map with the reasons behind each label (AS3). The synthetic data generator is seeded from cited state stress figures (e.g. [[G2 Who Lends and Who Sets the Rules#Credit Bureau and Credit Score|CRIF]] [[Research Report#^src-6|6]]), so the map is not a self-portrait of random noise; it is labelled as a demo
 
 **In the demo:** Real pipeline; synthetic notes (stated)
 
@@ -89,15 +89,18 @@ Every borrower note, call outcome and nudge reply is labelled −1 / 0 / +1 by t
 
 **Options considered:**
 
-1. **Batch local Ollama Gemma 3 4B (`{−1, 0, +1, reason}`) → SQL person/city/state roll-up + Leaflet choropleth:**
-   - *Pros:* ₹0, keeps borrower text off external clouds, produces plain-language reasons alongside scores (`S9`), and supports over 140 languages within 3.4 GB VRAM when run in batch (`keep_alive: 0`) [[Research Report#5. Data and APIs|Research Report §5]][[Research Report#^src-61|61]][[04 Stress Test]].
-   - *Cons:* Slower batch throughput than encoder models and requires careful spot-checking on Hinglish/Indic notes (`03 Technical Brief` AI table).
+1. **Chosen (2026-12-04): batch CPU `XLM-RoBERTa` multilingual sentiment (`cardiffnlp/twitter-xlm-roberta-base-sentiment`, `{−1, 0, +1}` + driver keywords) → SQL person/city/state roll-up + Leaflet choropleth:**
+   - *Pros:* ₹0, ready-made (no labelled dataset needed), small enough for laptop CPUs, three classes map directly to `{−1, 0, +1}`, keeps borrower text off external clouds; trained on tweets in 8 languages including Hindi.
+   - *Cons:* Marathi and Hinglish are zero-shot ⚠, so spot-check ~100 labels by hand; reasons come from driver keywords, not generated text.
 2. **Fine-tuned `MuRIL` (`google/muril-base-cased`) or `IndicBERT v2` classifier:**
    - *Pros:* Apache-2.0 / MIT licence, fast batch and CPU-friendly inference (avoiding GPU contention with STT), and built for 17–23 Indian languages including transliterated Hinglish [[Research Report#^src-60|60]][[03 Data and APIs#6. Sentiment (Indian languages / Hinglish)|03 Data and APIs §6]].
    - *Cons:* No labelled Indic debt-collections sentiment dataset exists off the shelf, requiring bootstrapping labels via Gemma/Qwen first [[03 Data and APIs#6. Sentiment (Indian languages / Hinglish)|03 Data and APIs §6]].
 3. **Cloud LLM free tier (`Gemini` / `Groq`) on masked text:**
-   - *Pros:* Zero local GPU VRAM pressure.
+   - *Pros:* No local compute load.
    - *Cons:* Gemini free-tier inputs are used to improve Google products [[03 Data and APIs#6. Sentiment (Indian languages / Hinglish)|03 Data and APIs §6]], and external transit triggers data-residency concerns (`CR-09`, [[04 Stress Test]] #12).
+4. **Batch local Ollama Gemma 3 4B (`{−1, 0, +1, reason}`)** (the 2026-11-09 choice, dropped):
+   - *Pros:* Plain-language reasons alongside scores (`S9`), 140+ languages [[Research Report#^src-61|61]].
+   - *Cons:* Needs ~3.4 GB of GPU memory; too slow on the laptop CPUs the team now uses ([[Decision Log]] 2026-12-04).
 
 Sources: [[Research Report#5. Data and APIs|Research Report §5]], [[Research Report#7a. Requirements coverage (Prescribed mode)|§7a]], [[03 Data and APIs#6. Sentiment (Indian languages / Hinglish)|03 Data and APIs §6]], [[04 Stress Test]] #9/#13, [[Research Report#^src-60|60]][[Research Report#^src-61|61]].
 

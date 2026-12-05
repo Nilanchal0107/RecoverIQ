@@ -91,10 +91,10 @@ SQLite cache + outbox with client UUIDs and idempotency keys → `/sync/push` (o
 **Options considered:**
 
 1. **Custom `expo-sqlite` cache + visible outbox with transactional `/sync/push` & `/sync/pull`:**
-   - *Pros:* Full control over idempotency keys, partial per-item results (`REJECTED_REASSIGNED`, `FLAGGED_VIOLATION`), separate audio uploads, and visible outbox UI (`D5`) over Spring Boot + MySQL, matching Google's offline-first pattern [[Research Report#6a. Implementation options for the open decisions|Research Report §6a]][[Research Report#^src-62|62]][[Research Report#^src-63|63]].
+   - *Pros:* Full control over idempotency keys, partial per-item results (`REJECTED_REASSIGNED`, `FLAGGED_VIOLATION`), separate audio uploads, and visible outbox UI (`D5`) over FastAPI + PostgreSQL, matching Google's offline-first pattern [[Research Report#6a. Implementation options for the open decisions|Research Report §6a]][[Research Report#^src-62|62]][[Research Report#^src-63|63]].
    - *Cons:* Team owns cursor invalidation, retry backoff, and outbox conflict testing directly.
-2. **PowerSync Open Edition (self-hosted MySQL sync):**
-   - *Pros:* Free self-hosted sync engine with MySQL support that still routes writes through the Spring Boot API [[Research Report#^src-65|65]][[03 Data and APIs#7. Offline-first sync|03 Data and APIs §7]].
+2. **PowerSync Open Edition (self-hosted PostgreSQL sync):**
+   - *Pros:* Free self-hosted sync engine with PostgreSQL support that still routes writes through the FastAPI core [[Research Report#^src-65|65]][[03 Data and APIs#7. Offline-first sync|03 Data and APIs §7]].
    - *Cons:* Adds another runtime container to maintain on the free VM and obscures custom outbox/reassignment semantics [[Research Report#6a. Implementation options for the open decisions|Research Report §6a]].
 3. **WatermelonDB sync adapter vs Realm / Atlas Device Sync:**
    - *Pros:* WatermelonDB defines a clean transactional pull/push sync protocol for React Native [[Research Report#^src-63|63]].

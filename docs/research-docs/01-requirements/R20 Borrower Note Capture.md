@@ -45,7 +45,7 @@ _To research._
 
 _What can go wrong, and what the system does in each case._
 
-1. **4 GB RTX 3050 VRAM contention and unverified `int8` repack:** IndicConformer 600M fp32 encoder takes ~2.4 GB VRAM (plus Gemma 3.4 GB if resident simultaneously) and has no official published VRAM figure (`OQ-02` in [[Open Questions]]), risking OOM or slow CPU fallback during live stage transcription unless sentiment runs batch-only and the int8 ONNX encoder (~0.62 GB, community repack) is benchmarked in week 4 ([[04 Stress Test]] #13; [[Research Report#^src-56|56]]).
+1. **CPU speed and unverified `int8` repack:** IndicConformer 600M now runs on dev-laptop CPUs ([[Decision Log]] 2026-12-04); its CPU speed is unmeasured (`OQ-02` in [[Open Questions]]), risking slow transcription on stage unless notes are transcribed in the background, sentiment runs batch-only, and the int8 ONNX encoder (~0.62 GB, community repack) is benchmarked early ([[04 Stress Test]] #13; [[Research Report#^src-56|56]]).
 2. **Audio blobs stalling `/sync/push` or exceeding payload limits (`413`):** Bundling voice files inside JSON sync blocks fast status updates and trips upload limits (`413 too large`); audio must queue and upload separately (`O31`) with a content-hash idempotency key ([[04 Stress Test]] #14; [[04 API & Data Brief#Operations|04 API & Data Brief › O31]]).
 3. **Cloud STT fallback moving borrower audio outside India (`CR-09`):** Falling back to Groq Whisper or non-resident APIs sends borrower audio off-device/outside India and lacks Odia support in Whisper [[Research Report#^src-57|57]]; any cloud fallback must be disclosed and stripped of PII ([[04 Stress Test]] #12).
 4. **Noisy doorstep speech, code-mixing, and unmeasured WER:** Real Indian borrower notes mix Hindi/Marathi/English under street noise; measuring WER on ~50 real consented voice notes proves baseline accuracy rather than guessing ([[04 Stress Test]] #9; [[Research Report#7a. Requirements coverage (Prescribed mode)|Research Report §7a]]).
@@ -87,9 +87,9 @@ Typed or recorded on the phone (offline-capable; audio queued in the outbox) →
 
 **Options considered:**
 
-1. **Offline audio recording (`expo-audio`) + local FastAPI `IndicConformer 600M` (int8 where verified) on RTX 3050:**
+1. **Offline audio recording (`expo-audio`) + local FastAPI `IndicConformer 600M` (int8 where verified) on CPU in the AI worker** (chosen):
    - *Pros:* MIT licence, covers all 22 scheduled Indian languages including Marathi, Hindi, and Odia [[Research Report#^src-56|56]], runs at ₹0 without sending audio to external clouds, and pairs cleanly with offline outbox upload (`O31`) [[Research Report#5. Data and APIs|Research Report §5]].
-   - *Cons:* Hugging Face model is gated (`T&C 06` attribution needed), and exact 4 GB VRAM headroom / community int8 reliability remain unverified (`OQ-02` in [[Open Questions]]).
+   - *Cons:* Hugging Face model is gated (`T&C 06` attribution needed), and CPU speed / community int8 reliability remain unverified (`OQ-02` in [[Open Questions]]).
 2. **`faster-whisper large-v2/v3 int8` (or Groq Whisper free tier):**
    - *Pros:* Verified ~2.9 GB int8 VRAM footprint on `faster-whisper` [[Research Report#^src-57|57]] and strong English/Hindi code-mix accuracy [[03 Data and APIs#5. Speech-to-text (Indian languages)|03 Data and APIs §5]].
    - *Cons:* Whisper omits Odia (`or`) completely [[03 Data and APIs#5. Speech-to-text (Indian languages)|03 Data and APIs §5]]; Groq sends borrower audio outside India [[04 Stress Test]] #12.

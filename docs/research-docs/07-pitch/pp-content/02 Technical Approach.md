@@ -31,19 +31,19 @@ flowchart LR
   end
   LDB <-->|sync push / pull| API
   D <--> API
-  subgraph Core[Spring Boot core · India region]
+  subgraph Core[FastAPI core · Azure VM, India region]
     API[REST API + role checks] --> CG{Compliance Guard}
     CG --> N[Nudge engine]
     API --> AL[Allocation · OR-Tools]
     API --> PTP[Promise-to-pay + escalation]
     API --> PAY[Payments + webhook]
     API --> AUD[(Hash-chained audit log)]
-    API --> DB[(MySQL · one case record)]
+    API --> DB[(PostgreSQL + PostGIS · one case record)]
   end
   N --> E[Email] & S[SMS] & W[WhatsApp]
   PAY <-->|payment link / signed webhook| RZP[Razorpay]
-  API <--> AI
-  subgraph AI[AI service · FastAPI on RTX 3050]
+  API <-->|job queue| AI
+  subgraph AI[AI worker · same Python codebase, CPU only]
     SC[Risk score + SHAP reasons]
     STT[Indian-language speech-to-text]
     SEN[Sentiment]
@@ -55,17 +55,17 @@ flowchart LR
 | Layer | Technology | Why |
 |---|---|---|
 | Agent app | React Native (Expo), SQLite, expo-location, expo-audio | Real installed Android app with GPS, mic and offline storage; team knows TypeScript |
-| Web | React + Vite, Recharts, Leaflet (OpenStreetMap) | Role-based dashboards and live field map |
-| Core | Spring Boot 3, JPA, Spring Security | Transactions and unique keys give exactly-once payment posting |
-| Database | MySQL 8 | One case record, ledger, audit log |
-| AI | Python FastAPI, LightGBM + SHAP, AI4Bharat IndicConformer, Gemma 3 4B (Ollama) | Explainable scores, 22 Indian languages, runs on our own GPU |
-| Allocation | Google OR-Tools | Real workload balancing with per-agent capacity |
+| Web | React + Vite, Recharts, Leaflet (OpenStreetMap) | Simplest web client for a FastAPI backend; role dashboards and live field map |
+| Core | Python FastAPI (API and AI worker in one codebase) | The team knows it best; one language for API and AI |
+| Database | PostgreSQL + PostGIS | Distance queries for allocation; transactions and unique keys give exactly-once payment posting |
+| AI | LightGBM + SHAP, AI4Bharat IndicConformer, XLM-RoBERTa sentiment (all on CPU) | Explainable scores, 22 Indian languages, no GPU and no per-call AI bill |
+| Allocation | Google OR-Tools (Python) | Real workload balancing with per-agent capacity |
 | Channels | Brevo email, Android SMS gateway, Meta WhatsApp Cloud API | Free tiers, each behind one switchable interface |
 | Payments | Razorpay test mode (Cashfree sandbox fallback) | Payment links, signed webhooks |
-| Hosting | Oracle Cloud Always Free VM (India region), Docker Compose | Free; data stays in India |
-| Hardware | Laptop with NVIDIA RTX 3050 (AI service); budget Android phones (agent app tests) | Self-hosted AI, no per-call API cost |
+| Hosting | Azure for Students VM (India region), Docker Compose | Student credits, no card needed; data stays in India |
+| Hardware | Dev laptops (CPU only); budget Android phones (agent app tests) | Light self-hosted models, no per-call API cost |
 
-Sources: [[Research Report#6a. Implementation options for the open decisions|RR §6a]], [[Research Report#5. Data and APIs|RR §5]], [[Decision Log]] (stack chosen 2026-11-09).
+Sources: [[Research Report#6a. Implementation options for the open decisions|RR §6a]], [[Research Report#5. Data and APIs|RR §5]], [[Decision Log]] (stack changed 2026-12-04).
 
 ### Three engineering ideas (bottom strip, one line each)
 
@@ -79,7 +79,7 @@ Riskiest parts first (sync, webhooks, speech-to-text, allocation) → a minimal 
 
 ### Credits footer (required by site Terms 03 and 06)
 
-One small line at the bottom: *Uses open-source and free-tier resources: React Native, Spring Boot, MySQL, FastAPI, LightGBM, SHAP, AI4Bharat IndicConformer (MIT), Gemma 3 (Gemma terms), OpenStreetMap (© OSM contributors), OR-Tools, Razorpay test mode. Datasets: Home Credit (licence to confirm). Demo data synthetic.*
+One small line at the bottom: *Uses open-source and free-tier resources: React Native, FastAPI, PostgreSQL/PostGIS, LightGBM, SHAP, AI4Bharat IndicConformer (MIT), XLM-RoBERTa sentiment (Cardiff NLP), OpenStreetMap (© OSM contributors), OR-Tools, Razorpay test mode. Datasets: Home Credit (licence to confirm). Demo data synthetic.*
 
 ## Visual
 
@@ -103,4 +103,5 @@ One small line at the bottom: *Uses open-source and free-tier resources: React N
 
 - [ ] [[Architecture]] is a `stub`; it must match the diagram before the deck is final.
 - [ ] Replace any component not actually built by the deadline, or mark it "planned".
-- [ ] Add 1–2 real prototype screenshots.
+- [ ] Add 1–2 real prototype screenshots, or native wireframes labelled "Concept mockup" if the prototype isn't ready (deck is submitted before the 21 Dec prototype deadline).
+- [ ] Measure IndicConformer speed on a laptop CPU; if a 30-second note takes too long, switch to faster-whisper and update the stack row.

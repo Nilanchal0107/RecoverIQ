@@ -10,18 +10,18 @@ tags: [index, pitch, deck]
 
 Content for the Round 1 idea deck, one note per slide of the official **Quasar 5.0 Idea Submission Template (PS 01–04)**. Local copy of the template: `templates/Quasar_5.0_Idea_Submission_Template_PS01_to_PS_04.pdf` (kept out of git).
 
-This folder replaces the 13-slide plan in [[Deck Outline]]: the template allows **exactly 5 content slides plus Slide 0**, no extras.
+This folder is the single source for the deck (owner decision, 2026-12-04, [[Decision Log]]). [[Deck Outline]] is superseded: use it only for its layout sketches and cite register. The template allows **exactly 5 content slides plus Slide 0**, no extras.
 
 ## Slides
 
-| # | Note | Template asks for | Judging criterion it carries ([[Judge Lens]], equal weights) |
-|---|---|---|---|
-| 0 | Team Information | Team, title, PS ID, domain, country, members | n/a (skipped for now) |
-| 1 | [[01 Proposed Solution]] | Problem analysis, the idea and how it works, key features and unique aspects | Problem understanding, Innovation |
-| 2 | [[02 Technical Approach]] | Tech, tools, frameworks and hardware; architecture; methodology; diagrams | Technical feasibility, Implementation |
-| 3 | [[03 Feasibility and Viability]] | Technical, economic and operational feasibility; risks; resources and mitigations | Technical feasibility |
-| 4 | [[04 Impact and Benefits]] | Impact on audience; social, economic and environmental benefits; scalability; outcomes | Potential impact |
-| 5 | [[05 Business Model and Market Analysis]] | Value proposition, customers, revenue, costs; competitors; USPs; 1–2 min video link | Potential impact, Innovation |
+| #   | Note                                      | Template asks for                                                                      | Judging criterion it carries ([[Judge Lens]], equal weights) |
+| --- | ----------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| 0 | Team Information | Team **Code Geass** · RecoverIQ: compliant, offline-first debt collections · PS 01 · FinTech · India · Nilanchal Jena (Leader), Jamil Khan, Mahipal Singh, Neha Bagal | n/a |
+| 1   | [[01 Proposed Solution]]                  | Problem analysis, the idea and how it works, key features and unique aspects           | Problem understanding, Innovation                            |
+| 2   | [[02 Technical Approach]]                 | Tech, tools, frameworks and hardware; architecture; methodology; diagrams              | Technical feasibility, Implementation                        |
+| 3   | [[03 Feasibility and Viability]]          | Technical, economic and operational feasibility; risks; resources and mitigations      | Technical feasibility                                        |
+| 4   | [[04 Impact and Benefits]]                | Impact on audience; social, economic and environmental benefits; scalability; outcomes | Potential impact                                             |
+| 5   | [[05 Business Model and Market Analysis]] | Value proposition, customers, revenue, costs; competitors; USPs; 1–2 min video link    | Potential impact, Innovation                                 |
 
 ## How each note is laid out
 
@@ -39,11 +39,11 @@ This folder replaces the 13-slide plan in [[Deck Outline]]: the template allows 
 - Include images, diagrams, flowcharts or prototype screenshots.
 - Genuine information with references. Put a short reference line at the bottom of each slide.
 - AI-generated or automatically generated PPT content is prohibited. The team writes the final slide wording from these notes.
-- File name: `teamname_PS01_projectname` (for example `TeamName_PS01_RecoverIQ`).
+- File name: `CodeGeass_PS01_RecoverIQ`.
 - Pitch video (1–2 min), shareable link, on Slide 5.
 - Final once submitted; no changes after.
-- **Deadline: 25 Dec 2026, end of day. No late submissions** (official site timeline, checked 2026-12-04). The vault's [[Rules]] note says 30 Dec; that is the end of evaluation, not submission. Aim for **23 Dec**.
-- Presentations may start **21 Dec**, before the window closes (site timeline). Have the deck ready by 20 Dec in case our slot comes early. Ask the PS01 coordinator.
+- **Submit the deck today, 4 Dec 2026.** Only the first 100 submissions are accepted, so early submission matters more than the official close (owner, 2026-12-04; the rules changed at short notice, so [[Rules]] is out of date).
+- **Presentations start 21 Dec.** The working prototype must be ready by then; work on it continues after the deck is submitted.
 - Acknowledge third-party resources (site Terms, clauses 03 and 06): put a one-line credits footer on Slide 2.
 - PS01 coordinator for queries: listed in the template PDF.
 
@@ -51,10 +51,10 @@ This folder replaces the 13-slide plan in [[Deck Outline]]: the template allows 
 
 Decided in [[Decision Log]] and [[Research Report#8. Stress test|Research Report §8]]:
 
-- Demo data is synthetic and labelled. We show mechanisms, not recovery results (S4 pending).
+- Demo data is synthetic and labelled. We show mechanisms, not recovery results (S4 confirmed 2026-12-04).
 - WhatsApp's policy prohibits debt collection; our WhatsApp nudge is an opt-in utility reminder on a test number, behind a switch.
 - Demo SMS is sent from a team SIM and is not DLT-registered.
-- Call recording runs through a mock telephony bridge in the demo; production uses the lender's 1600-series provider (S2 pending).
+- Call recording runs through a mock telephony bridge in the demo; production uses the lender's 1600-series provider (S2 confirmed 2026-12-04).
 - Payments run in Razorpay test mode.
 
 ## Verification log (2026-12-04)
@@ -71,14 +71,15 @@ Checked against primary or official sources, not only the vault:
 | Prompt receipt on collection | Para 454Y(9) | ✅ Confirmed |
 | 1,457 UCBs (Mar 2025), 458 in Maharashtra | RBI publication (UCB count) and a Lok Sabha answer of 19 Aug 2025 (state table) | ✅ Confirmed; cite RBI and Lok Sabha, not PIB |
 | Judging criteria (six, no weights) | Site Terms, clause 04 | ✅ Confirmed |
-| Submission deadline | Site timeline | ❌ Vault said 30 Dec; actual **25 Dec** |
+| Submission deadline | Owner, 2026-12-04 | Submit 4 Dec (first 100 submissions only); presentations from 21 Dec |
+| Ombudsman FY25: 13.34 lakh complaints, 29.25% about loans and advances | RBI Annual Report of Ombudsman Scheme 2024-25; Tribune and Business Standard coverage | ✅ Confirmed (category is "loans and advances", not "loans and cards") |
+| Home Credit dataset licence | Kaggle competition rules page | ⚠ Not confirmed (rules page needs a login); check before naming the dataset |
 
 Not re-checked on the web: competitor ratings (Play Store ratings change; re-check the week of submission), penalty amounts, Ombudsman complaint count.
 
 ## Open before the deck is final
 
 - [ ] Sources behind slides 1–5 are mostly `researching`, `stub` or frozen. Lock them or accept them as deck-ready.
-- [ ] S1–S4 owner decisions ([[Research Report#11. Go/No-Go and open questions|Research Report §11]]).
-- [ ] Q6: is pre-built code allowed at the finals ([[Open Questions]]).
+- [ ] Q6 / S1: is pre-built code allowed at the finals ([[Open Questions]]). S2, S3 and S4 are confirmed (2026-12-04).
 - [ ] Record the 1–2 minute pitch video and get a shareable link.
 - [ ] Re-check the official site for changed dates or rules before submitting.

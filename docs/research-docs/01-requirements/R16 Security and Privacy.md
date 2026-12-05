@@ -47,7 +47,7 @@ _What can go wrong, and what the system does in each case._
 
 1. **Masked UI broken by native Android dialing:** If tapping "Call" unmasks the borrower's phone to open the device dialer, the full number stays in the agent's personal call history and masking fails; calls must pass through `TelephonyProvider` (`F21`, pending `S2`) ([[04 Stress Test]] #2).
 2. **Random-IV encryption breaking unique constraints and lookups:** Encrypting `loan_account_no` or `phone` with AES-GCM random IVs prevents database `UNIQUE` checks and lookups unless paired with HMAC blind indexes (`_bidx`) ([[04 Stress Test]] #17).
-3. **Cross-border AI traffic violating India data residency (`CR-09`):** Sending unmasked PII from Oracle India to an AI service over a public `zrok` relay or US cloud fallback (`Groq`, `Gemini` free tier which trains on user inputs [[03 Data and APIs#6. Sentiment (Indian languages / Hinglish)|03 Data and APIs §6]]) breaches Indian hosting expectations unless PII is pseudonymised before AI calls and production runs in India ([[04 Stress Test]] #12).
+3. **Cross-border AI traffic violating India data residency (`CR-09`):** Sending unmasked PII from the Azure India VM to an AI service over a public `zrok` relay or US cloud fallback (`Groq`, `Gemini` free tier which trains on user inputs [[03 Data and APIs#6. Sentiment (Indian languages / Hinglish)|03 Data and APIs §6]]) breaches Indian hosting expectations unless PII is pseudonymised before AI calls and production runs in India ([[04 Stress Test]] #12).
 4. **Retention purges breaking the tamper-evident audit chain:** Erasing expired PII or 6-month call recordings breaks consecutive hash chains unless purged payloads leave cryptographic tombstones ([[04 Stress Test]] #17).
 5. **Unprotected spreadsheets and unmasked agency data leaks:** Traditional workflows circulate unmasked borrower lists across external agencies [[Manual Spreadsheets and WhatsApp]][[Sources#^src-139|139]], while bank apps using direct one-touch dialing expose raw phone numbers [[Bank In-House Apps]][[Sources#^src-126|126]].
 6. **Unauthorized unmasking or `"Always Allow"` background tracking:** Allowing `AGENT` or `EXEC` roles to unmask borrower numbers (`O9` = `✗`) [[04 API & Data Brief#Auth and roles|04 API & Data Brief]] or requesting contacts/background GPS violates data minimisation and prompts agent backlash (`Vymo` [[Sources#^src-118|118]]).
@@ -57,7 +57,7 @@ _What can go wrong, and what the system does in each case._
 _Link each rule in the [[Compliance Rules Register]] and say how this function obeys it._
 
 - [[Compliance Rules Register#CR-02 Call recording and retention|CR-02]]: Preserves bridged call recordings across the statutory retention window while suspending purges on `legal_hold` cases [[Research Report#^src-1|1]][[04 Stress Test]].
-- [[Compliance Rules Register#CR-09 Data stored in India|CR-09]]: Keeps core API, MySQL, and backups hosted in an Indian region, pseudonymises demo AI inputs, and documents India-resident production AI [[Research Report#^src-8|8]][[04 Stress Test]].
+- [[Compliance Rules Register#CR-09 Data stored in India|CR-09]]: Keeps core API, PostgreSQL, and backups hosted in an Indian region, pseudonymises demo AI inputs, and documents India-resident production AI [[Research Report#^src-8|8]][[04 Stress Test]].
 - [[Compliance Rules Register#CR-10 Masking, logs and breach reporting|CR-10]]: Applies AES-GCM column encryption, HMAC blind indexes, masked views, RBAC, audited unmasking, extended security-log retention, and breach-notice readiness [[Research Report#^src-9|9]][[Sources#^src-173|173]].
 - [[Compliance Rules Register#CR-17 Agent ID, authorisation and customer confidentiality|CR-17]]: Prevents third-party PII leakage and enforces strict borrower/guarantor confidentiality through masked agent views [[Research Report#^src-17|17]].
 - [[Compliance Rules Register#CR-20 Digital-lending pre-contact agent disclosure and data minimisation|CR-20]]: Blocks app harvesting of contacts, call logs, and media while restricting third-party AI calls to pseudonymised text/audio [[Research Report#^src-8|8]].
@@ -87,13 +87,13 @@ _What we considered, what we chose, and why._
 
 **Current plan (draft, from [[Research Report#7a. Requirements coverage (Prescribed mode)|Research Report §7a]]):**
 
-Spring Security role-based access; PII columns encrypted (AES-GCM) with an HMAC blind index so `UNIQUE` lookups still work; masked by default (phone `98xxxxxx21`); agents call through the bridge, never the raw number; unmasking logged; retention jobs (6-month call records [[Research Report#^src-1|1]], 1-year logs [[Research Report#^src-9|9]]); TLS. AI service traffic stays inside India where possible; the cloud speech-to-text fallback is disclosed
+FastAPI role-based access (JWT + role checks on every route); PII columns encrypted (AES-GCM) with an HMAC blind index so `UNIQUE` lookups still work; masked by default (phone `98xxxxxx21`); agents call through the bridge, never the raw number; unmasking logged; retention jobs (6-month call records [[Research Report#^src-1|1]], 1-year logs [[Research Report#^src-9|9]]); TLS. AI service traffic stays inside India where possible; the cloud speech-to-text fallback is disclosed
 
 **In the demo:** Real
 
 **Options considered:**
 
-1. **Spring Security RBAC + AES-GCM column encryption with HMAC blind indexes + UI masking + `TelephonyProvider` proxy + India-region hosting:**
+1. **FastAPI RBAC (JWT + role dependencies) + AES-GCM column encryption with HMAC blind indexes + UI masking + `TelephonyProvider` proxy + India-region hosting:**
    - *Pros:* Meets `CR-09`/`CR-10` masking and India residency at ₹0, preserves `UNIQUE` account/phone deduplication (`K17`), protects raw numbers during agent calls (`K1`/`K2`), and supports tombstone-safe retention jobs [[Research Report#7a. Requirements coverage (Prescribed mode)|Research Report §7a]][[04 Stress Test]].
    - *Cons:* Adds encryption key-management complexity and requires strict discipline so demo AI tunnels never carry unmasked PII (`K10`).
 2. **TLS + RBAC only (plaintext PII in database + masked API responses):**

@@ -86,7 +86,7 @@ React web app; metric definitions from [[Collections Metrics]]; cost per recover
 
 **Options considered:**
 
-1. **Custom React + Vite + Recharts + Leaflet (OSM live tiles) backed by Spring Boot scoped aggregation queries (`O2`):**
+1. **Custom React + Vite + Recharts + Leaflet (OSM live tiles) backed by FastAPI scoped aggregation queries (`O2`):**
    - *Pros:* Full control over 4-tier RBAC scoping (`R17`), metric definitions from [[Collections Metrics]], live event updates, and lightweight UI matching team React skills [[Research Report#7c. Architecture|Research Report §7c]][[Research Report#^src-66|66]].
    - *Cons:* Team builds charts, filter trees, and map components manually rather than using an off-the-shelf BI embed.
 2. **Embedded external BI tool (Metabase / Power BI / Superset):**

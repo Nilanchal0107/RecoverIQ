@@ -207,7 +207,7 @@ Owner = **Nilanchal Jena** (owner: "Nilanchal is mine github id"). Team of 3, wi
 | **Nilanchal Jena (owner)** ([Nilanchal0107](https://github.com/Nilanchal0107)) | Full-stack: Java Spring Boot + JPA + MySQL, React, TypeScript, Python; stated interest in fintech | ? |
 | Mahipal Singh Solanki ([Mahi-singh-solanki](https://github.com/Mahi-singh-solanki)) | TypeScript, JavaScript, Java Spring Boot, microservices, Docker/Jenkins, Python RAG, basic CNN | ? |
 
-Hardware/access: Android phones; "decent laptops with 3050 gpu" [owner] · Budget/credits: **₹0**: "zero budget, we will use open-source and free tech only, we have student id" (student packs such as GitHub Student Developer Pack are usable) [owner] · Domain familiarity: **none**: "We don't have domain expertise but will start from scratch" [owner] → research must write a full domain primer (rule 5)
+Hardware/access: Android phones; "decent laptops with 3050 gpu" [owner] (the chosen stack no longer uses the GPU: AI runs on CPU, [[Decision Log]] 2026-12-04) · Budget/credits: **₹0**: "zero budget, we will use open-source and free tech only, we have student id" (student packs such as GitHub Student Developer Pack are usable) [owner] · Domain familiarity: **none**: "We don't have domain expertise but will start from scratch" [owner] → research must write a full domain primer (rule 5)
 
 ## Owner's goal & preferences
 Goal: **win the fintech track** [owner] · Ideas in mind: none ("No Pre Ideas") [owner] · Avoid: nothing stated · Report style: **narrative** [owner]

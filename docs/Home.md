@@ -40,7 +40,7 @@ These hold facts that many notes depend on. Edit them here and link to them from
 | `04-rules-and-compliance` | Rulebooks and the rules extracted from them | [[Rules and Compliance Index]] |
 | `05-usp-and-features` | Our edge and the feature list | [[USP Statement]] · [[Feature Catalogue]] |
 | `06-data-and-integrations` | Outside services and datasets | [[Integrations Index]] |
-| `07-pitch` | Material for the deck and the judges | [[Pitch Index]] |
+| `07-pitch` | Material for the deck and the judges; `pp-content` holds the slide-by-slide deck source | [[Pitch Index]] · [[PP Content Index]] |
 | `glossary` | Finance terms, eight chapters | [[Glossary]] |
 | `primers` | Short concept explainers | [[Loan Collections in India]] |
 | `references` | Problem statement, PDFs, source list | [[Sources]] |

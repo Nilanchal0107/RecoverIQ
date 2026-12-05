@@ -8,6 +8,8 @@ tags: [pitch, deck]
 
 # Deck Outline
 
+> **Superseded 2026-12-04** ([[Decision Log]]): slide content now lives in [[PP Content Index]]. Keep this note for its layout sketches, cite register and image prompts only.
+
 > **Status: draft, interview-finalised 2026-12-03.** This is the build sheet for the base deck. It fixes **what goes on each slide, where, and from which source**. It is not slide copy: the team writes the final wording (template rule #6, below).
 
 ## 1. Ground rules (from the template's instruction slide)
@@ -28,7 +30,7 @@ tags: [pitch, deck]
 **Decisions from the 2026-12-03 interview:**
 - Submit by **5 Dec 2026** (portal closes 30 Dec [[Rules]]); Round 1 live presentation 1–10 Jan 2027.
 - Style: **dense, reference-deck style** (3–4 panels per slide, like `26027 (1).pdf`), on the dark Quasar template.
-- Stack on Slide 02: **Expo + Next.js + Spring Boot + PostgreSQL/PostGIS + FastAPI** ([[Decision Log]], 2026-12-03).
+- Stack on Slide 02: **Expo + React/Vite + FastAPI (API and AI worker) + PostgreSQL/PostGIS, AI on CPU** ([[Decision Log]], 2026-12-04; replaces the 2026-12-03 Next.js + Spring Boot choice).
 - UI visuals: **native-shape wireframes** drawn in the pptx (no app yet). Labelled "Concept mockup".
 - Video: **1–2 min mockup walkthrough** recorded before 5 Dec.
 - Pricing: shown, labelled **"Target, not validated"** (`OQ-03`).
@@ -167,8 +169,8 @@ Fill the existing template fields only. Do not restyle.
 ```
 
 **DG-02 architecture** (template prompts 2–3; native shapes):
-- Clients: **Agent app** (React Native Expo + SQLite outbox) · **Manager dashboard** (Next.js).
-- Core: **Spring Boot API** containing Compliance Guard, role-based access, allocation (OR-Tools), payment ledger.
+- Clients: **Agent app** (React Native Expo + SQLite outbox) · **Manager dashboard** (React + Vite).
+- Core: **FastAPI** (API and AI worker in one codebase) containing Compliance Guard, role-based access, allocation (OR-Tools), payment ledger.
 - Data: **PostgreSQL + PostGIS** (one shared case ledger, geo queries) · append-only hash-chained audit table.
 - AI service: **Python FastAPI** (scoring, sentiment, speech-to-text).
 - Integrations: Razorpay (test) · Brevo email · Android SMS gateway (demo SIM) · WhatsApp Cloud API (test number) · telephony interface (mock in demo).
@@ -183,17 +185,17 @@ Fill the existing template fields only. Do not restyle.
 | Layer | Tools |
 |---|---|
 | Mobile | React Native (Expo), expo-sqlite |
-| Web | Next.js, Leaflet + OpenStreetMap |
-| Core | Spring Boot (Java), Google OR-Tools |
+| Web | React + Vite, Leaflet + OpenStreetMap |
+| Core | FastAPI (Python), Google OR-Tools |
 | Data | PostgreSQL + PostGIS |
-| AI / ML ([[R24 AI-Driven Approach\|R24]]) | Rules scorecard v1 → LightGBM + SHAP v2 · IndicBERT / MuRIL sentiment · Vosk + Whisper speech-to-text |
+| AI / ML ([[R24 AI-Driven Approach\|R24]]) | Rules scorecard v1 → LightGBM + SHAP v2 · XLM-RoBERTa sentiment · IndicConformer speech-to-text (all CPU) |
 | Integrations | Razorpay test mode · Brevo · Android SMS gateway · WhatsApp Cloud API · mock telephony |
 | Hosting / hardware | Free India-region cloud VM (Docker) · dev laptops · 1–2 budget Android phones |
 
 Detail and fallbacks: [[03 Data and APIs]], [[04 API & Data Brief]], [[04 Stress Test]].
 
 **Wireframes:** `W-01` agent app (offline banner, outbox count "3 visits waiting to sync", today's route list) · `W-02` manager queue (ranked cases with top-3 reasons, a blocked-action toast "Call blocked: outside 08:00–19:00").
-**Cites footer:** `[EXPO] [RZP]` + open-source attribution line: "Built with open-source tools: Expo, Next.js, Spring Boot, PostgreSQL/PostGIS, OR-Tools, LightGBM, OpenStreetMap."
+**Cites footer:** `[EXPO] [RZP]` + open-source attribution line: "Built with open-source tools: Expo, React, FastAPI, PostgreSQL/PostGIS, OR-Tools, LightGBM, OpenStreetMap."
 
 ## 7. Slide 03 — Feasibility & Viability
 

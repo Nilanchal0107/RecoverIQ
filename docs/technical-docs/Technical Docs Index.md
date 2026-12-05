@@ -11,6 +11,8 @@ All of these documents are stubs: headings and guidance only, nothing written ye
 
 The four briefs in `build-pack` are drafts from the first research pass. They are starting material, not specifications.
 
+**How we get the inputs locked:** [[Technical Research Plan]].
+
 ## Planned documents
 
 | # | Document | What it settles | Written from | Draft to start from |

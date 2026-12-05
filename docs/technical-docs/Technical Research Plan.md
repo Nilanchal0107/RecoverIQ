@@ -1,0 +1,81 @@
+---
+type: plan
+status: draft
+owner:
+updated: 2026-12-05
+tags: [plan, technical]
+---
+
+# Technical Research Plan
+
+How we get from today's research to `locked` notes, so the 19 documents in [[Technical Docs Index]] can be written and the prototype built by 21 Dec ([[Decision Log]], 2026-12-04). Dates and wave order below are a **proposal** for the owner to confirm.
+
+## Where we stand (5 Dec)
+
+| Input | Count | Status | Gap |
+|---|---|---|---|
+| Requirement notes R01–R24 | 24 | all `researching` | Sections are filled in, but there are **79 unticked open questions** (3–4 per note) |
+| Integration notes | 11 | all `stub` | Sections 2, 3, 4, 7 and 9 are empty in every note |
+| Technical docs | 19 | all `stub` | Blocked: [[Conventions]] §8 allows writing only from `locked` research |
+| Build-pack briefs | 4 | frozen draft | Starting material only; the stack in them was updated on 2026-12-04 |
+
+Most R-note questions are **product design choices** (agent capacity, reassignment triggers, what each role sees, retention periods), not facts to look up. Research can propose an answer, but the owner has to decide it. Only the integration notes and the `OQ-` items in [[Open Questions]] need outside research.
+
+## Method
+
+1. **Outside research** (integrations, `OQ-` items): use primary sources only (vendor docs, RBI, licence pages). Each claim is labelled per [[Conventions]] §3, and each new source goes into [[Sources]].
+2. **Design questions** (R-notes): batch them by the technical doc they feed. For each one, research writes a proposed answer with its reason, then the owner decides in one sitting per batch. The answer is written into the R-note, the question is ticked, and a line goes into [[Decision Log]]. Where an organiser question (Q4, Q5, Q6, Q8) is still open, build on its assumption (AS1–AS6) and say so.
+3. **Lock:** when a note's questions are all ticked, a second teammate reads it and sets it to `reviewed`, then the team sets it to `locked`.
+4. **Write docs** from locked notes only. If a doc needs a fact that is missing, the fact goes back into the research note first.
+5. Run `python3 tools/check_vault_links.py` after each batch.
+
+## Waves
+
+Order follows what coding needs first: the data spine before the field app, and the field app before the analytics.
+
+### Wave 1: integrations (5–7 Dec)
+
+Fill sections 2–9 of each integration note. These are mostly facts, so they move fastest.
+
+| Note | Key question to settle | Links |
+|---|---|---|
+| [[Integration - Hosting]] | Azure for Students: India region allowed? VM size within credits; Docker Compose layout | [[Decision Log]] 2026-12-04 |
+| [[Integration - Offline Sync]] | Expo local DB and outbox library; conflict policy; on-device encryption and remote revoke | `OQ-17` |
+| [[Integration - Payments]] | Razorpay test mode: payment links, webhooks, signature check, retries | [[Idempotency and Webhooks]] |
+| [[Integration - Maps and Distance]] | PostGIS distance vs a routing engine; free map tiles for the agent app | AS1 |
+| [[Integration - SMS]] · [[Integration - WhatsApp]] · [[Integration - Email]] | Free sending path for the demo, its limits, and the disclosure lines | CR-12, `OQ-11` |
+| [[Integration - Speech-to-Text]] · [[Integration - Sentiment Model]] | CPU benchmark on a dev laptop (Hindi, Marathi, English clips) | `OQ-02` |
+| [[Integration - Risk Model Training Data]] · [[Integration - Seed Data]] | Licences, fields we can map to our schema, synthetic-label rule | `OQ-01` |
+
+### Wave 2: core spine R-notes (6–8 Dec)
+
+R1, R2, R4, R15, R17, R21 · feeds docs 6 (data model), 7 (state machines), 8 (business rules), 9 (permissions), 5 (architecture).
+
+### Wave 3: field and money R-notes (7–9 Dec)
+
+R5, R6, R7, R9, R10, R11, R16 · feeds docs 7, 8, 12 (offline sync), 13 (integration specs), 14 (NFRs).
+
+### Wave 4: channels, analytics and AI R-notes (8–10 Dec)
+
+R3, R8, R12, R13, R14, R18, R19, R20, R22, R23, R24 · feeds docs 1 (PRD), 2 (flows), 8, 14.
+
+### Wave 5: write the technical docs (8–13 Dec, overlapping)
+
+Each group starts once the notes it is written from are locked ([[Technical Docs Index]] has the mapping).
+
+| Group | Docs | Starts after |
+|---|---|---|
+| A | 5 Architecture · 6 Data model · 7 State machines · 8 Business rules · 9 Permissions | Wave 2 |
+| B | 12 Offline sync · 13 Integration specs · 16 Seed data · 14 NFRs | Waves 1 and 3 |
+| C | 10 API contracts · 11 Event catalogue | Group A |
+| D | 1 PRD · 2 Flows · 3 Wireframes · 4 Design system | Wave 4 |
+| E | 15 Test plan · 17 Demo script · 18 Traceability · 19 Build plan | All of the above |
+
+Coding of the spine can start as soon as group A is locked. It does not need to wait for groups D and E.
+
+## Decisions needed from the owner
+
+- [ ] Confirm the wave order and dates above, or adjust them.
+- [ ] Assign an owner per wave (4 team members, [[Decision Log]] 2026-12-04).
+- [ ] Decide whether docs 3, 4 and 18 can be written lighter for the 21 Dec prototype and deepened before the finals.
+- [ ] `OQ-16`: which of CR-13, CR-14 and CR-18 are in v1. This blocks locking R4.

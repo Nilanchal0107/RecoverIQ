@@ -10,6 +10,8 @@ tags: [hackathon, stress-test]
 
 > 📖 New to a finance term? Linked words open the [[Glossary]].
 
+> **Stack superseded 2026-12-04:** this raw research assumed Spring Boot + MySQL and an RTX 3050. The current stack (FastAPI + PostgreSQL/PostGIS, AI on CPU, Azure hosting) is in [[Decision Log]]. Tool facts below still hold.
+
 **Target:** §7 MVP plan (`.sec7.md`). The plan builds R1–R24 with D1 Compliance Guard and D5 Field-proof app on React Native (Expo), Spring Boot, MySQL, and FastAPI running on an RTX 3050. R8 WhatsApp runs on the test number, with the policy ban disclosed.
 **Rule 0:** this note attacks the plan. It does not replace the idea, the differentiators, the stack or any locked requirement. Anything that would change scope is listed under "Structural issues needing owner decision".
 **Method:** [[Stress Tests]] (6 tests + quick checks) and [[Judge Lens]] archetypes. New web checks are cited inline. ⚠ = unverified.

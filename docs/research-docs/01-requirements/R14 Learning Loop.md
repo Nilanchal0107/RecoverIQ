@@ -49,7 +49,7 @@ _What can go wrong, and what the system does in each case._
 2. **Unverified vendor lift claims lacking control groups:** Commercial tools publish headline lifts (`Spocto` 60%, `DPDzero` 22%, `Gnani` 63%) without randomised hold-out controls [[02 Landscape and Prior Art#6. Could not verify / open items|02 Landscape and Prior Art §6]]; omitting a permanent hold-out makes self-cure indistinguishable from outreach impact [[Research Report#^src-43|43]].
 3. **Silent model drift or auto-promotion without manager sign-off:** Allowing nightly retraining to overwrite scoring weights automatically breaches `R14` ("subject to manager review" [[Original-Problem-Statement]]); `O20` must hard-enforce `L1` approval before `ACTIVE` state transition ([[04 API & Data Brief#Operations|04 API & Data Brief › O20]]).
 4. **Proxy-bias features or origination-label leakage:** Automated retraining can re-introduce location/pin-code proxy features (`K20`) or train on origination-only labels (`L&T` [[Research Report#^src-69|69]]) unless feature allow-lists exclude location and enforce instalment-behaviour features ([[04 Stress Test]] #8/#20).
-5. **Back-loaded GPU/schedule collision:** Running heavy retraining alongside live STT on a 4 GB RTX 3050 risks OOM errors and schedule slip before the 7 Dec gate ([[04 Stress Test]] #5/#13).
+5. **Back-loaded CPU/schedule collision:** Running heavy retraining alongside live STT on laptop CPUs risks slow jobs and schedule slip before the 7 Dec gate ([[04 Stress Test]] #5/#13).
 
 ## 6. Compliance rules that apply
 

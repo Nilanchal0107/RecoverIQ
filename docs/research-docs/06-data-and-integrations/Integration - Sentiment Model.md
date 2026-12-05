@@ -13,7 +13,7 @@ tags: [integration]
 ## 1. Snapshot
 
 - **Need:** Sentiment ([[Research Report#7a. Requirements coverage (Prescribed mode)|R19]])
-- **Free primary option:** Local Gemma 3 4B labels notes → aggregated by person, city, state
+- **Free primary option:** XLM-RoBERTa multilingual sentiment (Cardiff NLP) on CPU, nightly batch → aggregated by person, city, state ([[Decision Log]] 2026-12-04)
 - **Fallback:** Fine-tuned MuRIL
 - **Catch:** Accuracy on code-mixed text must be shown honestly
 - **Evidence:** [[Research Report#^src-60|60]][[Research Report#^src-61|61]]

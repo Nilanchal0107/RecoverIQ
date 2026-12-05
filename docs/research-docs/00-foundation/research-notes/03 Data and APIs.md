@@ -10,6 +10,8 @@ tags: [hackathon, research]
 
 > 📖 New to a finance term? Linked words open the [[Glossary]].
 
+> **Stack superseded 2026-12-04:** this raw research assumed Spring Boot + MySQL and an RTX 3050. The current stack (FastAPI + PostgreSQL/PostGIS, AI on CPU, Azure hosting) is in [[Decision Log]]. Tool facts below still hold.
+
 Scope: the free and open-source data, APIs and infrastructure for a collections / [[G3 When Payments Stop#Due Date and Overdue|overdue]]-account platform built by students on ₹0 budget, using Android phones and RTX 3050 laptops (4–6 GB VRAM).
 Method: official docs fetched 2026-11-09. **⚠ unverified** marks a claim that rests only on a secondary source or could not be confirmed on an official page. **"not stated"** means the official page does not give the figure.
 Setup times are **team estimates**, not [[G8 Business and Market Words#Incumbent and Vendor|vendor]] claims.

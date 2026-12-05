@@ -30,9 +30,9 @@ Copied from [[Research Report#11. Go/No-Go and open questions|Research Report §
 | ID | Decision needed | Related | Status | Answer |
 |---|---|---|---|---|
 | S1 | Send Q6 to the organisers, then choose the finals plan (a) or (b) | [[R23 Prototype and Pilot-to-Scale]] | open | |
-| S2 | Confirm the telephony bridge as how call recording and masked calling are met | [[R15 Audit and Compliance]] | open | |
-| S3 | Confirm the re-baselined schedule: a minimal version of every requirement by 7 Dec, depth afterwards | | open | |
-| S4 | Confirm the claim policy: show mechanisms, not results, from synthetic data | [[R14 Learning Loop]] · [[R19 Sentiment View]] | open | |
+| S2 | Confirm the telephony bridge as how call recording and masked calling are met | [[R15 Audit and Compliance]] | closed | Confirmed 2026-12-04 ([[Decision Log]]) |
+| S3 | Confirm the re-baselined schedule: a minimal version of every requirement by 7 Dec, depth afterwards | | closed | Confirmed 2026-12-04; prototype by 21 Dec ([[Decision Log]]) |
+| S4 | Confirm the claim policy: show mechanisms, not results, from synthetic data | [[R14 Learning Loop]] · [[R19 Sentiment View]] | closed | Confirmed 2026-12-04 ([[Decision Log]]) |
 
 ## Research questions
 
@@ -41,7 +41,7 @@ Facts the frozen research marked as unverified.
 | ID | Question | Related | Status | Answer |
 |---|---|---|---|---|
 | OQ-01 | Do the Kaggle L&T and Home Credit dataset licences allow our use? | [[Integration - Risk Model Training Data]] | open | |
-| OQ-02 | Does IndicConformer fit the RTX 3050, and is the int8 community repack trustworthy? | [[Integration - Speech-to-Text]] | open | |
+| OQ-02 | Is IndicConformer fast enough on a laptop CPU, and is the int8 community repack trustworthy? | [[Integration - Speech-to-Text]] | open | |
 | OQ-03 | What per-agent price range is realistic? | [[Pitch Index]] | open | |
 | OQ-04 | Can we reach a pilot lender through a college or alumni network? | [[P6 Lender as Buyer]] | open | |
 | OQ-05 | Is the cash-limit section still 269ST under the Income-tax Act 2025? | [[R09 Payment Collection and Receipt]] · [[Compliance Rules Register#CR-19 Statutory cash-receipt limit\|CR-19]] | open | Secondary sources indicate **Section 186** (penalty **Section 451**) replaces s.269ST/271DA effective 1 Apr 2026 (`s.186(2)` exempts banks/co-ops, not NBFCs) [[Sources#^src-175\|175]]; confirm against official Gazette PDF |

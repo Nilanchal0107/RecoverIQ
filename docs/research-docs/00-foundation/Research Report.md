@@ -17,7 +17,7 @@ tags: [hackathon, research]
 
 ## TL;DR
 - **Verdict:** 🟡 **Go with named risks.** Single biggest reason: the organisers haven't said whether a prototype built before the event may be used at the finals (Q6), and the owner's plan depends on it. Ask now.
-- **Build (owner-chosen):** RecoverIQ with all of [[#7a. Requirements coverage (Prescribed mode)|R1]]–[[#7a. Requirements coverage (Prescribed mode)|R24]] (locked) + **D1 Compliance Guard** (the [[G2 Who Lends and Who Sets the Rules#RBI (Reserve Bank of India)|RBI]] recovery rules in force [[G7 Rules That Protect Borrowers#RBI Recovery-Agent Directions 2026|1 Jan 2027]] [[#^src-1|1]][[#^src-3|3]] enforced in code, with an [[G7 Rules That Protect Borrowers#Audit Trail and Evidence Pack|evidence pack]] per case) + **D5 Field-proof app** (works in airplane mode, syncs safely). Stack: React Native (Expo) + Spring Boot + MySQL + Python FastAPI on the RTX 3050. ₹0 budget.
+- **Build (owner-chosen):** RecoverIQ with all of [[#7a. Requirements coverage (Prescribed mode)|R1]]–[[#7a. Requirements coverage (Prescribed mode)|R24]] (locked) + **D1 Compliance Guard** (the [[G2 Who Lends and Who Sets the Rules#RBI (Reserve Bank of India)|RBI]] recovery rules in force [[G7 Rules That Protect Borrowers#RBI Recovery-Agent Directions 2026|1 Jan 2027]] [[#^src-1|1]][[#^src-3|3]] enforced in code, with an [[G7 Rules That Protect Borrowers#Audit Trail and Evidence Pack|evidence pack]] per case) + **D5 Field-proof app** (works in airplane mode, syncs safely). Stack (updated 2026-12-04, [[Decision Log]]): React Native (Expo) + React/Vite web + FastAPI (API and AI worker in one codebase) + PostgreSQL/PostGIS, AI on CPU, hosted on Azure for Students (India region). ₹0 budget.
 - **Edge:**
   - The likely rival build is "Kaggle default model + dashboard + SMS" [[#^src-35|35]][[#^src-36|36]]. It has no field app that survives bad signal and no enforced conduct rules.
   - **Lead fact:** "From 1 January 2027 every lender must prove each recovery call was made between [[G7 Rules That Protect Borrowers#Contact Window|08:00 and 19:00]] and recorded [[#^src-1|1]]."
@@ -273,13 +273,13 @@ We found no 2020–26 paper on survival or "cure" models specifically for collec
 | WhatsApp nudge ([[#7a. Requirements coverage (Prescribed mode)\|R8]]) | Meta Cloud API test number, utility "payment reminder" template, 5 team phones | Mock inbox + `wa.me` click-to-chat link | **Policy bans debt collection** [[#^src-7\|7]] | [[#^src-50\|50]][[#^src-51\|51]] |
 | SMS nudge ([[#7a. Requirements coverage (Prescribed mode)\|R8]]) | Android SMS gateway on a spare phone | Logged mock | Not DLT-compliant; demo only | [[#^src-52\|52]][[#^src-12\|12]][[#^src-53\|53]] |
 | Email nudge ([[#7a. Requirements coverage (Prescribed mode)\|R8]]) | Brevo free plan (300/day) | Resend or Gmail SMTP | Sender verification | [[#^src-54\|54]][[#^src-55\|55]] |
-| Speech-to-text, Indian languages ([[#7a. Requirements coverage (Prescribed mode)\|R20]]) | IndicConformer on the 3050 (FastAPI) | Sarvam credits; Vosk Hindi on the phone for offline drafts | Gated Hugging Face model; VRAM fit ⚠ estimate | [[#^src-56\|56]]–[[#^src-59\|59]] |
-| Sentiment ([[#7a. Requirements coverage (Prescribed mode)\|R19]]) | Local Gemma 3 4B labels notes → aggregated by person, city, state | Fine-tuned MuRIL | Accuracy on code-mixed text must be shown honestly | [[#^src-60\|60]][[#^src-61\|61]] |
+| Speech-to-text, Indian languages ([[#7a. Requirements coverage (Prescribed mode)\|R20]]) | IndicConformer on CPU in the AI worker | faster-whisper on CPU; Sarvam credits | Gated Hugging Face model; VRAM fit ⚠ estimate | [[#^src-56\|56]]–[[#^src-59\|59]] |
+| Sentiment ([[#7a. Requirements coverage (Prescribed mode)\|R19]]) | XLM-RoBERTa multilingual sentiment on CPU, nightly batch → aggregated by person, city, state | Fine-tuned MuRIL | Accuracy on code-mixed text must be shown honestly | [[#^src-60\|60]][[#^src-61\|61]] |
 | Offline sync ([[#7a. Requirements coverage (Prescribed mode)\|R7]]) | Local SQLite outbox + idempotent `/sync/push` and `/sync/pull` | PowerSync Open Edition | Realm is end of life | [[#^src-62\|62]]–[[#^src-65\|65]] |
 | Allocation distance ([[#7a. Requirements coverage (Prescribed mode)\|R4]]) | Pin-code centroids + self-hosted OSRM | Straight-line (haversine) distance | No OSM tile caching offline | [[#^src-66\|66]]–[[#^src-68\|68]] |
 | Risk-model training ([[#7a. Requirements coverage (Prescribed mode)\|R2]], [[#7a. Requirements coverage (Prescribed mode)\|R14]]) | L&T Vehicle Loan Default (Kaggle) | Home Credit | Licence ⚠ not checked; not true collections data | [[#^src-69\|69]][[#^src-70\|70]] |
 | Seed cases ([[#7a. Requirements coverage (Prescribed mode)\|R1]]) | Faker `en_IN` + DPD and EMI generator | — | Must be labelled synthetic | [[#^src-71\|71]] |
-| Hosting ([[#7a. Requirements coverage (Prescribed mode)\|R22]]) | Oracle Always Free ARM VM (Docker Compose) | Local `docker compose up` | Idle VMs reclaimed after 7 days; Indian region needed [[#^src-8\|8]] | [[#^src-72\|72]] |
+| Hosting ([[#7a. Requirements coverage (Prescribed mode)\|R22]]) | Azure for Students VM, India region (Docker Compose) | Local `docker compose up` | Student credit runs out; India region on the student subscription ⚠; Indian region needed [[#^src-8\|8]] | Microsoft offer page |
 
 ---
 
@@ -292,6 +292,8 @@ We found no 2020–26 paper on survival or "cure" models specifically for collec
 **What it means for our build.** We recommend **React Native (Expo) + Spring Boot + MySQL + a Python ML service**, a **hybrid explainable score** (a rules scorecard first, then a LightGBM model whose reasons come from SHAP), and two differentiators: **D1 Compliance Guard** and **D5 Field-proof app**. Several other good ideas cost almost nothing because they are simply *how we implement* a locked requirement (D2, D4, D8). They are adopted without adding scope.
 
 ### 6a. Implementation options for the open decisions
+
+> **Superseded 2026-12-04:** this table and the checkpoint below record the 9 Nov choice. The current stack is in [[Decision Log]]: React Native (Expo) + React/Vite web + FastAPI (API and AI worker in one codebase) + PostgreSQL/PostGIS, AI on CPU, hosted on Azure for Students (India region).
 
 | Decision | Option A | Option B | Option C | Recommendation and why |
 |---|---|---|---|---|
@@ -355,7 +357,7 @@ The owner chose **D1 + D5**, **React Native + Spring**, and **[[#7a. Requirement
 
 ## 7. MVP plan
 
-> Owner-chosen build ([[Decision Log]], 2026-11-09): all of [[#7a. Requirements coverage (Prescribed mode)|R1]]–[[#7a. Requirements coverage (Prescribed mode)|R24]], plus **D1 Compliance Guard** and **D5 Field-proof app**, on **React Native (Expo) + Spring Boot + MySQL + Python FastAPI (RTX 3050)**. [[#7a. Requirements coverage (Prescribed mode)|R8]] WhatsApp is built and the policy limit is disclosed.
+> Owner-chosen build ([[Decision Log]], 2026-11-09): all of [[#7a. Requirements coverage (Prescribed mode)|R1]]–[[#7a. Requirements coverage (Prescribed mode)|R24]], plus **D1 Compliance Guard** and **D5 Field-proof app**, on **React Native (Expo) + React/Vite web + FastAPI (API and AI worker in one codebase) + PostgreSQL/PostGIS, AI on CPU, hosted on Azure for Students (India region)** (updated 2026-12-04). [[#7a. Requirements coverage (Prescribed mode)|R8]] WhatsApp is built and the policy limit is disclosed.
 
 **What we found.** In Prescribed mode the MVP *is* every must-requirement. The framework forbids cutting any of them (framework rule 7). The owner's plan is to have all 23 working before the Round 1 presentations, roughly seven weeks with three people. That is tight but not unrealistic, for two reasons. First, about half the requirements are ordinary CRUD-and-rules work that AI coding tools scaffold quickly: intake, roles, dashboards, PTP tracking, audit log. Second, the hard parts are few and can be named in advance:
 - offline sync;
@@ -367,7 +369,7 @@ The plan front-loads exactly those risks. Each one has a *minimal compliant vers
 
 **Why it matters.** At a college hackathon, judges reward what they can *see working*. A rough feature that is 100% real beats a smooth one that is half mocked. So the golden path (J1 below) touches only real features. The few unavoidable substitutes are synthetic borrower data, payment test mode, the WhatsApp test number, an SMS sent from a team SIM, and a labelled demo clock. Each one is named on screen and in the pitch.
 
-**What it means for our build.** One shared case record in MySQL is the single source of truth ([[#7a. Requirements coverage (Prescribed mode)|R21]]). Everything else is a client of it:
+**What it means for our build.** One shared case record in PostgreSQL is the single source of truth ([[#7a. Requirements coverage (Prescribed mode)|R21]]). Everything else is a client of it:
 - the web dashboards;
 - the agent app with its offline outbox;
 - the AI service;
@@ -395,13 +397,13 @@ The Compliance Guard is not a screen. It is a **gate every outbound action passe
 | **R13** | Leaderboard + progress, no fabricated rankings | must | Computed only from confirmed events; difficulty-adjusted recovery with a penalty for harsh actions and complaints (D4); every rank links to the events behind it | Real | Planned |
 | **R14** | Learning loop: outcomes → scores and next-best actions; explainable; manager review | must | Nightly job compares predicted and actual outcomes → proposes new scorecard weights / retrained model → **manager approves before activation**; a 5% random hold-out is the lift-measurement design [[#^src-43\|43]]. Demo shows the **mechanism only**; no lift number is claimed from simulated data. Backtest the score on Home Credit's real instalment-payment history [[#^src-70\|70]] | Real mechanism; outcomes simulated (stated) | Planned |
 | **R15** | Every action logged; contact-time + fair-practice rules enforced | must | Append-only, hash-chained audit log (tamper-evident; retention purges leave a tombstone with its hash, so the chain survives). **Compliance Guard (D1)**:<br>• blocks out-of-window contact;<br>• enforces 24 h notice before the first visit and shows a "visitable from" time;<br>• allocates only IIBF-certified agents, honouring the 1-year grace for existing agents;<br>• adds the grievance footer [[#^src-1\|1]].<br>**Enforced online, verified on sync:** the rule table ships to the phone and is checked locally, actions carry the GPS fix time (harder to fake than the phone clock), and the server re-checks everything on sync and flags late violations.<br>**Calls (para 100P):** agents call through an in-app `TelephonyProvider`. The number is never shown to the agent. In the demo, a mock bridge stores a consented recording with a 6-month retention timer. In production the slot takes the lender's 1600-series click-to-call provider [[#^src-11\|11]]. Ordinary Android apps cannot record calls themselves [[#^src-80\|80]]. In-person visits can be recorded with consent through the app microphone | Real | Planned |
-| **R16** | Least privilege, encryption, masking, retention policy | must | Spring Security role-based access; PII columns encrypted (AES-GCM) with an HMAC blind index so `UNIQUE` lookups still work; masked by default (phone `98xxxxxx21`); agents call through the bridge, never the raw number; unmasking logged; retention jobs (6-month call records [[#^src-1\|1]], 1-year logs [[#^src-9\|9]]); TLS. AI service traffic stays inside India where possible; the cloud speech-to-text fallback is disclosed | Real | Planned |
+| **R16** | Least privilege, encryption, masking, retention policy | must | FastAPI role-based access (JWT + role checks); PII columns encrypted (AES-GCM) with an HMAC blind index so `UNIQUE` lookups still work; masked by default (phone `98xxxxxx21`); agents call through the bridge, never the raw number; unmasking logged; retention jobs (6-month call records [[#^src-1\|1]], 1-year logs [[#^src-9\|9]]); TLS. AI service traffic stays inside India where possible; the cloud speech-to-text fallback is disclosed | Real | Planned |
 | **R17** | Agent / L2 Manager / L1 Manager / Executive views | must | Four roles, ordered as in AS2; the hierarchy is configurable | Real | Planned |
 | **R18** | Default classification, configurable | must | Rule config (for example "≥ 3 missed EMIs OR DPD > 90") editable by L1, versioned in the audit log | Real | Planned |
 | **R19** | Sentiment by person, city, state | must | Every borrower note, call outcome and nudge reply is labelled −1 / 0 / +1 by the local LLM in a batch job (not alongside speech-to-text, to fit in VRAM) → aggregated per person, city and state → shown on a choropleth map with the reasons behind each label (AS3). The synthetic data generator is seeded from cited state stress figures (e.g. [[G2 Who Lends and Who Sets the Rules#Credit Bureau and Credit Score\|CRIF]] [[#^src-6\|6]]), so the map is not a self-portrait of random noise; it is labelled as a demo | Real pipeline; synthetic notes (stated) | Planned |
 | **R20** | Borrower note typed or by voice; multilingual STT; timestamped | must | Typed or recorded on the phone (offline-capable; audio queued in the outbox) → IndicConformer (int8 encoder where possible, ⚠ community repack) on the AI service [[#^src-56\|56]] → transcript + language + timestamp saved to the case. We record ~50 real voice notes in Hindi, Marathi and English from friends and family, with consent, and report the measured word error rate | Real | Planned |
 | **R21** | One shared case record, consistent status across sessions | must | One `case` row is the truth; status changes only through server commands; app and web subscribe to updates (polling or SSE) | Real | Planned |
-| **R22** | Mobile-first, auditable, scalable branch → multi-region | must | Lender → portfolio → region → branch hierarchy in the data model from day 1; stateless Spring service; scale path in [[#9. Business and impact case\|§9]] | Real (model) + slide (scale) | Planned |
+| **R22** | Mobile-first, auditable, scalable branch → multi-region | must | Lender → portfolio → region → branch hierarchy in the data model from day 1; stateless FastAPI service; scale path in [[#9. Business and impact case\|§9]] | Real (model) + slide (scale) | Planned |
 | **R23** | Working prototype + pilot-to-scale path | must | J1 live demo + rollout slide ([[#9. Business and impact case\|§9]]) | Real | Planned |
 | **R24** | AI-driven approach | bonus | ML score v2 + SHAP, STT, LLM sentiment, learning loop | Real | Planned |
 
@@ -434,43 +436,43 @@ flowchart LR
   end
   LDB <-->|/sync/push · /sync/pull| API
   D <--> API
-  subgraph Core[Spring Boot core · Oracle VM, India region]
+  subgraph Core[FastAPI core · Azure VM, India region]
     API[REST API + RBAC] --> CG{Compliance Guard}
     CG --> N[Nudge orchestrator]
     API --> AL[Allocation · OR-Tools]
     API --> PTP[PTP + escalation scheduler]
     API --> PAY[Payments + webhook]
     API --> AUD[(Hash-chained audit log)]
-    API --> DB[(MySQL: one case record)]
+    API --> DB[(PostgreSQL + PostGIS: one case record)]
   end
   N --> E[Brevo email] & S[Android SMS gateway] & W[WhatsApp Cloud API test no.]
   PAY <-->|payment link / signed webhook| RZP[Razorpay test mode]
-  API <-->|zrok tunnel| AI
-  subgraph AI[AI service · FastAPI on RTX 3050]
+  API <-->|job queue| AI
+  subgraph AI[AI worker · same codebase · CPU]
     SC[Score: scorecard + LightGBM/SHAP] 
     STT[IndicConformer STT]
-    SEN[Sentiment: Gemma 3 4B via Ollama]
+    SEN[Sentiment: XLM-RoBERTa, batch]
   end
 ```
 
 | Component | Responsibility | Tech | Why this over the obvious alternative | Who explains it (suggested, owner to confirm) |
 |---|---|---|---|---|
 | Agent app | Worklist, case, visit, notes, payments QR, offline outbox | React Native (Expo dev build), expo-sqlite, expo-location, expo-audio | The team knows TypeScript; a real installed app beats a PWA for GPS, mic and background sync. Kotlin is not in the team's skills | Mahipal |
-| Core API | Cases, scoring client, allocation, PTP, payments, sync, RBAC | Spring Boot 3 + JPA | Nilanchal's shipped stack; transactions + unique constraints = exactly-once | Nilanchal |
-| Database | One case record, ledger, outbox dedupe, audit | MySQL 8 | Team familiarity; PowerSync supports MySQL as a fallback [[#^src-65\|65]] | Nilanchal |
-| Compliance Guard | Pre-check every outbound action; evidence pack | Spring service + rule table | A gate, not a report: can't be bypassed; rules are data, so the window can be 09–18 for microfinance | Nilanchal |
-| Allocation | Filter + optimise assignments | Google OR-Tools (Java) | Real workload balancing vs greedy; greedy kept as fallback | Jamil / Nilanchal |
-| AI service | Score, STT, sentiment | FastAPI, LightGBM, SHAP, IndicConformer, Ollama | ₹0, private, uses the 3050; cloud free tiers only as fallback | Jamil |
+| Core API | Cases, scoring client, allocation, PTP, payments, sync, RBAC | FastAPI + SQLAlchemy | The team knows it best; one language for API and AI; transactions + unique constraints = exactly-once | Nilanchal |
+| Database | One case record, ledger, outbox dedupe, audit | PostgreSQL + PostGIS | Distance queries for allocation; PowerSync supports PostgreSQL as a fallback [[#^src-65\|65]] | Nilanchal |
+| Compliance Guard | Pre-check every outbound action; evidence pack | FastAPI service + rule table | A gate, not a report: can't be bypassed; rules are data, so the window can be 09–18 for microfinance | Nilanchal |
+| Allocation | Filter + optimise assignments | Google OR-Tools (Python) | Real workload balancing vs greedy; greedy kept as fallback | Jamil / Nilanchal |
+| AI service | Score, STT, sentiment | Python worker, LightGBM, SHAP, IndicConformer, XLM-RoBERTa | ₹0, private, CPU only; cloud free tiers only as fallback | Jamil |
 | Web dashboards | Role views, map, leaderboard | React + Vite + Recharts + Leaflet (OSM, attributed [[#^src-66\|66]]) | The team knows React | Mahipal / Nilanchal |
 | Channels | Email, SMS, WhatsApp | Brevo, android-sms-gateway, Meta Cloud API | ₹0; each behind one `Channel` interface with a mock | Nilanchal |
 | Payments | Links, webhooks, receipts | Razorpay test mode; Cashfree sandbox fallback | No KYC for test mode [[#^src-44\|44]] | Nilanchal |
-| Hosting | Public HTTPS for webhooks | Oracle Always Free ARM VM + Docker Compose + Caddy [[#^src-72\|72]] | Free, enough RAM for Spring + MySQL + OSRM; India region | Jamil |
+| Hosting | Public HTTPS for webhooks | Azure for Students VM + Docker Compose + Caddy | Student credits, no card; India region | Jamil |
 
 ### 7d. AI 20/80 split
 
 | Part | AI builds fast | Team must design and own |
 |---|---|---|
-| Spring CRUD, DTOs, JPA entities, React screens, RN screens | ✅ scaffolding | Data model, state machines (case, PTP, payment) |
+| FastAPI CRUD, Pydantic models, SQLAlchemy entities, React screens, RN screens | ✅ scaffolding | Data model, state machines (case, PTP, payment) |
 | Offline sync | Boilerplate for SQLite and fetch | Idempotency, conflict rules, cursor semantics |
 | Webhook handler | HMAC helper | Exactly-once ledger, auto-stop logic |
 | Compliance Guard | Rule table CRUD | Which RBI paragraph maps to which check; evidence-pack contents |
@@ -509,7 +511,7 @@ Window: 10 Nov → deck due 30 Dec 2026 (aim for the 28th) → presentations 1�
 | Razorpay webhook | Tunnel or VM down; delayed event | Signed mock-gateway button (same code path, labelled); recorded clip |
 | WhatsApp test number | Template not approved; recipient not verified | Mock inbox screen; show approved template screenshot |
 | Android SMS gateway | SIM, battery or network | Email + logged mock SMS |
-| AI service on laptop (zrok) | Laptop asleep, tunnel drops; Gemma + IndicConformer don't fit in 4 GB VRAM together | Sentiment runs as a batch job; cached scores in MySQL; Sarvam/Groq for STT (disclosed, data leaves India) |
+| AI worker on CPU | Slow transcription or sentiment on CPU | Sentiment runs as a nightly batch; STT runs in the background; cached scores in PostgreSQL; Sarvam/Groq for STT (disclosed, data leaves India) |
 | Venue Wi-Fi | Down | Phone hotspot; the offline demo is the point anyway |
 | GPS indoors | No fix | Last-known fix with accuracy shown; flagged, not faked |
 
@@ -519,8 +521,8 @@ Ranked safest-to-reduce first, decided now, so any cut under pressure follows th
 1. Full uplift modelling → keep only the 5% hold-out ([[#7a. Requirements coverage (Prescribed mode)|R14]] still met)
 2. OR-Tools optimiser → greedy filter-and-rank ([[#7a. Requirements coverage (Prescribed mode)|R4]] wording still met)
 3. MuRIL fine-tune → direct LLM labels ([[#7a. Requirements coverage (Prescribed mode)|R19]] still met)
-4. IndicConformer on the 3050 → Sarvam credits / Groq Whisper ([[#7a. Requirements coverage (Prescribed mode)|R20]] still met; data leaves the device, which must be disclosed)
-5. Oracle hosting → local `docker compose` + zrok ([[#7a. Requirements coverage (Prescribed mode)|R22]] story moves to a slide)
+4. IndicConformer on CPU → faster-whisper on CPU / Sarvam credits / Groq Whisper ([[#7a. Requirements coverage (Prescribed mode)|R20]] still met; data leaves the device, which must be disclosed)
+5. Azure hosting → local `docker compose` + zrok ([[#7a. Requirements coverage (Prescribed mode)|R22]] story moves to a slide)
 6. LightGBM v2 → scorecard v1 only ([[#7a. Requirements coverage (Prescribed mode)|R2]] met; [[#7a. Requirements coverage (Prescribed mode)|R24]] bonus weakened)
 
 If any **must** slips past 14 Dec, the owner decides which minimal version ships (rule 0). The AI does not decide this.
@@ -620,9 +622,9 @@ If any **must** slips past 14 Dec, the owner decides which minimal version ships
 | Phase | Scope | What changes technically | Exit criterion |
 |---|---|---|---|
 | 0 · Pilot | 1 branch, 1 portfolio, ~10 agents, 4 weeks | Nothing: one Docker Compose stack in an Indian region | PTP kept rate and cure rate measured against the 5% hold-out |
-| 1 · Lender | All branches of one lender | Region/branch hierarchy already in the data model; managed MySQL; DLT templates registered; WhatsApp from the lender's own business account | Evidence pack passes the lender's internal audit |
+| 1 · Lender | All branches of one lender | Region/branch hierarchy already in the data model; managed PostgreSQL; DLT templates registered; WhatsApp from the lender's own business account | Evidence pack passes the lender's internal audit |
 | 2 · Multi-portfolio | Personal, two-wheeler, microfinance | Contact-window and cap rules per product (e.g. microfinance 09:00–18:00 [[#^src-17\|17]]) are just rule rows | No code change for a new product |
-| 3 · Multi-lender | SaaS, one tenant per lender | Tenant isolation by `lender_id`; horizontally scaled stateless Spring service; AI service on a GPU node | Per-tenant data residency and retention honoured |
+| 3 · Multi-lender | SaaS, one tenant per lender | Tenant isolation by `lender_id`; horizontally scaled stateless FastAPI service; AI worker on its own node | Per-tenant data residency and retention honoured |
 
 ---
 

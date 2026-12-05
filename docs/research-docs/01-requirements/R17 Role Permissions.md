@@ -27,7 +27,7 @@ Source: [[Brief#Scope (confirmed by owner, 2026-11-09)|Brief › Scope]], verbat
 _Who uses it, what starts it, what goes in, what comes out._
 
 - **Personas:** All four internal roles — [[P1 Field Recovery Agent|P1]] (mobile worklist, own assigned cases, own progress `S13`–`S22`), [[P2 Level-2 Manager|P2]] (branch/team queue, allocation, escalations, cash deposit confirm, logged unmask `S2`–`S6`, `S10`, `S12`), [[P3 Level-1 Manager|P3]] (regional governance, rules, default rules, learning-loop approval, audit verify `S7`–`S9`, `S11`), and [[P4 Executive|P4]] (enterprise dashboards, sentiment map, leaderboard, read-only audit/evidence without unmasking `S2`, `S9`–`S11`) (`[[Feature Catalogue|F12, F17]]`, `[[04 API & Data Brief#Auth and roles|04 API & Data Brief › Auth and roles]]`).
-- **Trigger:** Web login (`S1`, `O1`), agent device login (`S13`, `O27`), or every authenticated REST/SSE request checked by Spring Security RBAC and org-unit scope (`O2`–`O44`).
+- **Trigger:** Web login (`S1`, `O1`), agent device login (`S13`, `O27`), or every authenticated REST/SSE request checked by FastAPI RBAC dependencies and org-unit scope (`O2`–`O44`).
 - **Inputs:** User credentials/token, assigned role (`AGENT`, `L2`, `L1`, `EXEC`, `ADMIN`), `org_unit_id` scope (`E3`, `E4`), and configurable role-seniority order ([[Assumptions#AS2 Manager seniority|AS2]]).
 - **Outputs:** Scoped role views, masked vs unmasked field filtering (`O9`), allowed vs `403 Forbidden` endpoint enforcement (`O20` below `L1`, `O9` for `AGENT`/`EXEC`), and single-device session token for `AGENT` (`E4`) ([[04 API & Data Brief#Auth and roles|04 API & Data Brief › Auth and roles]]).
 
@@ -87,7 +87,7 @@ Four roles, ordered as in AS2; the hierarchy is configurable
 
 **Options considered:**
 
-1. **Spring Security RBAC with 4 distinct roles (`AGENT`, `L2`, `L1`, `EXEC`), configurable L1/L2 seniority (`AS2`), and `OrgUnit` tree scoping (`E3`):**
+1. **FastAPI RBAC (JWT + role dependencies) with 4 distinct roles (`AGENT`, `L2`, `L1`, `EXEC`), configurable L1/L2 seniority (`AS2`), and `OrgUnit` tree scoping (`E3`):**
    - *Pros:* Enforces least-privilege access at API and UI layers, cleanly accommodates opposite organiser answers on `Q5` via configuration (`AS2`) [[Assumptions#AS2 Manager seniority|AS2]], and works smoothly with device-bound mobile PIN/biometric sessions (`O27`) [[04 API & Data Brief#Auth and roles|04 API & Data Brief]].
    - *Cons:* Requires testing every endpoint against all four roles and defining exact user-provisioning ownership (open in §11).
 2. **Hard-coded 3-role hierarchy (`Agent`, `Manager`, `Executive`):**
@@ -95,7 +95,7 @@ Four roles, ordered as in AS2; the hierarchy is configurable
    - *Cons:* Fails the explicit 4-role requirement (`R17`) and conflates daily branch ops (`P2`) with regional policy/model governance (`P3`) [[Research Report#1. Problem decoded|Research Report §1]].
 3. **External IAM / OIDC identity provider (Keycloak / Auth0):**
    - *Pros:* Enterprise SSO and MFA out of the box.
-   - *Cons:* Adds heavy memory/container overhead to the 12 GB Oracle Always Free VM and complicates offline device-bound PIN/biometric sessions for agents [[Field App Review Themes]].
+   - *Cons:* Adds heavy memory/container overhead to the small Azure for Students VM and complicates offline device-bound PIN/biometric sessions for agents [[Field App Review Themes]].
 
 Sources: [[Research Report#1. Problem decoded|Research Report §1]], [[Research Report#7a. Requirements coverage (Prescribed mode)|§7a]], [[Assumptions#AS2 Manager seniority|AS2]], [[04 API & Data Brief#Auth and roles|04 API & Data Brief › Auth and roles]], [[Field App Review Themes]].
 

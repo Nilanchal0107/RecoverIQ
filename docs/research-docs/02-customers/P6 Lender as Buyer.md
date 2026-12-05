@@ -60,7 +60,7 @@ While `P6` is the buying organisation rather than an end-user screen role in [[0
 ## 6. Device, language and working conditions
 
 - **Technical environment:** Many base/middle-layer NBFCs and UCBs run legacy Core Banking Systems (CBS) or Loan Management Systems (LMS) with batch CSV/Excel exports and limited internal IT bandwidth [[Sources#^src-139|139]][[Sources#^src-140|140]].
-- **Deployment & compliance posture:** Must support Indian cloud/VM deployment (`Oracle India region` / Docker Compose in pilot, horizontally scaled stateless Spring + managed MySQL + India-hosted AI/Bhashini in production [[Research Report#9. Business and impact case|Research Report §9]][[04 Stress Test]]), clean data portability (no proprietary lock-in), and documented third-party/open-source licensing (`T&C 06` / [[04 Stress Test]] #21).
+- **Deployment & compliance posture:** Must support Indian cloud/VM deployment (`Azure India region` / Docker Compose in pilot, horizontally scaled stateless FastAPI + managed PostgreSQL/PostGIS + India-hosted AI/Bhashini in production [[Research Report#9. Business and impact case|Research Report §9]][[04 Stress Test]]), clean data portability (no proprietary lock-in), and documented third-party/open-source licensing (`T&C 06` / [[04 Stress Test]] #21).
 - **Geography:** Initial go-to-market target is Maharashtra NBFCs and UCBs (`458` UCBs in Maharashtra—nearly a third of India's `1,457` UCBs [[Sources#^src-169|169]]) accessible near the team's Mumbai base [[Research Report#9. Business and impact case|Research Report §9]], driving Marathi/Hindi/English multi-language requirements (`R20`, `K15`).
 
 ## 7. Quotes and evidence

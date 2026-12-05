@@ -13,9 +13,9 @@ tags: [integration]
 ## 1. Snapshot
 
 - **Need:** Hosting ([[Research Report#7a. Requirements coverage (Prescribed mode)|R22]])
-- **Free primary option:** Oracle Always Free ARM VM (Docker Compose)
+- **Free primary option:** Azure for Students VM, India region (Docker Compose); no card needed ([[Decision Log]] 2026-12-04)
 - **Fallback:** Local `docker compose up`
-- **Catch:** Idle VMs reclaimed after 7 days; Indian region needed [[Research Report#^src-8|8]]
+- **Catch:** $100 student credit runs out; India region must be allowed on the student subscription ⚠; Indian region needed [[Research Report#^src-8|8]]
 - **Evidence:** [[Research Report#^src-72|72]]
 - **Used by:** [[R22 Mobile-First Auditable Scalable|R22]]
 

@@ -98,7 +98,7 @@ tags: [register, compliance]
 
 - **Clause:** RBI Digital Lending Directions 2025, `para 13(iv)` (`RBI/2025-26/36`) [[Research Report#^src-8|8]][[01 Domain and Regulation#2.3 RBI Digital Lending Directions, 2025|01 Domain §2.3]]
 - **Requires:** `"all data is stored only in servers located within India"`; if any processing occurs outside India, data must be deleted from overseas servers and brought back to India `"within 24 hours of processing"` [[01 Domain and Regulation#2.3 RBI Digital Lending Directions, 2025|01 Domain §2.3]]
-- **Our response (draft):** Core API, MySQL, and backups hosted in an Indian cloud region (Oracle Always Free Mumbai/Hyderabad home region); production AI/STT runs on India-hosted GPUs or Bhashini; demo topology keeps PII pseudonymised before any dev tunnel/cloud fallback and documents `demo ≠ production` ([[04 Stress Test]] #12)
+- **Our response (draft):** Core API, PostgreSQL, and backups hosted in an Indian cloud region (Azure for Students VM, India region; confirm the region is allowed on the student subscription); production AI/STT runs on India-hosted GPUs or Bhashini; demo topology keeps PII pseudonymised before any dev tunnel/cloud fallback and documents `demo ≠ production` ([[04 Stress Test]] #12)
 - **Rulebook:** [[Rulebook - RBI Digital Lending Directions 2025]]
 - **Applies to:** [[R16 Security and Privacy|R16]] · [[R22 Mobile-First Auditable Scalable|R22]]
 - **Exact values to configure:** `storage_region = India_only` (`ap-mumbai-1` / `ap-hyderabad-1`); `overseas_processing_repatriation_max_hours = 24`; `send_unmasked_pii_offshore = false`; in force since `2025-05-08`

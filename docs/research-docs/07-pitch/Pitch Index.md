@@ -12,9 +12,9 @@ Where the material for the Quasar 5.0 Round 0/1 idea deck and judge prep lives. 
 
 ## Active Idea Deck (`Code Geass` · `PS 01 – FINTECH` · `RecoverIQ`)
 
-- **Slide-by-slide draft (6 slides matching the official template):** [[Deck Outline]]
-- **Official PowerPoint template:** `docs/research-docs/07-pitch/template.pptx` *(Slide 0 Team Info + Slides `01`–`05`; Slide 7 contains submission rules — delete Slide 7 before export; save as `CodeGeass_PS01_RecoverIQ.pptx`)*
-- **Early submission target:** **4–6 Dec 2026** (hard portal close **30 Dec 2026** [[Rules]] · [[Rulebook - Hackathon Rules]])
+- **Slide-by-slide content (single source, 2026-12-04):** [[PP Content Index]] · [[Deck Outline]] is superseded (layout sketches and cite register only)
+- **Official PowerPoint template:** `docs/research-docs/references/Quasar_5.0_Idea_Submission_Template.pptx` *(Slide 0 Team Info + Slides `01`–`05`; Slide 7 contains submission rules — delete Slide 7 before export; save as `CodeGeass_PS01_RecoverIQ.pptx`)*
+- **Submit:** **4 Dec 2026** (first 100 submissions only); presentations from **21 Dec**; prototype by 21 Dec ([[Decision Log]])
 
 ## Source Material Linked by the Deck
 

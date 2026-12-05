@@ -26,10 +26,10 @@ _Turn the wording into something measurable or checkable._
 
 - **Focused AI in four concrete workflow steps (excluding cut bloat):** Restricts AI to scoring (`[[R02 Risk Scoring and Ranked Queue|R2]]`), learning feedback (`[[R14 Learning Loop|R14]]`), multilingual voice-note STT (`[[R20 Borrower Note Capture|R20]]`), and borrower sentiment (`[[R19 Sentiment View|R19]]`), while cutting out-of-scope LLM voice negotiation (`D7`, `CR-02`/`CR-06` risks) and pre-delinquency (`D10`) ([[Differentiator Register]]):
   - *Propensity scoring:* LightGBM trained on `Home Credit` instalment-lateness behaviour [[Research Report#^src-70|70]] (not origination-only `L&T` [[Research Report#^src-69|69]]) emitting top-3 plain-language SHAP reasons (`[[Differentiator Register#D8 Plain-Language Reason Codes|D8]]`) with pin-code/city features excluded (`[[04 Stress Test]]` #20).
-  - *Multilingual STT:* `IndicConformer 600M` (22 scheduled Indian languages [[Research Report#^src-56|56]]) running off-handset on the FastAPI GPU service, verified by measuring WER on `~50` real consented Hindi/Marathi/English recordings (`[[04 Stress Test]]` #9).
-  - *Sentiment extraction:* Batch local `Gemma 3 4B` (`keep_alive: 0`) or fine-tuned `MuRIL` [[Research Report#^src-60|60]][[Research Report#^src-61|61]] emitting `{−1, 0, +1, reason}` over `[[Assumptions#AS3 Sentiment source|AS3]]` signals without sending unmasked PII to cloud free tiers that train on inputs (`[[03 Data and APIs#6. Sentiment (Indian languages / Hinglish)|03 Data and APIs §6]]`).
+  - *Multilingual STT:* `IndicConformer 600M` (22 scheduled Indian languages [[Research Report#^src-56|56]]) running off-handset on the FastAPI AI worker (CPU), verified by measuring WER on `~50` real consented Hindi/Marathi/English recordings (`[[04 Stress Test]]` #9).
+  - *Sentiment extraction:* Batch CPU `XLM-RoBERTa` multilingual sentiment (Cardiff NLP), with fine-tuned `MuRIL` [[Research Report#^src-60|60]] later, emitting `{−1, 0, +1}` + driver keywords over `[[Assumptions#AS3 Sentiment source|AS3]]` signals without sending unmasked PII to cloud free tiers that train on inputs (`[[03 Data and APIs#6. Sentiment (Indian languages / Hinglish)|03 Data and APIs §6]]`).
   - *Governed learning loop:* Nightly predicted-vs-actual comparison proposing explainable updates alongside a `5%` random hold-out [[Research Report#^src-43|43]], gated on `[[P3 Level-1 Manager|P3]]` approval (`O20`).
-- **Rule-based parity & graceful degradation (`[[Original-Problem-Statement]]`):** Because rule-based logic is *"equally acceptable"* [[Original-Problem-Statement]], every AI endpoint (`O39`–`O41` in [[04 API & Data Brief#Operations|04 API & Data Brief]]) falls back cleanly (deterministic scorecard v1 on `503`, typed notes if STT fails, batch retry on sentiment), and batch sentiment avoids 4 GB RTX 3050 VRAM collisions with STT (`[[04 Stress Test]]` #13) while keeping budget Android phones light (`[[Field App Review Themes]]`).
+- **Rule-based parity & graceful degradation (`[[Original-Problem-Statement]]`):** Because rule-based logic is *"equally acceptable"* [[Original-Problem-Statement]], every AI endpoint (`O39`–`O41` in [[04 API & Data Brief#Operations|04 API & Data Brief]]) falls back cleanly (deterministic scorecard v1 on `503`, typed notes if STT fails, batch retry on sentiment), and batch sentiment avoids CPU contention with STT (`[[04 Stress Test]]` #13) while keeping budget Android phones light (`[[Field App Review Themes]]`).
 - **Honest measurement & licences:** Under `S4` (`[[Open Questions]]`), the prototype demonstrates mechanisms without claiming lift percentages from synthetic outcomes (`[[04 Stress Test]]` #7/#9), backtests scoring on `Home Credit` real history, and verifies dataset/model licences (`OQ-01`, `OQ-02`, `[[04 Stress Test]]` #21).
 
 ## 3. Which functions carry it
@@ -56,7 +56,7 @@ _What we plan to do and why._
 
 **Current plan (draft, from [[Research Report#7a. Requirements coverage (Prescribed mode)|Research Report §7a]]):**
 
-ML score v2 + SHAP, STT, LLM sentiment, learning loop
+ML score v2 + SHAP, STT, multilingual sentiment model, learning loop
 
 **In the demo:** Real
 
