@@ -38,7 +38,7 @@ These hold facts that many notes depend on. Edit them here and link to them from
 | `02-customers` | Who we build for and what they want | [[Customers Index]] |
 | `03-competitors` | Alternatives a lender could use instead | [[Competitor Matrix]] |
 | `04-rules-and-compliance` | Rulebooks and the rules extracted from them | [[Rules and Compliance Index]] |
-| `05-usp-and-features` | Our edge and the feature list | [[USP Statement]] · [[Feature Catalogue]] |
+| `05-usp-and-features` | Our edge and the feature list | [[USP Statement]] · [[Feature Catalogue]] · [[UX Guidelines Research]] |
 | `06-data-and-integrations` | Outside services and datasets | [[Integrations Index]] |
 | `07-pitch` | Material for the deck and the judges; `pp-content` holds the slide-by-slide deck source | [[Pitch Index]] · [[PP Content Index]] |
 | `glossary` | Finance terms, eight chapters | [[Glossary]] |
