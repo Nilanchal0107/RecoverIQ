@@ -1,7 +1,7 @@
 ---
 type: technical-doc
 doc: 10
-status: locked
+status: reviewed
 owner: AI
 updated: 2026-12-07
 tags: [technical]
@@ -9,7 +9,7 @@ tags: [technical]
 
 # API Contracts
 
-> **Status: locked (written by AI on 2026-12-07 from documents 6, 7 and 9 and the locked requirement notes; §7 settled 2026-12-07). Locked by the owner on 2026-12-07 ([[Decision Log]]).** Any remaining **proposed** marker was accepted at lock (lock grilling Q56). Rules: [[Conventions]]. Every endpoint cites the locked rule that needs it. Wire-level choices that no note decides (error body, pagination, token format, naming, the worker endpoints) are marked **proposed** and listed in §7. Where this note and a locked note disagree, the locked note wins. Documents 6, 7 and 9 are themselves `researching`; when they change, this note follows them.
+> **Status: reviewed. Reopened 2026-12-07 for the web-hosting change ([[Decision Log]] 2026-12-07); relock after review.** Before that: **locked (written by AI on 2026-12-07 from documents 6, 7 and 9 and the locked requirement notes; §7 settled 2026-12-07). Locked by the owner on 2026-12-07 ([[Decision Log]]).** Any remaining **proposed** marker was accepted at lock (lock grilling Q56). Rules: [[Conventions]]. Every endpoint cites the locked rule that needs it. Wire-level choices that no note decides (error body, pagination, token format, naming, the worker endpoints) are marked **proposed** and listed in §7. Where this note and a locked note disagree, the locked note wins. Documents 6, 7 and 9 are themselves `researching`; when they change, this note follows them.
 
 **What it settles:** Exact requests, responses and errors, as OpenAPI.
 
@@ -35,7 +35,8 @@ tags: [technical]
 
 | Topic | Convention | Source |
 |---|---|---|
-| **Base URL** | `https://<host>/api`. Caddy proxies `/api` to the API and serves the web build at `/`. HTTPS only, TLS 1.2+; plain HTTP redirects | [[R16 Security and Privacy\|R16]]-BR4, [[Architecture#4. Deployment]] |
+| **Base URL** | `https://<host>/api`. Caddy on the VM proxies `/api` to the API; the web app is served separately by Vercel ([[Decision Log]] 2026-12-07). HTTPS only, TLS 1.2+; plain HTTP redirects | [[R16 Security and Privacy\|R16]]-BR4, [[Architecture#4. Deployment]] |
+| **CORS** | Allowed origins: the Vercel web origin and `localhost` for development, from `CORS_ALLOWED_ORIGINS` ([[Integration Specs#3. Configuration]]). Allowed headers include `Authorization` and `Last-Event-ID`. No cookies, so no credentialed requests | [[Architecture#4. Deployment]] AD-16 |
 | **Versioning** | No version in the path for v1; there is one client of each kind and both ship from this repository. The phone sends `schema_version` on every pull; a mismatch returns `410` and a full resync | [[R07 Offline Capability\|R7]]-BR7 |
 | **Format** | JSON, UTF-8. Field names in `snake_case`, the same names as [[Data Model and Data Dictionary]]. Enums upper snake case, as stored | Data Model §1 |
 | **Authentication** | `Authorization: Bearer <access token>`. Three token kinds: web user, agent device, AI worker. Lifetimes in [[Permissions Matrix#Sessions]]. Signed JWTs carrying `user_id`, `lender_id`, `role`, `device_id` (agents) and expiry; refresh tokens are opaque and stored hashed (`E32.refresh_token_hash` for devices) | [[R17 Role Permissions\|R17]]-BR6 |

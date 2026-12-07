@@ -1,7 +1,7 @@
 ---
 type: technical-doc
 doc: 13
-status: locked
+status: reviewed
 owner: AI
 updated: 2026-12-07
 tags: [technical]
@@ -9,7 +9,7 @@ tags: [technical]
 
 # Integration Specs
 
-> **Status: locked (written by AI on 2026-12-07 from the 12 locked integration notes and the locked requirement notes; §4 settled 2026-12-07). Locked by the owner on 2026-12-07 ([[Decision Log]]).** Any remaining **proposed** marker was accepted at lock (lock grilling Q56). Rules: [[Conventions]]. Provider facts (limits, endpoints, payload fields, setup steps) live in each integration note and are linked, not copied. This note adds what the code does with them: the adapter call, how each error maps to our states, the fallback, and the demo mock. Timeouts, retry counts and variable names are **proposed** and listed in §4. Where this note and a locked note disagree, the locked note wins.
+> **Status: reviewed. Reopened 2026-12-07 for the web-hosting change ([[Decision Log]] 2026-12-07); relock after review.** Before that: **locked (written by AI on 2026-12-07 from the 12 locked integration notes and the locked requirement notes; §4 settled 2026-12-07). Locked by the owner on 2026-12-07 ([[Decision Log]]).** Any remaining **proposed** marker was accepted at lock (lock grilling Q56). Rules: [[Conventions]]. Provider facts (limits, endpoints, payload fields, setup steps) live in each integration note and are linked, not copied. This note adds what the code does with them: the adapter call, how each error maps to our states, the fallback, and the demo mock. Timeouts, retry counts and variable names are **proposed** and listed in §4. Where this note and a locked note disagree, the locked note wins.
 
 **What it settles:** Setup, calls and fallbacks for each outside service.
 
@@ -252,6 +252,8 @@ One subsection per note in [[Integrations Index]]. **Setup** links to the note's
 - **Public URL:** `PUBLIC_BASE_URL` (the student domain via Caddy) is the base of every webhook URL registered with Razorpay, the SMS gateway, Brevo and Meta. No tunnel; local development replays saved payloads (note §7).
 - **Region:** Central India, to be confirmed (`T-01`); if not allowed, stop and ask ([[Compliance Rules Register#CR-09 Data stored in India|CR-09]]).
 - **VM down:** run the same Compose file on a laptop. Webhooks cannot reach it, so payments are shown with `MockGateway` or replayed payloads (note §7).
+- **Web app:** served by Vercel from `web/` on `main` at `https://recover-iq-nine.vercel.app/`; it calls `PUBLIC_BASE_URL/api` across origins, allowed by `CORS_ALLOWED_ORIGINS` (note §3, [[Decision Log]] 2026-12-07). Plan terms and project settings: `T-15`.
+- **Uptime for judging:** from 21 Dec until the results the VM runs without stopping, with a weekly check (`T-16`).
 
 ## 3. Configuration
 
@@ -261,6 +263,8 @@ Environment variable **names only** (**proposed**). Values live in the env file 
 |---|---|
 | `APP_ENV` | `local` or `demo` |
 | `PUBLIC_BASE_URL` | Base of webhook URLs, receipt links and payment-link callbacks |
+| `CORS_ALLOWED_ORIGINS` | Origins allowed to call the API: the Vercel web origin, and `localhost` in `local` |
+| `VITE_API_BASE_URL` | Set in the Vercel project, not on the VM: the API base the web build calls. Not a secret |
 | `DATABASE_URL` | PostgreSQL connection |
 | `PII_ENC_KEY`, `PII_ENC_KEY_ID` | AES-256-GCM key for personal fields and the key ID stored with each value ([[R16 Security and Privacy\|R16]]-BR3) |
 | `PII_BIDX_KEY` | HMAC-SHA-256 blind-index key, separate from the encryption key |

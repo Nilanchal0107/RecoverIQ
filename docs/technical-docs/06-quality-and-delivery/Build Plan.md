@@ -47,6 +47,8 @@ _Cover: Table: task, requirement IDs, depends on, owner, due, status._
 | T-12 | Pin Python, PostgreSQL, PostGIS and web library versions in the repository when the code starts | [[Architecture]] |
 | T-13 | Decide the repository layout for application code (API package root, where `openapi.json` and the env file template live) | [[API Contracts]] |
 | T-14 | Test every agent (**M**) screen on the team's lowest-spec phone, outdoors at midday and at the largest font size | [[Wireframes]] · [[UX Guidelines Research]] |
+| T-15 | Read the Vercel project's plan terms and build limits; check its settings: root directory `web/`, production branch `main`, single-page-app rewrites so deep links load, `VITE_API_BASE_URL` set | [[Integration - Hosting]] |
+| T-16 | From 21 Dec until the results, once a week: open `https://recover-iq-nine.vercel.app/`, sign in with a demo account, check the queue loads and the nightly reset ran; restart the VM if not | [[Non-Functional Requirements]] NFR-A10 |
 
 ## 4. Order of work
 

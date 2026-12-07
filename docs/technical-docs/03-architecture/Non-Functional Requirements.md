@@ -1,7 +1,7 @@
 ---
 type: technical-doc
 doc: 14
-status: locked
+status: reviewed
 owner: AI
 updated: 2026-12-07
 tags: [technical]
@@ -9,7 +9,7 @@ tags: [technical]
 
 # Non-Functional Requirements
 
-> **Status: locked (written by AI on 2026-12-06 from locked notes; §7 settled 2026-12-07). Locked by the owner on 2026-12-07 ([[Decision Log]]).** Any remaining **proposed** marker was accepted at lock (lock grilling Q56). Rules: [[Conventions]]. Every target is set by the rule cited next to it, and this note gathers them into one checklist. To change a number, change the rule; this note follows. Targets marked "a starting point, not sourced" are decisions in their notes, which field interviews (`OQ-06`) may revise.
+> **Status: reviewed. Reopened 2026-12-07 for the web-hosting change ([[Decision Log]] 2026-12-07); relock after review.** Before that: **locked (written by AI on 2026-12-06 from locked notes; §7 settled 2026-12-07). Locked by the owner on 2026-12-07 ([[Decision Log]]).** Any remaining **proposed** marker was accepted at lock (lock grilling Q56). Rules: [[Conventions]]. Every target is set by the rule cited next to it, and this note gathers them into one checklist. To change a number, change the rule; this note follows. Targets marked "a starting point, not sourced" are decisions in their notes, which field interviews (`OQ-06`) may revise.
 
 **What it settles:** Performance, security, retention and scale targets.
 
@@ -42,7 +42,7 @@ tags: [technical]
 
 | ID | Requirement | Rule |
 |---|---|---|
-| NFR-S1 | HTTPS everywhere with TLS 1.2 or newer, ended at Caddy on the India-region host. Plain HTTP only redirects | [[R16 Security and Privacy\|R16]]-BR4 |
+| NFR-S1 | HTTPS everywhere with TLS 1.2 or newer. API and data traffic ends at Caddy on the India-region host; the static web app is served over HTTPS by Vercel ([[Decision Log]] 2026-12-07). Plain HTTP only redirects | [[R16 Security and Privacy\|R16]]-BR4 |
 | NFR-S2 | Phone, email, address and loan account number are encrypted in the application with AES-256-GCM before they reach PostgreSQL. Each value carries its key ID. Phone and loan account number also get an HMAC-SHA-256 blind index with a separate key | R16-BR3 |
 | NFR-S3 | Two keys per environment, stored in an env file outside the repository and database, readable only by the API's system user. No key in the repository, database or vault | R16-BR5 |
 | NFR-S4 | Every response masks fields by role (R16-BR1 table). The agent never receives a raw phone number. Every unmask and playback is audited | R16-BR1, [[R17 Role Permissions\|R17]]-BR2 |
@@ -102,7 +102,7 @@ The numbers come from [[R22 Mobile-First Auditable Scalable|R22]]-BR1 (a startin
 
 ## 5. Availability and recovery
 
-No uptime target is set for the demo: the goal is that the demo works on the day and no data is lost. A pilot target waits on `OQ-10` ([[Open Questions]]).
+No uptime percentage is set for the demo: the goal is that the demo works whenever it is opened and no data is lost. A pilot target waits on `OQ-10` ([[Open Questions]]).
 
 | ID | Requirement | Source |
 |---|---|---|
@@ -115,6 +115,7 @@ No uptime target is set for the demo: the goal is that the demo works on the day
 | NFR-A7 | Network down for an agent: work continues offline and nothing is dropped ([[Offline Sync Spec]]) | [[R07 Offline Capability\|R7]]-BR1, BR5 |
 | NFR-A8 | API restart: no event lost (events stay in the outbox table until processed, [[Event Catalogue#3. Failure handling]]) | proposed |
 | NFR-A9 | Demo path: live steps must run live; steps 6–8 may fall back to a recording | [[R23 Prototype and Pilot-to-Scale\|R23]]-BR1 |
+| NFR-A10 | Judging window: from 21 Dec until the results, the VM runs without stopping and the hosted web app shows live data; checked weekly (Build Plan `T-16`). The demo data resets every night ([[Seed Data Spec#5. Generation and reset]]) | [[Decision Log]] 2026-12-07 |
 
 ## 6. How each is verified
 
@@ -154,6 +155,7 @@ No uptime target is set for the demo: the goal is that the demo works on the day
 | NFR-A6 | Switch a channel off | R08-AC4 |
 | NFR-A7 | Offline sync scenarios | [[Offline Sync Spec#6. Test scenarios]] |
 | NFR-A9 | Full demo-path rehearsal | R23-AC1 |
+| NFR-A10 | Open `https://recover-iq-nine.vercel.app/`, sign in with a demo account and see the queue load; next morning, check the nightly reset ran | Build Plan `T-16`; add to [[Test Plan]] |
 
 ## 7. Open questions
 

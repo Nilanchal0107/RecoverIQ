@@ -1,7 +1,7 @@
 ---
 type: technical-doc
 doc: 16
-status: locked
+status: reviewed
 owner: AI
 updated: 2026-12-07
 tags: [technical]
@@ -9,7 +9,7 @@ tags: [technical]
 
 # Seed Data Spec
 
-> **Status: locked (written by AI on 2026-12-06 from the locked [[Integration - Seed Data]] note and the requirement notes; §6 settled 2026-12-07). Locked by the owner on 2026-12-07 ([[Decision Log]]).** Any remaining **proposed** marker was accepted at lock (lock grilling Q56). Rules: [[Conventions]]. Sizes, states and payment patterns are decided. Percentages, the branch layout, the history method and the scripted records are **proposed** here so the demo path and the acceptance tests have something fixed to run against; they are listed in §6. Where this note and a locked note disagree, the locked note wins.
+> **Status: reviewed. Reopened 2026-12-07 for the web-hosting change ([[Decision Log]] 2026-12-07); relock after review.** Before that: **locked (written by AI on 2026-12-06 from the locked [[Integration - Seed Data]] note and the requirement notes; §6 settled 2026-12-07). Locked by the owner on 2026-12-07 ([[Decision Log]]).** Any remaining **proposed** marker was accepted at lock (lock grilling Q56). Rules: [[Conventions]]. Sizes, states and payment patterns are decided. Percentages, the branch layout, the history method and the scripted records are **proposed** here so the demo path and the acceptance tests have something fixed to run against; they are listed in §6. Where this note and a locked note disagree, the locked note wins.
 
 **What it settles:** The synthetic dataset the demo needs.
 
@@ -192,6 +192,15 @@ The application cannot delete audit rows ([[R15 Audit and Compliance|R15]]-BR4),
 5. Start the API, with the simulated offset cleared.
 
 Run the reset before every demo run. The golden dump holds synthetic data only and lives with the demo VM, not in the vault.
+
+**Nightly reset during judging** ([[Decision Log]] 2026-12-07): from 21 Dec until the results, the same script runs every night on the VM from a scheduled job (**proposed**: 03:00 India time), so anything a judge changes is undone by morning ([[Non-Functional Requirements]] NFR-A10). Razorpay test links used by judges still count against the test-mode link cap, which a reset does not restore ([[Architecture#7. Risks and fallbacks]]).
+
+### Demo accounts for judges
+
+Sign-in screen W01 lists, in demo mode only, the synthetic accounts a judge can use ([[Wireframes]] W01, [[Decision Log]] 2026-12-07):
+
+- **Web:** one seeded L2, one seeded L1 and the Executive, each with the "Demo account" badge. Their passwords come from the VM's env file and are shown on W01; they are never written in the vault or the repository.
+- **Agent app:** one seeded agent reserved for judges (**proposed**: an agent with a synthetic phone number, not a team phone). A judge registers the APK with that number; the OTP shows in the demo inbox W18 ([[R17 Role Permissions|R17]]-BR6). Registering revokes that agent's previous device, which is why it is not an agent the team demos with.
 
 ### Load-test variant
 

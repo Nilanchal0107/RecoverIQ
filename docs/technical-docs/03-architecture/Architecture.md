@@ -1,7 +1,7 @@
 ---
 type: technical-doc
 doc: 5
-status: locked
+status: reviewed
 owner: AI
 updated: 2026-12-07
 tags: [technical]
@@ -9,7 +9,7 @@ tags: [technical]
 
 # Architecture
 
-> **Status: locked (written by AI on 2026-12-06 from the Decision Log and locked notes; §8 settled 2026-12-07). Locked by the owner on 2026-12-07 ([[Decision Log]]).** Any remaining **proposed** marker was accepted at lock (lock grilling Q56). Rules: [[Conventions]]. Every choice below links to the [[Decision Log]] row or locked rule that made it. A few implementation details no note decides are marked **proposed** and listed in §8. Where this note and a locked note disagree, the locked note wins.
+> **Status: reviewed. Reopened 2026-12-07 for the web-hosting change ([[Decision Log]] 2026-12-07); relock after review.** Before that: **locked (written by AI on 2026-12-06 from the Decision Log and locked notes; §8 settled 2026-12-07). Locked by the owner on 2026-12-07 ([[Decision Log]]).** Any remaining **proposed** marker was accepted at lock (lock grilling Q56). Rules: [[Conventions]]. Every choice below links to the [[Decision Log]] row or locked rule that made it. A few implementation details no note decides are marked **proposed** and listed in §8. Where this note and a locked note disagree, the locked note wins.
 
 **What it settles:** The TRD: services, stack, deployment, and the reason for each choice.
 
@@ -29,7 +29,8 @@ tags: [technical]
 ```mermaid
 flowchart LR
   Agent([P1 Agent<br/>Android phone]) -->|HTTPS sync| RIQ
-  Mgr([P2 L2 · P3 L1 · P4 Exec<br/>browser]) -->|HTTPS + SSE| RIQ
+  Mgr([P2 L2 · P3 L1 · P4 Exec<br/>browser]) -->|loads web app| VCL[Vercel<br/>static web build]
+  Mgr -->|HTTPS + SSE, CORS| RIQ
   Bor([P5 Borrower<br/>any phone]) -->|pays| RZP
   Bor -->|opens receipt link| RIQ
   RIQ[[RecoverIQ<br/>Azure VM, Central India]]
@@ -59,7 +60,7 @@ Not shown, because they are used once at setup:
 | Component | Responsibility | Talks to | Source |
 |---|---|---|---|
 | **Agent app** (Expo development build) | Screens `M01`–`M15`. Encrypted local database. Outbox. Offline Compliance Guard check against a cached rule table. GPS, audio | API (`/sync/push`, `/sync/pull`, audio upload) | [[R05 Agent Mobile App\|R5]], [[R07 Offline Capability\|R7]], [[Offline Sync Spec]] |
-| **Web app** (React + Vite) | Screens `W01`–`W19`; live case status over SSE | API (REST, SSE) | [[User Flows and Screen Inventory]] |
+| **Web app** (React + Vite, in `web/`, served by Vercel) | Screens `W01`–`W19`; live case status over SSE. Static files only; holds no data | API (REST, SSE) across origins, allowed by CORS | [[User Flows and Screen Inventory]]; [[Decision Log]] 2026-12-07 |
 | **API** (FastAPI, one process) | Every command and query. Owns the single case record ([[R21 Shared Case Record\|R21]]) | PostgreSQL, outside services | [[Decision Log]] 2026-12-04 |
 | ↳ Auth and permissions | Web tokens, device registration and PIN, permission and scope check on every endpoint | | [[R17 Role Permissions\|R17]]-BR4, BR6 |
 | ↳ Intake | CSV/JSON import, upsert, DPD and bucket | | [[R01 Case Intake\|R1]] |
@@ -80,7 +81,7 @@ Not shown, because they are used once at setup:
 | **Scheduler** (inside the API process, AD-13) | Runs the timed jobs in [[Event Catalogue#2. Events]] (poller, breach job, DPD ageing, purge, escalation ageing) | API modules | §8 |
 | **AI worker** (same Python codebase, on a team laptop CPU) | Score v2 (LightGBM + SHAP), speech-to-text (IndicConformer; faster-whisper for English), sentiment batch (XLM-RoBERTa), learning-loop proposals. Each has a rule-based fallback | Pulls jobs from the API over HTTPS | [[Decision Log]] 2026-12-04, [[Integration - Hosting]] §2, [[R24 AI-Driven Approach\|R24]]-BR1 |
 | **PostgreSQL + PostGIS** (Docker on the VM) | All data; job queue table (AD-13); `NOTIFY` for live updates (AD-5) | | [[Decision Log]] 2026-12-06 |
-| **Caddy** | TLS termination (Let's Encrypt), serves the web build, reverse proxy to the API | | [[Integration - Hosting]] |
+| **Caddy** | TLS termination (Let's Encrypt), reverse proxy to the API (which also serves the borrower receipt page `B03`) | | [[Integration - Hosting]] |
 
 ## 3. Stack
 
@@ -101,31 +102,36 @@ Every choice here costs nothing to run, on free tiers or open-source software.
 | Telephony | Mock `TelephonyProvider` | | `S2` settled | [[Integration - Telephony]] |
 | Seed data | Faker `en_IN` for people; a real pin-code directory for places | | | [[Integration - Seed Data]] |
 | Hosting | Azure for Students, one Standard_B2ls_v2 VM (2 vCPU, 4 GiB), Central India, Docker Compose, Caddy | | Student credit, no card | [[Integration - Hosting]] |
+| Web hosting | Vercel, built from `web/` on `main` | | The deck already links to `https://recover-iq-nine.vercel.app/` | [[Decision Log]] 2026-12-07; [[Integration - Hosting]] |
 
 ## 4. Deployment
 
 ```mermaid
 flowchart TB
   subgraph VM[Azure B2ls_v2 · Central India · Docker Compose]
-    C[caddy :443<br/>TLS, web build] --> A[api<br/>FastAPI + scheduler]
+    C[caddy :443<br/>TLS] --> A[api<br/>FastAPI + scheduler]
     A --> D[(postgres + postgis<br/>volume, nightly pg_dump)]
   end
+  V[Vercel<br/>web build from web/ on main]
   L[AI worker on team laptop] -->|HTTPS, worker token| C
   P[Agent phones] -->|HTTPS| C
-  B[Browsers] -->|HTTPS| C
+  B[Browsers] -->|loads web app| V
+  B -->|HTTPS API calls, CORS| C
 ```
 
 - **Environments:**
   - **Local:** each developer runs the same Compose file.
-  - **Demo:** the VM, which also serves the pilot-style demo.
-  - **No staging environment.**
+  - **Demo:** the VM for the API and data, and Vercel for the web app at `https://recover-iq-nine.vercel.app/`, the link in the deck. Together they also serve the pilot-style demo.
+  - **No staging environment.** Every change to `web/` on `main` redeploys the hosted web app; it may break during the build, but from 21 Dec it must show the finished work ([[Decision Log]] 2026-12-07).
 
   The local Compose file is also the fallback when the VM fails ([[Integration - Hosting]] §7).
 - **Region:** Central India, required by [[Compliance Rules Register#CR-09 Data stored in India|CR-09]]. Whether the student subscription allows it is Build Plan `T-01`. If India is not allowed, stop and ask.
-- **Domain and TLS:** the team's free student domain with a Let's Encrypt certificate through Caddy; DuckDNS as fallback (`T-11`). The same domain authenticates Brevo.
+- **Domain and TLS:** the team's free student domain with a Let's Encrypt certificate through Caddy; DuckDNS as fallback (`T-11`). The same domain authenticates Brevo. The Vercel page is served over HTTPS, and browsers block its calls to a plain-HTTP API, so the API must be on HTTPS before the hosted web app can work.
+- **CORS:** the API allows the Vercel origin and `localhost` (development) only. Tokens travel in the `Authorization` header, not cookies, so no cross-site cookie is needed ([[API Contracts#1. Conventions]]).
 - **Secrets:** stored only in environment files on the VM, readable by the API's system user. This covers the encryption key, blind-index key, Razorpay keys, webhook secrets and channel tokens. None go in the repository, database or vault ([[R16 Security and Privacy|R16]]-BR5).
 - **Release (proposed):** `git pull` on the VM, then `docker compose up -d --build`. Database migrations run on API start. A release happens only when no demo is running.
-- **Cost control:** a budget alert on the subscription; stop the VM when not demoing. If the credit runs out, a teammate's subscription takes over from the same Compose file ([[Integration - Hosting]]).
+- **Release of the web app:** merging a change to `web/` into `main` redeploys Vercel; no step on the VM.
+- **Cost control:** a budget alert on the subscription. Before 21 Dec, stop the VM when not in use; from 21 Dec until the results it runs without stopping, with a weekly check (`T-16`, [[Decision Log]] 2026-12-07). If the credit runs out, a teammate's subscription takes over from the same Compose file ([[Integration - Hosting]]).
 
 ## 5. Cross-cutting concerns
 
@@ -166,12 +172,14 @@ Each record summarises the decision; the decision itself lives in the [[Decision
 | AD-13 | PostgreSQL job table, pulled by the AI worker over HTTPS with its own token; timed jobs run by a scheduler inside the API process | A message broker or a separate scheduler service | No new service on the 4 GiB VM; jobs survive restarts because they are rows | [[Decision Log]] 2026-12-07 |
 | AD-14 | Voice notes, recordings and ID card photos stored as files on the VM's data disk; the database holds the file reference | Object storage | Disk encryption at rest is the Azure managed-disk default (confirm under `T-01`); field encryption (R16-BR3) stays for database fields | [[Decision Log]] 2026-12-07 |
 | AD-15 | Nightly `pg_dump` copied to Azure Blob Storage in the same India region | Copy kept only on the VM | Survives loss of the VM; stays in India ([[Compliance Rules Register#CR-09 Data stored in India\|CR-09]]); cost checked under `T-02` | [[Decision Log]] 2026-12-07 |
+| AD-16 | Web app on Vercel; API and data on the VM | Caddy serving the web build on the VM (the earlier plan) | The deck's link keeps working with no change; two origins, so the API needs HTTPS and a CORS allow-list; no borrower data on Vercel ([[Compliance Rules Register#CR-09 Data stored in India\|CR-09]]) | [[Decision Log]] 2026-12-07 |
 
 ## 7. Risks and fallbacks
 
 | Risk | Effect | Fallback | Tracked in |
 |---|---|---|---|
 | Central India not allowed on the student subscription | Data-residency rule cannot be met | Stop and ask before choosing another region | `T-01`, [[Compliance Rules Register#CR-09 Data stored in India\|CR-09]] |
+| VM down while judges open the hosted site (21 Dec to the results) | The Vercel page loads but shows no data | Weekly check `T-16`; restart, or move to a teammate's subscription and repoint the domain | [[Integration - Hosting]] §7 |
 | VM down on demo day | Nothing reachable | Local Compose on a laptop; webhooks replayed from saved payloads (no tunnel) | [[Integration - Hosting]] §7 |
 | Razorpay webhook disabled after 24 h of failures, or unreachable | `PAID` not shown | 5-minute poller; check webhook health before each demo; mock gateway sending signed payloads, labelled simulated | [[R10 Payment Confirmation\|R10]]-BR4, [[Integration - Payments]] |
 | 30-link cap in Razorpay test mode | No new links | Second teammate's test account | [[Integration - Payments]] |
