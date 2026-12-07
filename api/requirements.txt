@@ -1,0 +1,6 @@
+# T-12 pins (Python 3.12, PostgreSQL 16 + PostGIS 3.5). FastAPI >= 0.135.0 is needed for built-in SSE (Architecture §3).
+fastapi==0.165.2
+uvicorn==0.55.0
+psycopg[binary]==3.3.9
+PyJWT==2.15.1
+argon2-cffi==25.1.0

@@ -1,0 +1,54 @@
+"""Synthetic demo lender: regions, branches and one Executive, L1 and L2 users. Run: SEED_PASSWORD=... python -m app.seed [slug]"""
+import os
+import sys
+
+from .db import connect
+from .migrate import run
+from .security import hasher
+
+REGIONS = {"North": ["Alpha", "Bravo"], "South": ["Charlie", "Delta"]}
+
+
+def seed_lender(conn, slug: str, password: str) -> dict:
+    """Create one synthetic lender (R01-BR9: everything labelled synthetic). Returns ids and emails by key."""
+    h = hasher.hash(password)
+    lender = conn.execute(
+        """INSERT INTO lender (name, type, gro_name, gro_phone, gro_email, gro_address, is_synthetic, demo_mode)
+           VALUES (%s, 'NBFC', 'Synthetic GRO', '+910000000000', %s, 'Synthetic address', true, true) RETURNING id""",
+        (f"{slug.title()} NBFC (synthetic)", f"gro@{slug}.example"),
+    ).fetchone()["id"]
+    out = {"lender": lender, "regions": {}, "branches": {}, "users": {}}
+
+    def user(key, role, unit=None):
+        email = f"{key}@{slug}.example"
+        out["users"][key] = (
+            conn.execute(
+                "INSERT INTO app_user (lender_id, role, org_unit_id, name, email, password_hash) VALUES (%s,%s,%s,%s,%s,%s) RETURNING id",
+                (lender, role, unit, f"{key} (synthetic)", email, h),
+            ).fetchone()["id"],
+            email,
+        )
+
+    user("exec", "EXEC")
+    for region, branches in REGIONS.items():
+        rid = conn.execute(
+            "INSERT INTO org_unit (lender_id, kind, name) VALUES (%s, 'REGION', %s) RETURNING id", (lender, region)
+        ).fetchone()["id"]
+        out["regions"][region] = rid
+        user(f"l1.{region.lower()}", "L1", rid)
+        for b in branches:
+            bid = conn.execute(
+                "INSERT INTO org_unit (lender_id, kind, parent_id, name) VALUES (%s, 'BRANCH', %s, %s) RETURNING id",
+                (lender, rid, f"{region} {b}"),
+            ).fetchone()["id"]
+            out["branches"][b] = bid
+            user(f"l2.{b.lower()}", "L2", bid)
+    return out
+
+
+if __name__ == "__main__":
+    slug = sys.argv[1] if len(sys.argv) > 1 else "demo"
+    with connect() as c:
+        run(c)
+        seeded = seed_lender(c, slug, os.environ["SEED_PASSWORD"])
+        print("seeded", slug, "users:", [e for _, e in seeded["users"].values()])

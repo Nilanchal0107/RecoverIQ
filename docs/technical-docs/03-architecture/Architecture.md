@@ -90,9 +90,9 @@ Every choice here costs nothing to run, on free tiers or open-source software.
 | Layer | Choice | Version | Reason | Decision |
 |---|---|---|---|---|
 | Agent app | React Native, Expo **development build** (not Expo Go), `expo-sqlite` with SQLCipher, `expo-secure-store`, `expo-location`, `expo-audio`, `expo-background-task`, NetInfo | Expo SDK 58 (current docs, [[Sources#^src-185\|185]]) | TypeScript skills; SQLCipher needs a development build | [[Decision Log]] 2026-12-04; [[Integration - Offline Sync]] |
-| Web app | React + Vite, Recharts, Leaflet (OSM tiles with attribution), Lucide icons | not pinned | Team skills | [[Decision Log]] 2026-12-04; [[Design System]] |
-| API and AI worker | Python, FastAPI, one codebase | FastAPI ≥ 0.135.0 for built-in SSE ([[Sources#^src-207\|207]]); Python version not pinned | One language for API and AI | [[Decision Log]] 2026-12-04 |
-| Database | PostgreSQL + PostGIS in Docker, nightly `pg_dump` | not pinned | PostGIS for distance; Docker saves the managed-database cost | [[Decision Log]] 2026-12-04, 2026-12-06 |
+| Web app | React + Vite, Recharts, Leaflet (OSM tiles with attribution), Lucide icons | `web/package.json` (React 18, Vite 5) | Team skills | [[Decision Log]] 2026-12-04; [[Design System]] |
+| API and AI worker | Python, FastAPI, one codebase | FastAPI ≥ 0.135.0 for built-in SSE ([[Sources#^src-207\|207]]); Python 3.12 (`api/requirements.txt`) | One language for API and AI | [[Decision Log]] 2026-12-04 |
+| Database | PostgreSQL + PostGIS in Docker, nightly `pg_dump` | PostgreSQL 16, PostGIS 3.5 (`postgis/postgis:16-3.5`) | PostGIS for distance; Docker saves the managed-database cost | [[Decision Log]] 2026-12-04, 2026-12-06 |
 | Distance | PostGIS `geography`: `ST_Distance`, `ST_DWithin`, `<->` | | Straight-line distance is enough for v1 | [[Integration - Maps and Distance]] |
 | AI models | IndicConformer 600M (Hindi, Marathi); faster-whisper `small` int8 (English); `cardiffnlp/twitter-xlm-roberta-base-sentiment`; LightGBM + SHAP | | CPU only | [[Decision Log]] 2026-12-04 |
 | Payments | Razorpay test mode | | No KYC in test mode | [[Integration - Payments]] |
