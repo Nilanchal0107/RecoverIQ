@@ -1,15 +1,15 @@
 ---
 type: technical-doc
 doc: 5
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-06
+updated: 2026-12-07
 tags: [technical]
 ---
 
 # Architecture
 
-> **Status: researching (written by AI on 2026-12-06 from the Decision Log and locked notes, pending team review).** Rules: [[Conventions]]. Every choice below links to the [[Decision Log]] row or locked rule that made it. A few implementation details no note decides are marked **proposed** and listed in §8. Where this note and a locked note disagree, the locked note wins.
+> **Status: locked (written by AI on 2026-12-06 from the Decision Log and locked notes; §8 settled 2026-12-07). Locked by the owner on 2026-12-07 ([[Decision Log]]).** Any remaining **proposed** marker was accepted at lock (lock grilling Q56). Rules: [[Conventions]]. Every choice below links to the [[Decision Log]] row or locked rule that made it. A few implementation details no note decides are marked **proposed** and listed in §8. Where this note and a locked note disagree, the locked note wins.
 
 **What it settles:** The TRD: services, stack, deployment, and the reason for each choice.
 
@@ -77,9 +77,9 @@ Not shown, because they are used once at setup:
 | ↳ Live updates | Publishes case changes after commit; SSE endpoint `O10` | Web app | [[R21 Shared Case Record\|R21]]-BR7 |
 | ↳ Dashboards, leaderboard, sentiment views | Read models over confirmed data | | [[R12 Dashboards\|R12]], [[R13 Agent Leaderboard\|R13]], [[R19 Sentiment View\|R19]] |
 | ↳ Retention | Daily purge with tombstones; legal hold | | [[R16 Security and Privacy\|R16]]-BR2 |
-| **Scheduler** (inside the API process; **proposed**) | Runs the timed jobs in [[Event Catalogue#2. Events]] (poller, breach job, DPD ageing, purge, escalation ageing) | API modules | §8 |
+| **Scheduler** (inside the API process, AD-13) | Runs the timed jobs in [[Event Catalogue#2. Events]] (poller, breach job, DPD ageing, purge, escalation ageing) | API modules | §8 |
 | **AI worker** (same Python codebase, on a team laptop CPU) | Score v2 (LightGBM + SHAP), speech-to-text (IndicConformer; faster-whisper for English), sentiment batch (XLM-RoBERTa), learning-loop proposals. Each has a rule-based fallback | Pulls jobs from the API over HTTPS | [[Decision Log]] 2026-12-04, [[Integration - Hosting]] §2, [[R24 AI-Driven Approach\|R24]]-BR1 |
-| **PostgreSQL + PostGIS** (Docker on the VM) | All data; job queue table (**proposed**); `NOTIFY` for live updates | | [[Decision Log]] 2026-12-06 |
+| **PostgreSQL + PostGIS** (Docker on the VM) | All data; job queue table (AD-13); `NOTIFY` for live updates (AD-5) | | [[Decision Log]] 2026-12-06 |
 | **Caddy** | TLS termination (Let's Encrypt), serves the web build, reverse proxy to the API | | [[Integration - Hosting]] |
 
 ## 3. Stack
@@ -153,7 +153,7 @@ Each record summarises the decision; the decision itself lives in the [[Decision
 |---|---|---|---|---|
 | AD-1 | React Native (Expo) + React/Vite + FastAPI + PostgreSQL/PostGIS | Replaced Spring Boot, MySQL and Next.js. One language for the API and AI | AI and API share models and code; Expo needs a development build for SQLCipher | [[Decision Log]] 2026-12-04 |
 | AD-2 | One Azure for Students VM in Central India, database in Docker | Oracle needed a card. The managed database was not used, to keep one Compose file | 4 GiB RAM ceiling; nightly `pg_dump` is the only backup; credit ends the demo if spent | [[Decision Log]] 2026-12-04, 2026-12-06 |
-| AD-3 | AI worker on team laptop CPUs, not on the VM | No GPU; the VM has 4 GiB | Notes are transcribed in the background; worker downtime falls back to rules. Data leaves the VM for a laptop (§7, §8) | [[Decision Log]] 2026-12-04; [[Integration - Hosting]] §2 |
+| AD-3 | AI worker on team laptop CPUs, not on the VM | No GPU; the VM has 4 GiB | Notes are transcribed in the background; worker downtime falls back to rules. Data leaves the VM for a laptop in India: allowed for **synthetic demo data only**; a pilot with real borrowers runs the worker on an India-region VM ([[Decision Log]] 2026-12-07) | [[Decision Log]] 2026-12-04; [[Integration - Hosting]] §2 |
 | AD-4 | Own sync on `expo-sqlite`, per-row push results | Realm is end of life. PowerSync was the fallback but is not used | We own the protocol: [[Offline Sync Spec]] | [[R07 Offline Capability\|R7]]-BR5, BR6 |
 | AD-5 | SSE for web live updates, pull for mobile | Polling only (heavier, slower), or WebSockets/FCM (extra service, no need) | One-way push is enough because writes are commands | [[R21 Shared Case Record\|R21]]-BR7, BR8 |
 | AD-6 | Audit chain per lender, in the same transaction, advisory lock | One global chain would bottleneck and mix lenders | Chain check runs per lender; exportable on exit | [[R15 Audit and Compliance\|R15]]-BR3 |
@@ -163,6 +163,9 @@ Each record summarises the decision; the decision itself lives in the [[Decision
 | AD-10 | PostGIS straight-line distance, no OSRM | OSRM needs RAM the VM lacks | Distance is "as the crow flies", shown in km | [[Decision Log]] 2026-12-06 |
 | AD-11 | Greedy allocation only | `OPTIMISER` (OR-Tools) is out of v1 | Deterministic, testable on fixtures | [[R04 Allocation\|R4]]-BR7 |
 | AD-12 | WhatsApp off by default; SMS through a team phone; Razorpay only | Policy and DLT block every compliant free route | Demo channels are labelled demo-only | [[Decision Log]] 2026-12-06 |
+| AD-13 | PostgreSQL job table, pulled by the AI worker over HTTPS with its own token; timed jobs run by a scheduler inside the API process | A message broker or a separate scheduler service | No new service on the 4 GiB VM; jobs survive restarts because they are rows | [[Decision Log]] 2026-12-07 |
+| AD-14 | Voice notes, recordings and ID card photos stored as files on the VM's data disk; the database holds the file reference | Object storage | Disk encryption at rest is the Azure managed-disk default (confirm under `T-01`); field encryption (R16-BR3) stays for database fields | [[Decision Log]] 2026-12-07 |
+| AD-15 | Nightly `pg_dump` copied to Azure Blob Storage in the same India region | Copy kept only on the VM | Survives loss of the VM; stays in India ([[Compliance Rules Register#CR-09 Data stored in India\|CR-09]]); cost checked under `T-02` | [[Decision Log]] 2026-12-07 |
 
 ## 7. Risks and fallbacks
 
@@ -182,11 +185,17 @@ Each record summarises the decision; the decision itself lives in the [[Decision
 
 ## 8. Open questions
 
-- [ ] **Personal data on the AI worker laptop:** audio and transcripts leave the India-region VM for a team laptop (AD-3), and audio cannot be pseudonymised ([[R16 Security and Privacy|R16]]-BR1). Is a laptop in India acceptable under [[Compliance Rules Register#CR-09 Data stored in India|CR-09]] for synthetic demo data, and what is the plan for a pilot with real borrowers? Owner decision; record it in [[Decision Log]].
-- [ ] **Job queue and scheduler:** no note decides how jobs reach the worker or how timed jobs run. This note proposes a PostgreSQL job table that the worker pulls over HTTPS with its own token, and an in-process scheduler in the API (no new service on the 4 GiB VM). Owner to confirm.
-- [ ] **Audio and recording storage:** no note says where voice notes and recordings are stored on the VM, or whether the files are encrypted at rest. [[R16 Security and Privacy|R16]]-BR3 covers fields only. Owner to decide.
-- [ ] **Backups off the VM:** the nightly `pg_dump` lives on the same VM unless it is copied off. Where does the copy go? See [[Non-Functional Requirements#5. Availability and recovery]].
-- [ ] **Version pins:** Python, PostgreSQL, PostGIS and web library versions are not pinned in any note. Pin them in the repository when the code starts; this is a team task for [[Build Plan]] §3.
-- [ ] **Live-update transport:** R21 lists PostgreSQL `NOTIFY` feeding SSE as its preferred option but leaves "Decision: not yet recorded". This note uses it. Add the row to [[Decision Log]].
+- [x] **Personal data on the AI worker laptop:** audio and transcripts leave the India-region VM for a team laptop (AD-3), and audio cannot be pseudonymised ([[R16 Security and Privacy|R16]]-BR1). Is a laptop in India acceptable under [[Compliance Rules Register#CR-09 Data stored in India|CR-09]] for synthetic demo data, and what is the plan for a pilot with real borrowers? Owner decision; record it in [[Decision Log]].
+  - **Decided 2026-12-07:** allowed for synthetic demo data only; a pilot runs the worker on an India-region VM (AD-3).
+- [x] **Job queue and scheduler:** no note decides how jobs reach the worker or how timed jobs run. This note proposes a PostgreSQL job table that the worker pulls over HTTPS with its own token, and an in-process scheduler in the API (no new service on the 4 GiB VM). Owner to confirm.
+  - **Decided 2026-12-07:** PostgreSQL job table pulled by the worker with its own token; in-process scheduler in the API (AD-13).
+- [x] **Audio and recording storage:** no note says where voice notes and recordings are stored on the VM, or whether the files are encrypted at rest. [[R16 Security and Privacy|R16]]-BR3 covers fields only. Owner to decide.
+  - **Decided 2026-12-07:** files on the VM's data disk, covered by Azure's default managed-disk encryption, to be confirmed under `T-01` (AD-14).
+- [x] **Backups off the VM:** the nightly `pg_dump` lives on the same VM unless it is copied off. Where does the copy go? See [[Non-Functional Requirements#5. Availability and recovery]].
+  - **Decided 2026-12-07:** copied to Azure Blob Storage in the same India region (AD-15).
+- [x] **Version pins:** Python, PostgreSQL, PostGIS and web library versions are not pinned in any note. Pin them in the repository when the code starts; this is a team task for [[Build Plan]] §3.
+  - **Decided 2026-12-07:** moved to [[Build Plan]] §3 as `T-12`.
+- [x] **Live-update transport:** R21 lists PostgreSQL `NOTIFY` feeding SSE as its preferred option but leaves "Decision: not yet recorded". This note uses it. Add the row to [[Decision Log]].
+  - **Decided 2026-12-07:** PostgreSQL `NOTIFY` feeding SSE; recorded in [[Decision Log]] 2026-12-07 (AD-5).
 
 Vault-wide questions go in [[Open Questions]].

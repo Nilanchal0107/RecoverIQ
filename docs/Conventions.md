@@ -61,12 +61,15 @@ Cite these IDs in notes, commit messages and code comments. Never reuse or renum
 |---|---|---|
 | R1–R24 | Requirements from the problem statement | [[Requirements Index]] |
 | R04-BR1 | A business rule inside a requirement | That requirement's note, section 3 |
+| R01-AC1 | An acceptance criterion inside a requirement; also the test ID | That requirement's note, section 10 |
 | CR-01 … | Compliance rules | [[Compliance Rules Register]] |
 | AS1 … | Assumptions | [[Assumptions]] |
 | Q1–Q8 | Questions for the organisers | [[Open Questions]] |
 | S1–S4 | Decisions waiting for the owner | [[Open Questions]] |
 | OQ-01 … | Research questions | [[Open Questions]] |
 | D1–D10 | Differentiators | [[Differentiator Register]] |
+| W01 …, M01 …, B01 … | Screens: web, mobile (agent app), borrower | [[User Flows and Screen Inventory]] |
+| E1 … | Data entities | [[Data Model and Data Dictionary]] |
 | P1–P6 | Customers | [[Customers Index]] |
 | F1–F23 | Draft features | [[01 Product Brief]] |
 | J1–J5 | Draft user journeys | [[02 UX Brief]] |

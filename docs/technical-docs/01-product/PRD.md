@@ -1,15 +1,15 @@
 ---
 type: technical-doc
 doc: 1
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-06
+updated: 2026-12-07
 tags: [technical]
 ---
 
 # PRD
 
-> **Status: researching (written by AI on 2026-12-06 from locked research, pending team review).** Rules: [[Conventions]]. Every source note below is `locked`. This document adds no fact of its own: each line links to the note that holds the fact. Where the two disagree, the source note wins.
+> **Status: locked (written by AI on 2026-12-06 from locked research; open questions settled 2026-12-07). Locked by the owner on 2026-12-07 ([[Decision Log]]).** Rules: [[Conventions]]. Every source note below is `locked`. This document adds no fact of its own: each line links to the note that holds the fact. Where the two disagree, the source note wins.
 
 **What it settles:** Features, priorities and acceptance criteria for each requirement.
 
@@ -76,7 +76,7 @@ Behaviour is defined by the business rules in each note's §3 (§5 for R21–R24
 ### R4 Allocation
 - **Features:** F4, F15 · **Priority:** Must
 - **Behaviour:**
-  - "Run allocation" proposes an agent for each field case. Candidates must pass hard filters (branch pin code, bucket skill, certificate, capacity, microfinance gate) and are ranked greedily. Nothing is active until L2 confirms.
+  - "Run allocation" proposes an agent for each field case. Candidates must pass hard filters (branch pin code, bucket skill, certificate, capacity) and are ranked greedily. The microfinance gate blocks the visit, not the allocation (R04-BR3). Nothing is active until L2 confirms.
   - Confirmation sends the 24-hour notice and sets "visitable from".
   - Reassignment has defined triggers and handles the losing agent's offline work ([[R04 Allocation#3. Business rules|R04-BR1 – BR14]]).
 
@@ -269,7 +269,9 @@ Decided in [[Decision Log]] (2026-11-09) and recorded in [[Differentiator Regist
 
 ## 8. Open questions
 
-- [ ] **AC ID scheme:** the acceptance-criteria IDs (`R01-AC1` …) are used here and in [[Traceability Matrix]] as test IDs. The owner should add them to the ID table in [[Conventions]] §5.
-- [ ] **Team review:** this document was written by AI. The team should review it and then set it to `locked` ([[Conventions]] §4).
+- [x] **AC ID scheme:** the acceptance-criteria IDs (`R01-AC1` …) are used here and in [[Traceability Matrix]] as test IDs. The owner should add them to the ID table in [[Conventions]] §5.
+  - **Decided 2026-12-07:** added to [[Conventions]] §5.
+- [x] **Team review:** this document was written by AI. The team should review it and then set it to `locked` ([[Conventions]] §4).
+  - **Decided 2026-12-07:** a technical doc locks once its open questions are settled and one teammate has read it end to end. Reader for this note: Nilanchal ([[Decision Log]] 2026-12-07).
 
 Vault-wide questions that touch this document stay in [[Open Questions]]: `Q5` (covered by AS2), `Q6` / `S1` (covered by AS8), `Q8` (covered by AS1 and AS3), `OQ-01`, `OQ-02`, `OQ-06` (covered by AS7), `OQ-09`, `OQ-10`. None of them blocks code; each is covered by a named assumption or a decided demo value.

@@ -1,15 +1,15 @@
 ---
 type: technical-doc
 doc: 11
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-06
+updated: 2026-12-07
 tags: [technical]
 ---
 
 # Event Catalogue
 
-> **Status: researching (written by AI on 2026-12-06, pending team review).** Rules: [[Conventions]]. [[State Machines]] (document 7) is still a stub, so this catalogue is derived from the locked requirement notes' §4 (states and transitions) and their timing rules. When document 7 is written it becomes the source, and this note must match it. The envelope, retry and dead-letter rules in §1 and §3 are **proposed** here (§5).
+> **Status: locked (written by AI on 2026-12-06; §5 settled 2026-12-07). Locked by the owner on 2026-12-07 ([[Decision Log]]).** Any remaining **proposed** marker was accepted at lock (lock grilling Q56). Rules: [[Conventions]]. [[State Machines]] is the source for every transition; each transition there has its event here (checked 2026-12-07). The envelope, transport, retry and dead-letter rules in §1 and §3 were decided on 2026-12-07 ([[Decision Log]]).
 
 **What it settles:** Events the system emits and what reacts to each.
 
@@ -30,7 +30,7 @@ The difference matters for correctness.
 
 `<entity>.<past-tense verb>`, lower snake case, for example `case.status_changed`, `promise.broken`, `payment.confirmed`. One event type per fact. Consumers filter by type and never parse free text.
 
-### Envelope (proposed)
+### Envelope
 
 | Field | Meaning |
 |---|---|
@@ -46,7 +46,7 @@ The difference matters for correctness.
 | `audit_seq` | The `seq` of the audit event written with the change, linking the event to the chain |
 | `payload` | IDs, codes and masked values only; **never raw personal data** (R15-BR2, [[R16 Security and Privacy\|R16]]-BR1) |
 
-### Transport (proposed)
+### Transport
 
 1. **Write:** the change, its audit event and its domain event rows go in the **same transaction**. The domain event rows go into an `event_outbox` table.
 2. **Wake:** after commit, PostgreSQL `NOTIFY` wakes the dispatcher. `NOTIFY` is delivered only after commit, and a payload must stay under 8000 bytes, so the notification carries IDs only ([[R21 Shared Case Record|R21]] §5, [[Sources#^src-205|205]]).
@@ -95,9 +95,11 @@ The **Req** column gives the requirement IDs. Consumers marked **SSE** push to o
 | `contact.scheduled` / `contact.deferred` | Cadence step created / moved to the next window opening | template key, channel, send_after | Nudge orchestrator | Send loop | R8-BR3, BR4 |
 | `contact.sent` / `contact.delivered` / `contact.read` | Channel reports | channel, message ID | Channel adapters | Case status (`OPEN → IN_PROGRESS` on first delivery); timeline (SSE) | R8, R21-BR2 |
 | `contact.failed` | Channel reports failure | channel, error | Channel adapters | Nudge orchestrator (fallback: a new attempt on the next allowed channel) | R8-BR1 |
+| `contact.unknown` | A send call timed out, so it may still have sent | channel | Channel adapters | Nudge orchestrator: **no fallback** until a status callback arrives or the next send-loop run, so one step never goes out on two channels ([[Integration Specs#Timeouts and retries]]) | R8-BR1 |
 | `contact.cancelled` | Stop condition met at send time | which stop | Nudge orchestrator | Timeline | R8-BR6 |
 | `contact.simulated` | Demo send to a number off the allow-list | | Nudge orchestrator | W18 demo inbox | R8-BR8 |
-| `optout.received` | `STOP` reply or unsubscribe | channel | Channel adapters | Nudge orchestrator; Track (all enabled channels opted out → `FIELD`) | R8-BR6, R3-BR3 |
+| `optout.received` | `STOP` reply (SMS `sms:received`, WhatsApp `messages[]`) or email unsubscribe (our own signed link, or Brevo `unsubscribed`) | channel | Channel adapters; unsubscribe endpoint | Nudge orchestrator (nothing more on that channel; required notices go on the next channel not opted out); Track (all enabled channels opted out → `FIELD`) | R8-BR6, R3-BR3 |
+| `message.received` | Any other borrower reply by SMS or WhatsApp | channel, message ID | Channel adapters | Sentiment (`E41`, [[R19 Sentiment View\|R19]]-BR1); timeline | R19-BR1 |
 | `call.completed` | Bridged call ends (mock in v1) | duration, recording ID, `retain_until` | Telephony adapter | Timeline; outcome form (M06); dashboards (call minutes) | R15-BR5, [[Integration - Telephony]] |
 
 ### Field work
@@ -116,12 +118,16 @@ The **Req** column gives the requirement IDs. Consumers marked **SSE** push to o
 |---|---|---|---|---|---|
 | `promise.created` | Promise recorded (phone or L2) | amount, due date, replaced promise | Sync / W04 | Case status (`PTP`); nudge orchestrator (pause; schedule `PTP_DUE`); Scoring | R11-BR1, R8-BR6 |
 | `promise.kept` / `promise.partially_kept` / `promise.broken` / `promise.cancelled` | Judged by payment or by the hourly breach job | confirmed total | Payments / breach job | Scoring; case status (`PTP → IN_PROGRESS` when broken); escalation (2nd broken in 60 days); agent follow-up task (gap `G9`); nudge orchestrator (resume); SSE | R11-BR3 – BR5 |
-| `escalation.opened` | Broken-promise repeat, late violation, rejected deposit, deposit overdue | cause, owner, due | Various | W07 badge; SSE | R11-BR5, R10-BR5, R15-BR5 |
+| `escalation.opened` | Broken-promise repeat, overdue task, late violation, flagged visit, rejected deposit, deposit overdue, cure held | cause, owner, due | Various | W07 badge; SSE | R11-BR5, R10-BR5, R15-BR5 |
 | `escalation.moved_up` | Not actioned in 3 days | new owner | Escalation ageing job | W07 | R11-BR6 |
-| `escalation.actioned` / `escalation.closed` | L2/L1 acts | next action | W07 | Timeline | R11 |
+| `escalation.actioned` | Owner records the next action | next action | W07 | Timeline | R11-BR6 |
+| `escalation.closed` | Owner closes it once the case has left the state that raised it, or the case becomes `PAID` or `CLOSED` | closed by | W07 / case status | Timeline; W07 badge | R11 §4 |
+| `task.created` | Promise broken or partly kept | kind, due | Breach job | Agent worklist (sync); SSE | R11-BR5 |
+| `task.done` | A call or visit outcome is logged on the case after the task was created | outcome ID | Sync | Timeline | R11-BR5 |
+| `task.escalated` | Task still open at its due time | | Breach job | Escalation (open, cause `TASK_OVERDUE`) | R11-BR5 |
 | `dispute.opened` | Dispute recorded | type, owner | Sync / W04 | Case status (`DISPUTED`); nudge orchestrator (stop all); contact block for the agent on `AGENT_CONDUCT`; retention (`legal_hold` where applicable) | R11-BR7, BR8 |
 | `dispute.moved_up` | Open more than 7 days | new owner | Dispute ageing job | W07 | R11-BR8 |
-| `dispute.resolved` | Owner resolves | outcome | W07 | Case status (restore earlier); nudge orchestrator (resume if allowed) | R11-BR8, R21-BR2 |
+| `dispute.resolved` | Owner resolves | outcome | W07 | Case status (`PTP` if a promise made during the dispute is still open, otherwise the earlier status); `legal_hold.changed` (cleared unless another dispute is open); nudge orchestrator (resume if allowed) | R11-BR8, R21-BR2 |
 
 ### Money
 
@@ -141,7 +147,7 @@ The **Req** column gives the requirement IDs. Consumers marked **SSE** push to o
 | `note.captured` | Text note or voice-note JSON applied | language, consent flag | Sync | Timeline; sentiment input (text) | R20 |
 | `note.audio_uploaded` | Audio received and hash confirmed | SHA-256 | Sync | STT job queue (AI worker); phone deletes audio on the next pull | R20-BR5, R7-BR8 |
 | `note.transcribed` / `note.transcription_failed` | STT job ends (3 retries) | language, model version | AI worker | Timeline; SSE; sentiment input | R20-BR6 |
-| `note.corrected` | Agent edits within 7 days | version | Sync | Timeline | R20-BR7 |
+| `note.corrected` | Agent edits within 7 days (online only, `O59`) | version | API | Timeline | R20-BR7 |
 | `sentiment.batch_completed` | Nightly or "Run now" batch ends | count, model or rules | AI worker | Sentiment views; watch-list check | R19-BR6, BR4 |
 | `learning.labels_written` | Nightly label job | count | AI worker | Weekly proposal trigger (≥ 200 new labels) | R14-BR1, BR2 |
 | `learning.proposal_created` | Weekly job or "Run now" | kind, summary | AI worker | W11 | R14-BR2, BR4 |
@@ -165,10 +171,10 @@ The **Req** column gives the requirement IDs. Consumers marked **SSE** push to o
 |---|---|---|---|
 | Payment poller | every 5 min | `payment.confirmed` (source `POLL`) | R10-BR4 |
 | Promise breach job | every hour | `promise.*` | R11-BR4 |
-| Escalation ageing | proposed: hourly | `escalation.moved_up` | R11-BR6 |
-| Dispute ageing | proposed: daily | `dispute.moved_up` | R11-BR8 |
-| Deposit deadline | proposed: hourly | `deposit.overdue` | R10-BR5 |
-| Nudge send loop | proposed: every minute | `contact.*` | R8-BR3, BR4 |
+| Escalation ageing | hourly | `escalation.moved_up` | R11-BR6 |
+| Dispute ageing | daily | `dispute.moved_up` | R11-BR8 |
+| Deposit deadline | hourly | `deposit.overdue` | R10-BR5 |
+| Nudge send loop | every minute | `contact.*` | R8-BR3, BR4 |
 | DPD ageing and rescore | nightly | `case.asset_tag_changed`, `score.calculated` | R2-BR6, R18 |
 | Default-rule job | nightly and on rule change | `case.default_flag_changed` | R18-BR4 |
 | No-activity check | daily | `allocation.reassign_suggested` | R4-BR11 |
@@ -185,13 +191,14 @@ The **Req** column gives the requirement IDs. Consumers marked **SSE** push to o
 |---|---|---|---|
 | Razorpay webhook | `x-razorpay-event-id`; plus `gateway_payment_id` across webhook and poller | Link status only moves forward; `paid` is final | Razorpay retries for 24 h, then disables the webhook; the poller covers the gap ([[R10 Payment Confirmation\|R10]]-BR2 – BR4) |
 | SMS gateway webhook | `messageId` + event | Later status wins only if it moves forward (`sent → delivered`) | Status stays `SENT` ([[Integration - SMS]]) |
-| Brevo webhook | `message-id` + `event` + `ts_epoch` (Brevo sends no unique event ID, [[Sources#^src-230\|230]]) | Same | Status stays `SENT` |
+| Brevo webhook | `message-id` + `event` ([[Integration - Email]] §9; time field `ts_event`; Brevo sends no unique event ID, [[Sources#^src-230\|230]]) | Same | Status stays `SENT` |
 | WhatsApp Cloud API status | WAMID + `status` ([[Sources#^src-229\|229]]) | Same | Status stays `SENT` |
+| Incoming SMS or WhatsApp message | SMS `messageId`; WhatsApp message `id` (WAMID) | Arrival order | SMS: lost while the gateway cannot reach us; WhatsApp: Meta retries (keys kept 7 days) |
 | Agent app push | `client_uuid` | Capture order per device | Phone retries ([[Offline Sync Spec#2. Outbox queue]]) |
 
-**Signatures:** inbound webhooks are verified before parsing. Razorpay sends an HMAC over the raw body, and the SMS gateway sends HMAC-SHA256 over body + timestamp ([[Sources#^src-228|228]]). A bad signature returns `400` and changes nothing.
+**Signatures:** inbound webhooks are verified before parsing. Razorpay sends an HMAC over the raw body, and the SMS gateway sends HMAC-SHA256 over body + timestamp ([[Sources#^src-228|228]]). Meta sends `X-Hub-Signature-256: sha256=…`, an HMAC-SHA256 of the raw body keyed with the app secret, and its endpoint answers the `hub.verify_token` / `hub.challenge` handshake ([[Integration - WhatsApp]]). Webhook dedupe keys are kept at least **7 days**, the longer of Meta's two stated retry periods. A bad signature returns `400` and changes nothing.
 
-**Internal after-commit events (proposed):**
+**Internal after-commit events:**
 - **At least once:** delivery is retried. Each consumer records the `event_id`s it has processed, so a redelivered event is a no-op.
 - **Retries:** a failing consumer is retried with backoff (1 min, 5 min, 30 min, then hourly) up to 24 h.
 - **Dead letter:** after that the event is marked `DEAD` for that consumer and shown in an admin list. Other consumers are not affected.
@@ -218,8 +225,11 @@ Plain reads of masked data are not audited (R15-BR1). Out-of-scope `403`s are no
 
 ## 5. Open questions
 
-- [ ] **Envelope, transport and retry policy:** §1 and §3 propose a transactional `event_outbox` table, `NOTIFY` and a dispatcher with per-consumer dedupe, a 24-hour retry window and a dead-letter list. No note decides these. Owner to confirm, and record the decision in [[Decision Log]] with the live-update transport question in [[Architecture#8. Open questions]].
-- [ ] **Unsourced intervals:** the escalation-ageing, dispute-ageing, deposit-deadline and send-loop intervals in §2 are proposals; the rules give only the deadlines.
-- [ ] **Match State Machines:** when [[State Machines]] is written, check every transition there has an event here, and remove events it does not support.
+- [x] **Envelope, transport and retry policy:** §1 and §3 propose a transactional `event_outbox` table, `NOTIFY` and a dispatcher with per-consumer dedupe, a 24-hour retry window and a dead-letter list. No note decides these. Owner to confirm, and record the decision in [[Decision Log]] with the live-update transport question in [[Architecture#8. Open questions]].
+  - **Decided 2026-12-07:** accepted as written in §1 and §3; recorded in [[Decision Log]] with the live-update transport.
+- [x] **Unsourced intervals:** the escalation-ageing, dispute-ageing, deposit-deadline and send-loop intervals in §2 are proposals; the rules give only the deadlines.
+  - **Decided 2026-12-07:** accepted: escalation ageing hourly, dispute ageing daily, deposit deadline hourly, send loop every minute.
+- [x] **Match State Machines:** when [[State Machines]] is written, check every transition there has an event here, and remove events it does not support.
+  - **Decided 2026-12-07:** checked 2026-12-07. Added `task.created`, `task.done`, `task.escalated`; split `escalation.actioned` and `escalation.closed`; `dispute.resolved` now drives `legal_hold.changed` (no separate hold-cleared event). Events not used by [[State Machines]] feed other consumers and stay.
 
 Vault-wide questions go in [[Open Questions]].

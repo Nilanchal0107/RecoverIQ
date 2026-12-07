@@ -1,15 +1,15 @@
 ---
 type: technical-doc
 doc: 8
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-06
+updated: 2026-12-07
 tags: [technical]
 ---
 
 # Business Rules Catalogue
 
-> **Status: researching (written by AI on 2026-12-06 from the locked requirement notes and the locked [[Compliance Rules Register]], pending team review).** Rules: [[Conventions]]. Each rule lives in its requirement note's §3 (or §5 for R21–R24). This note turns those rules into the exact steps and values code needs, with the rule ID beside each one. **If a value here differs from its rule, the rule wins; fix this note.** Interpretations no note decides are marked **proposed** and listed in §7.
+> **Status: locked (written by AI on 2026-12-06 from the locked requirement notes and the locked [[Compliance Rules Register]]; §7 settled 2026-12-07). Locked by the owner on 2026-12-07 ([[Decision Log]]).** Any remaining **proposed** marker was accepted at lock (lock grilling Q56). Rules: [[Conventions]]. Each rule lives in its requirement note's §3 (or §5 for R21–R24). This note turns those rules into the exact steps and values code needs, with the rule ID beside each one. **If a value here differs from its rule, the rule wins; fix this note.** Interpretations no note decides are marked **proposed** and listed in §7.
 
 **What it settles:** Scoring formula, allocation steps, caps and thresholds, with exact values.
 
@@ -58,11 +58,11 @@ The score is the case's **risk of not paying without effort**: higher means work
 | Input | Read from | Rule |
 |---|---|---|
 | `dpd` | `E8.dpd` | R02-BR2 |
-| Bounces, last 6 months | `E7.bounce_count` (see §7 Q1) | R02-BR2 |
+| Bounces, last 6 months | `E7.bounce_count`, defined as the last 6 months ([[R01 Case Intake|R1]]-BR3) | R02-BR2 |
 | Missed EMIs | `E7.missed_emis` | R02-BR2 |
 | Broken promises, last 90 days | `E14` rows with `state = BROKEN` and `judged_at` in the last 90 days | R02-BR2 |
 | Kept promises, last 90 days | `E14` rows with `state = KEPT` and `judged_at` in the last 90 days | R02-BR2 |
-| Answered contact, last 14 days | **Proposed:** an `E33` outcome with `who_reached` `BORROWER` or `GUARANTOR` in the last 14 days (§7 Q2) | R02-BR2 |
+| Answered contact, last 14 days | An `E33` outcome with `who_reached` `BORROWER` or `GUARANTOR` in the last 14 days; a nudge reply does not count (§7 Q2) | R02-BR2 |
 
 **Never inputs:** pin code, city, state, name, gender, language, or any other location or identity field (R02-BR3). Sentiment is not an input either ([[R19 Sentiment View|R19]]-BR4), and neither is `default_flag` ([[R18 Default Classification|R18]]-BR5).
 
@@ -78,7 +78,7 @@ dpd_points     = 10 if 1 ≤ dpd ≤ 30
                   0 if dpd = 0
 bounce_points  = min(5 × bounces_6m, 15)
 missed_points  = min(5 × missed_emis, 15)
-ptp_points     = max(min(10 × broken_90d, 20) − 10 × kept_90d, 0)   # proposed reading, §7 Q3
+ptp_points     = max(min(10 × broken_90d, 20) − 10 × kept_90d, 0)   # per kept promise, floored at 0 (§7 Q3)
 silence_points = 10 if no answered contact in 14 days else 0
 
 score = dpd_points + bounce_points + missed_points + ptp_points + silence_points   # 0–100
@@ -106,7 +106,7 @@ Each score stores its top 3 contributing inputs, and at least 1, as `{code, para
 | `BROKEN_PTP` | `ptp_points` | "Promise of ₹{amount} due {date} was broken" (the latest broken promise) |
 | `NO_ANSWER` | `silence_points` | "No answer for 14 days" |
 
-**Choosing them (proposed):** order the inputs by points, highest first, and keep the first three with points above 0. On equal points, keep the table order above. Hindi and Marathi texts wait on the native-speaker check (`OQ-12`).
+**Choosing them (§7 Q4):** order the inputs by points, highest first, and keep the first three with points above 0. On equal points, keep the table order above. Hindi and Marathi texts wait on the native-speaker check (`OQ-12`).
 
 **Worked example:** DPD 67, 3 bounces, 2 missed EMIs, 1 broken promise, no answer for 14 days.
 - Points: DPD 30, bounces 15, missed 10, promise 10, silence 10.
@@ -167,7 +167,7 @@ Runs on every new score (R03-BR3).
 | F2 | Bucket skill | `case.asset_tag ∈ agent.skills` | R04-BR3, [[Assumptions#AS1 Allocation basis\|AS1]] |
 | F3 | Certificate | `iibf_valid_until ≥ today` **or** (`engaged_before_effective_date` **and** `today < 2028-01-01`) | [[Compliance Rules Register#CR-04 Certified agents only\|CR-04]] |
 | F4 | Capacity | `open_field_cases + proposed_in_this_run < capacity` | R04-BR5 |
-| F5 | Microfinance | For `MFI` portfolios, the R15-BR6 gate. How it filters an allocation is not defined; see §7 Q5 | R04-BR3, [[R15 Audit and Compliance\|R15]]-BR6 |
+| F5 | Microfinance | **Not an allocation filter.** The R15-BR6 gate blocks the home or workplace visit instead (R06-BR7), so the agent can record the meetings that open it (§7 Q5) | R04-BR3, [[R15 Audit and Compliance\|R15]]-BR6 |
 
 **Step 4. Rank.** For each eligible agent (R04-BR4):
 
@@ -181,7 +181,7 @@ rank        = 0.5 × proximity + 0.3 × performance + 0.2 × spare
 
 The last GPS fix is never used for distance (R04-BR4).
 
-**Step 5. Assign.** The case goes to the agent with the highest `rank`. **Tie-break (proposed):** fewer open field cases, then the lower user ID, so a run on fixed fixtures always gives the same answer (R04-AC2). The agent's `proposed_in_this_run` goes up by one.
+**Step 5. Assign.** The case goes to the agent with the highest `rank`. **Tie-break (§7 Q6):** fewer open field cases, then the lower user ID, so a run on fixed fixtures always gives the same answer (R04-AC2). The agent's `proposed_in_this_run` goes up by one.
 
 **Step 6. Infeasible.** If no agent passes, the case stays unassigned in "Needs attention", with the first filter at which the pool became empty. A manual reassign to an ineligible agent returns `422` naming the failed filter (R04-BR10).
 
@@ -193,7 +193,7 @@ The last GPS fix is never used for distance (R04-BR4).
 
 `performance = (cases paid + promises kept) ÷ cases allocated`, counted over the agent's last 60 days. An agent with fewer than 10 cases allocated in that time gets 0.5 (R04-BR6).
 
-- **Cap (proposed):** cap at 1, because one case can have several kept promises (§7 Q6).
+- **Cap (§7 Q6):** cap at 1, because one case can have several kept promises (§7 Q6).
 - **Not the fair score:** allocation does not use the leaderboard's fair score in v1 ([[Decision Log]] 2026-12-06).
 
 ### 3.4 Reassignment and load balancing
@@ -295,8 +295,8 @@ A step whose channel is off, fails or returns `503` goes to the next allowed cha
 ### 4.3 Counting for the caps
 
 - **What is counted:** per borrower (`E8.borrower_id`), across all their loans and channels (R08-BR2, R15-BR5). A `BLOCKED` attempt does not count (R08-BR2).
-- **Day:** the India calendar day. **Week (proposed):** the last 7 days, rolling (§7 Q7).
-- **Which contacts count (proposed, §7 Q8):** every nudge `SENT`, `DELIVERED`, `READ` or `SIMULATED`, and every call `STARTED`. Required notices and receipts (`AGENT_ASSIGNED`, `PAYMENT_RECEIVED`) count, but are never blocked by a cap: blocking them would stop a lawful visit or a receipt.
+- **Day:** the India calendar day. **Week:** the last 7 days, rolling (§7 Q7).
+- **Which contacts count (§7 Q8):** every nudge `SENT`, `DELIVERED`, `READ` or `SIMULATED`, and every call `STARTED`. Required notices and receipts (`AGENT_ASSIGNED`, `PAYMENT_RECEIVED`) count, but are never blocked by a cap: blocking them would stop a lawful visit or a receipt.
 
 ## 5. Classification and escalation
 
@@ -390,31 +390,31 @@ fair_score    = max(0, 100 × Σ r × w ÷ |counted cases|
 
 - **Credit:** only `CONFIRMED` payments. A payment goes to the agent who held the `ACTIVE` allocation when it was started (link created or cash taken); a self-cure payment goes to nobody (R13-BR2).
 - **Peers:** the same branch. Fewer than 5 counted cases → "not ranked". Ties share a rank (R13-BR3, BR5).
-- **Open point:** the weight table has no `STANDARD` entry (§7 Q9).
+- **`STANDARD`:** weight 1.0 (§7 Q9).
 
 ## 6. Configurable values
 
 ### 6.1 Settings a user can change
 
-Each change is a new version and an audit event ([[Data Model and Data Dictionary#1. Conventions]]). **Range "not set"** means no note gives bounds; §7 Q10.
+Each change is a new version and an audit event ([[Data Model and Data Dictionary#1. Conventions]]). Ranges and owners were decided by the owner on 2026-12-07 (§7 Q10, Q11).
 
 | Setting | Default | Range | Scope | Who may change it | Source |
 |---|---|---|---|---|---|
-| Contact window | 08:00–19:00; `MFI` 09:00–18:00 | not set | Portfolio (`E21`) | L1 | CR-01, R15-BR5, AS9 |
-| Contact caps | 3 a day, 10 a week | not set | Portfolio (`E21`) | L1 | R15-BR5, CR-06 |
-| Track threshold | 70 | not set (0–100 implied) | Portfolio (`E21`) | L1 | R03-BR2 |
+| Contact window | 08:00–19:00; `MFI` 09:00–18:00 | Narrow only, inside 08:00–19:00 (CR-01 is the legal maximum) | Portfolio (`E21`) | L1 | CR-01, R15-BR5, AS9 |
+| Contact caps | 3 a day, 10 a week | 1–3 a day, 1–10 a week; lower only | Portfolio (`E21`) | L1 | R15-BR5, CR-06 |
+| Track threshold | 70 | Integer 0–100 | Portfolio (`E21`) | L1 | R03-BR2 |
 | Default rule | §5.2 | §5.2 | Portfolio (`E24`) | L1 | R18-BR4 |
-| Scorecard weights | §2.2 | not set | Portfolio (`E25`) | Approved by L1 (hand draft: a different L1 or the Executive) | R02-BR2, R14-BR5 |
-| Fair-score weights and penalties | §5.6 | not set | Lender (`E40`) | L1 | R13-BR1 |
+| Scorecard weights | §2.2 | Integers ≥ 0; a change still needs approval (R14-BR5) | Portfolio (`E25`) | Approved by L1 (hand draft: a different L1 or the Executive) | R02-BR2, R14-BR5 |
+| Fair-score weights and penalties | §5.6 | Weights 0.0–5.0; penalties 0–100 | Lender (`E40`) | L1 | R13-BR1 |
 | Agent capacity | 25 | ≥ 0 | Agent (`E5`) | L2 | R04-BR5 |
-| Channel switches | SMS on, email on, WhatsApp off (demo tenant on) | on / off | Lender (`E40`) | L1 (base matrix row O17–O21); see §7 Q11 | R08-BR1, CR-12 |
-| Unit costs | none (metric shows "Set unit costs") | ≥ 0 | Lender (`E40`) | not named (W19) | R12-BR1 |
-| Dispute owners | §5.5 | L2 or L1 per type | Lender (`E40`) | not named (W19) | R11-BR8, AS5 |
-| Far-visit distance | 5 km | not set | Lender (`E40`) | not named (W19) | R06-BR5 |
+| Channel switches | SMS on, email on, WhatsApp off (demo tenant on) | on / off | Lender (`E40`) | Any L1 (lender-wide, audited; §7 Q11) | R08-BR1, CR-12 |
+| Unit costs | none (metric shows "Set unit costs") | ≥ 0 | Lender (`E40`) | Any L1 (lender-wide, audited; §7 Q10) | R12-BR1 |
+| Dispute owners | §5.5 | L2 or L1 per type | Lender (`E40`) | Any L1 (lender-wide, audited; §7 Q10) | R11-BR8, AS5 |
+| Far-visit distance | 5 km | 1–50 km | Lender (`E40`) | Any L1 (lender-wide, audited; §7 Q10) | R06-BR5 |
 | Cash limit | Refused at ₹2,00,000 or more | ≤ the statutory limit | Lender (`E40`) | not named (W19) | CR-19 |
-| Retention periods | R16-BR2 table | longer only | Lender (`E40`) | not named (W19) | R16-BR2 |
-| Role ranks | `AGENT 1`, `L2 2`, `L1 3`, `EXEC 4` | not set | Lender (`E40`) | not named | R17-BR1, AS2 |
-| Message templates | per key × channel × language | must keep the GRO footer and typed variables | Lender (`E28`) | not named | R08-BR5 |
+| Retention periods | R16-BR2 table | longer only | Lender (`E40`) | Any L1 (lender-wide, audited; §7 Q10) | R16-BR2 |
+| Role ranks | `AGENT 1`, `L2 2`, `L1 3`, `EXEC 4` | Fixed in v1 (no edit screen) | Lender (`E40`) | Nobody in v1 | R17-BR1, AS2 |
+| Message templates | per key × channel × language | must keep the GRO footer and typed variables | Lender (`E28`) | Any L1 (lender-wide, audited; §7 Q10) | R08-BR5 |
 | Simulated time | none | demo mode only | Lender (`E1`) | L1 | R17-BR2, R23-AC3 |
 
 **Demo unit costs** ([[Decision Log]] 2026-12-06): WhatsApp ₹0.115, SMS ₹0.25, email ₹0, call ₹1 a minute and visit ₹150. The call and visit costs are labelled "demo value, unsourced". Product defaults wait on `OQ-09`.
@@ -434,7 +434,8 @@ These are decisions in the locked notes, held as constants in one configuration 
 | GPS | Fix wait 20 s; last known ≤ 10 min; bands ≤ 50 m / 51–200 m / > 200 m; clock mismatch > 5 min; double check-in 15 min | R06-BR1 – BR8 |
 | Sync | 50 rows per push; backoff 5 s, 30 s, 2 min, then 5 min; cursor 30 days; pull every 60 s while open | R07-BR5, BR7, R21-BR8 |
 | Links | QR link expires in 24 h; nudge link in 7 days; minimum 15 min; `accept_partial = false` | R09-BR2 |
-| Confirmation | Poller every 5 min until a day past `expire_by`; webhook answered in 5 s; deposit by 12:00 the next working day | R10-BR2, BR4, BR5 |
+| Confirmation | Poller every 5 min until a day past `expire_by`; webhook answered in 5 s; deposit by 12:00 the next working day (Monday to Saturday; no holiday list in v1, §7 Q12) | R10-BR2, BR4, BR5 |
+| Rule effective dates | The Guard enforces every configured rule regardless of its effective date (CR-01 to CR-07 start 2027-01-01); the rule screen shows each date (§7 Q14) | [[Compliance Rules Register]] |
 | Promises | §5.3 | R11-BR1 – BR4 |
 | Escalation | Agent task 1 day; repeat window 60 days; ageing 3 days; disputes 7 days | R11-BR5, BR6, BR8 |
 | Nudges | Cadence days 0, 3, 7, 14 | R08-BR4 |
@@ -449,19 +450,33 @@ These are decisions in the locked notes, held as constants in one configuration 
 
 ## 7. Open questions
 
-- [ ] **Q1 Bounces in the last 6 months:** the import gives `bounce_count` with no dates. See [[Data Model and Data Dictionary#6. Open questions]] Q6.
-- [ ] **Q2 "Answered contact":** R02-BR2 does not define it. Proposed in §2.1: a call or visit outcome that reached the borrower or guarantor. A nudge reply could also count.
-- [ ] **Q3 Kept promises in the scorecard:** "a kept promise in the same period takes off 10" can mean once, or per kept promise. §2.2 proposes per kept promise, floored at 0.
-- [ ] **Q4 Reason order on equal points:** proposed in §2.4. A case with `dpd = 0` scores 0 and has no reason, against R02-BR5's "at least 1"; such a case is normally closed by R01-BR6 first.
-- [ ] **Q5 Microfinance gate in allocation:** R04-BR3 lists the CR-14 gate as an allocation filter, but the agent needs the case allocated to record the meetings (M11) that open the gate. Proposed: allocate as normal; the gate blocks the home or workplace **visit** (R06-BR7, R15-BR6). Owner to confirm in [[R04 Allocation]].
-- [ ] **Q6 Performance cap and tie-break:** §3.3 caps performance at 1; §3.2 step 5 proposes a deterministic tie-break.
-- [ ] **Q7 Cap week:** a rolling 7 days or a calendar week? Proposed: rolling.
-- [ ] **Q8 What counts toward the caps:** R15-BR5 and R08-BR2 do not say whether calls, required notices and receipts count, or whether a cap may block a required notice. Proposal in §4.3.
-- [ ] **Q9 Fair-score weight for `STANDARD`:** R13-BR1 gives weights for SMA-0 to NPA only. A case allocated at `STANDARD` is rare (DPD 0 is normally cured). Proposed: weight 1.0.
-- [ ] **Q10 Ranges and owners:** most settings in §6.1 have no allowed range. Lender-wide settings have no named owner (also [[User Flows and Screen Inventory#6. Open questions]], W19). Owner to decide. Proposed: L1 for portfolio rules; never EXEC, which is read-only (R17-BR2).
-- [ ] **Q11 Lender-wide switch edited by a regional L1:** channel switches are per lender (R08-BR1), but L1 is scoped to a region (R17-BR3). Which L1 may change a lender-wide value?
-- [ ] **Q12 Working day:** the deposit deadline (R10-BR5) needs a working-day calendar. No note defines one. Proposed: Monday to Saturday, with no holiday list in v1.
-- [ ] **Q13 Window exception:** CR-01 allows contact outside the window when the borrower asks. R15-BR5 says "unless a consented borrower request is logged", but no screen or field records that request, and R05-BR7's `CALLBACK` must be inside the window. Proposed: no exception path in v1.
-- [ ] **Q14 Effective dates:** CR-01 to CR-07 and others take effect on 2027-01-01, after the 21 Dec demo. Proposed: the Guard enforces the configured rules regardless of date, and the effective date is shown on the rule screen.
+- [x] **Q1 Bounces in the last 6 months:** the import gives `bounce_count` with no dates. See [[Data Model and Data Dictionary#6. Open questions]] Q6.
+  - **Decided 2026-12-07:** `bounce_count` is defined as bounces in the last 6 months in [[R01 Case Intake|R1]]-BR3.
+- [x] **Q2 "Answered contact":** R02-BR2 does not define it. Proposed in §2.1: a call or visit outcome that reached the borrower or guarantor. A nudge reply could also count.
+  - **Decided 2026-12-07:** a call or visit outcome that reached the borrower or guarantor; a nudge reply does not count.
+- [x] **Q3 Kept promises in the scorecard:** "a kept promise in the same period takes off 10" can mean once, or per kept promise. §2.2 proposes per kept promise, floored at 0.
+  - **Decided 2026-12-07:** 10 off per kept promise, floored at 0.
+- [x] **Q4 Reason order on equal points:** proposed in §2.4. A case with `dpd = 0` scores 0 and has no reason, against R02-BR5's "at least 1"; such a case is normally closed by R01-BR6 first.
+  - **Decided 2026-12-07:** §2.4 accepted; a `dpd = 0` case gets no reason.
+- [x] **Q5 Microfinance gate in allocation:** R04-BR3 lists the CR-14 gate as an allocation filter, but the agent needs the case allocated to record the meetings (M11) that open the gate. Proposed: allocate as normal; the gate blocks the home or workplace **visit** (R06-BR7, R15-BR6). Owner to confirm in [[R04 Allocation]].
+  - **Decided 2026-12-07:** the gate blocks the visit, not the allocation; recorded in [[R04 Allocation|R4]]-BR3.
+- [x] **Q6 Performance cap and tie-break:** §3.3 caps performance at 1; §3.2 step 5 proposes a deterministic tie-break.
+  - **Decided 2026-12-07:** cap at 1; tie-break as in §3.2 step 5.
+- [x] **Q7 Cap week:** a rolling 7 days or a calendar week? Proposed: rolling.
+  - **Decided 2026-12-07:** rolling 7 days.
+- [x] **Q8 What counts toward the caps:** R15-BR5 and R08-BR2 do not say whether calls, required notices and receipts count, or whether a cap may block a required notice. Proposal in §4.3.
+  - **Decided 2026-12-07:** §4.3 accepted: required notices and receipts count but are never blocked by a cap.
+- [x] **Q9 Fair-score weight for `STANDARD`:** R13-BR1 gives weights for SMA-0 to NPA only. A case allocated at `STANDARD` is rare (DPD 0 is normally cured). Proposed: weight 1.0.
+  - **Decided 2026-12-07:** 1.0.
+- [x] **Q10 Ranges and owners:** most settings in §6.1 have no allowed range. Lender-wide settings have no named owner (also [[User Flows and Screen Inventory#6. Open questions]], W19). Owner to decide. Proposed: L1 for portfolio rules; never EXEC, which is read-only (R17-BR2).
+  - **Decided 2026-12-07:** ranges as in §6.1; lender-wide settings belong to any L1 manager, audited; role ranks fixed in v1.
+- [x] **Q11 Lender-wide switch edited by a regional L1:** channel switches are per lender (R08-BR1), but L1 is scoped to a region (R17-BR3). Which L1 may change a lender-wide value?
+  - **Decided 2026-12-07:** any L1 manager; every change is an audit event ([[R15 Audit and Compliance|R15]]).
+- [x] **Q12 Working day:** the deposit deadline (R10-BR5) needs a working-day calendar. No note defines one. Proposed: Monday to Saturday, with no holiday list in v1.
+  - **Decided 2026-12-07:** Monday to Saturday, no holiday list in v1.
+- [x] **Q13 Window exception:** CR-01 allows contact outside the window when the borrower asks. R15-BR5 says "unless a consented borrower request is logged", but no screen or field records that request, and R05-BR7's `CALLBACK` must be inside the window. Proposed: no exception path in v1.
+  - **Decided 2026-12-07:** no exception path in v1; the window is always enforced. Recorded in [[R15 Audit and Compliance|R15]]-BR5.
+- [x] **Q14 Effective dates:** CR-01 to CR-07 and others take effect on 2027-01-01, after the 21 Dec demo. Proposed: the Guard enforces the configured rules regardless of date, and the effective date is shown on the rule screen.
+  - **Decided 2026-12-07:** the Guard enforces the configured rules regardless of date; the rule screen shows each effective date.
 
 Vault-wide questions go in [[Open Questions]].

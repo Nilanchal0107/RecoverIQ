@@ -1,15 +1,15 @@
 ---
 type: technical-doc
 doc: 3
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-06
+updated: 2026-12-07
 tags: [technical]
 ---
 
 # Wireframes
 
-> **Status: researching (written by AI on 2026-12-06, pending team review).** Rules: [[Conventions]]. What each screen holds comes from the locked requirement rules cited on it. Layout choices follow [[Design System]] and [[UX Guidelines Research]]. Where a wireframe and a rule disagree, the rule wins.
+> **Status: locked (written by AI on 2026-12-06; §5 settled 2026-12-07). Locked by the owner on 2026-12-07 ([[Decision Log]]).** Any remaining **proposed** marker was accepted at lock (lock grilling Q56). Rules: [[Conventions]]. What each screen holds comes from the locked requirement rules cited on it. Layout choices follow [[Design System]] and [[UX Guidelines Research]]. Where a wireframe and a rule disagree, the rule wins.
 
 **What it settles:** What is on each screen.
 
@@ -312,14 +312,14 @@ tags: [technical]
 │ ┌──────────────────────────────┐ │
 │ │ [photo]  Agent name          │ │
 │ │ ID 0042 · Agency name        │ │
-│ │ Valid to 31 Mar 2027         │ │
+│ │ Valid 1 Jan – 31 Mar 2027     │ │
 │ └──────────────────────────────┘ │
 │ [ Show authorisation letter ]    │ ← full-screen, works offline
 │ Language · Settings · About      │
 └──────────────────────────────────┘
 ```
 
-- **Rules:** [[R05 Agent Mobile App|R5]]-BR4 and [[Compliance Rules Register#CR-17 Agent ID, authorisation and customer confidentiality|CR-17]]. The fields it needs on `E5` are gap `G4` in [[Traceability Matrix#2. Gaps]].
+- **Rules:** [[R05 Agent Mobile App|R5]]-BR4 and [[Compliance Rules Register#CR-17 Agent ID, authorisation and customer confidentiality|CR-17]]. Its fields are on `E5`: `photo_ref`, `id_card_no`, `auth_letter_ref`, `authorised_from`, `authorised_until`, with the agency from `agency_id` ([[Data Model and Data Dictionary]]).
 
 ### M15 Settings (R)
 
@@ -539,7 +539,7 @@ The hold-out size and its counts are shown here, with no lift figure (R14-BR6).
 ```
 
 - **Rules:** [[R13 Agent Leaderboard|R13]]-BR1 – BR6.
-- **Weights:** editing creates a new version ([[User Flows and Screen Inventory#6. Open questions]] covers who may edit them).
+- **Weights:** editing creates a new version; L1 managers edit them ([[R13 Agent Leaderboard|R13]]-BR1).
 
 ### W14 Audit log (R)
 
@@ -567,7 +567,7 @@ The hold-out size and its counts are shown here, with no lift figure (R14-BR6).
 ### W19 Lender settings and exports (R)
 
 - **Elements:** unit costs, each labelled "demo value" until `OQ-09` closes; dispute owners by type; [Export due-diligence pack]; [Export all data (exit)].
-- **Role:** not yet decided ([[User Flows and Screen Inventory#6. Open questions]]).
+- **Role:** any L1 manager; every change is an audit event ([[R17 Role Permissions|R17]]-BR2).
 
 ## 4. Borrower-facing screens
 
@@ -629,9 +629,13 @@ Every unmask and every playback writes an audit event (R16-BR1, [[R15 Audit and 
 
 ## 6. Open questions
 
-- [ ] **Role decisions:** the roles for W13 weights, W17, W18 and W19 are open in [[User Flows and Screen Inventory#6. Open questions]].
-- [ ] **ID card photo:** M14's photo and its fields need entity fields on `E5` (gap `G4`), set in [[Data Model and Data Dictionary]].
-- [ ] **Example text:** B01 example wording waits on the native-speaker check (`OQ-12`) for Hindi and Marathi.
-- [ ] **Phone test:** test every **P** screen on the team's lowest-spec phone, outdoors, and at the largest font size ([[UX Guidelines Research#Open questions]]).
+- [x] **Role decisions:** the roles for W13 weights, W17, W18 and W19 are open in [[User Flows and Screen Inventory#6. Open questions]].
+  - **Decided 2026-12-07:** settled: W13 weights L1, W17 L1, W18 L2 and L1, W19 any L1 ([[R17 Role Permissions|R17]]-BR2).
+- [x] **ID card photo:** M14's photo and its fields need entity fields on `E5` (gap `G4`), set in [[Data Model and Data Dictionary]].
+  - **Decided 2026-12-07:** `E5` gains `photo_ref`, `authorised_from` and `authorised_until` ([[Data Model and Data Dictionary]]).
+- [x] **Example text:** B01 example wording waits on the native-speaker check (`OQ-12`) for Hindi and Marathi.
+  - **Decided 2026-12-07:** Hindi and Marathi wording moved to `OQ-12` in [[Open Questions]]; English approved ([[R08 Digital Nudges|R8]]-BR5).
+- [x] **Phone test:** test every **P** screen on the team's lowest-spec phone, outdoors, and at the largest font size ([[UX Guidelines Research#Open questions]]).
+  - **Decided 2026-12-07:** moved to [[Build Plan]] §3 as `T-14`.
 
 Vault-wide questions go in [[Open Questions]].

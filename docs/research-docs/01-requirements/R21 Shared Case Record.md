@@ -4,7 +4,7 @@ id: R21
 priority: must
 status: locked
 owner: AI
-updated: 2026-12-05
+updated: 2026-12-07
 tags: [requirement]
 ---
 
@@ -74,17 +74,17 @@ One `case` row is the truth; status changes only through server commands; app an
    | (new) → `OPEN` | Intake creates the case ([[R01 Case Intake\|R1]]) | System |
    | `OPEN` → `IN_PROGRESS` | First delivered nudge, answered call or logged visit | System |
    | `OPEN`/`IN_PROGRESS` → `PTP` | Promise recorded | Agent (sync) or L2 |
-   | `PTP` → `IN_PROGRESS` | Promise broken or cancelled ([[R11 Promise-to-Pay and Escalation\|R11]]) | System job, L2 |
+   | `PTP` → `IN_PROGRESS` | Promise broken or cancelled ([[R11 Promise-to-Pay and Escalation\|R11]]); or kept or partly kept while the case is not `PAID` (decided 2026-12-07) | System job, L2 |
    | any open status → `DISPUTED` | Dispute raised | Agent (sync) or L2 |
-   | `DISPUTED` → status before it | Dispute resolved | Dispute owner ([[Assumptions#AS5 Promise-to-pay routing|AS5]]) |
+   | `DISPUTED` → status before it, or `PTP` if a promise recorded during the dispute is still open (decided 2026-12-07) | Dispute resolved | Dispute owner ([[Assumptions#AS5 Promise-to-pay routing|AS5]]) |
    | any open status → `PAID` | Confirmed payments cover the overdue amount (webhook, poll or cash deposit confirmation, [[R10 Payment Confirmation\|R10]]) | System only |
    | any open status → `CLOSED` | `CURED_PER_LENDER_FILE` ([[R01 Case Intake\|R1]]-BR6), or `SETTLED` / `WRITTEN_OFF` | System; L1 for settled or written off |
    | `PAID`/`CLOSED` → `OPEN` | A later import shows the account overdue again (R21-BR6) | System |
 
 3. **R21-BR3 Partial payment.** A confirmed payment below the overdue amount leaves the status unchanged and lowers the overdue amount; a promise becomes `PARTIALLY_KEPT` ([[R11 Promise-to-Pay and Escalation|R11]]).
 4. **R21-BR4 Cash.** A provisional cash payment does not change status; it pauses nudges until deposit is confirmed ([[R10 Payment Confirmation|R10]]).
-5. **R21-BR5 Precedence.** `PAID` and `CLOSED` are never left by an agent or manager action; only R21-BR6 reopens them.
-6. **R21-BR6 Reopen, not duplicate.** An account that becomes overdue again reopens its one case (`OPEN`, new DPD, history kept), so there is never a second case per account ([[Original-Problem-Statement]]). This makes `E8`'s constraint "one case per account", not "one open case per account".
+5. **R21-BR5 Precedence.** `PAID` and `CLOSED` are never left by an agent or manager action; only R21-BR6 reopens them. A payment confirmed on a `PAID` or `CLOSED` case is posted (`CONFIRMED`, FINAL receipt) without changing the status, and the case is flagged to the L2 manager. A confirmed total above the overdue amount floors it at 0 and flags the excess to the L2 manager for a refund (decided 2026-12-07).
+6. **R21-BR6 Reopen, not duplicate.** An account that becomes overdue again reopens its one case (`OPEN`, new DPD, history kept, `track = UNROUTED` so the new score routes it again; decided 2026-12-07), so there is never a second case per account ([[Original-Problem-Statement]]). This makes `E8`'s constraint "one case per account", not "one open case per account".
 
 *Speed across sessions*
 

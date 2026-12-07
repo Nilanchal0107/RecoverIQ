@@ -2,7 +2,7 @@
 type: integration
 status: locked
 owner: AI
-updated: 2026-12-06
+updated: 2026-12-07
 tags: [integration]
 ---
 
@@ -60,6 +60,7 @@ _Steps only. Never put a key or password in the vault._
   - `sms:sent`: `messageId`, `sender`, `recipient`, `simNumber`, `partsCount`, `sentAt`
   - `sms:delivered`: `messageId`, `sender`, `recipient`, `simNumber`, `deliveredAt`
   - `sms:failed`: `messageId`, `sender`, `recipient`, `simNumber`, `reason`, `failedAt`
+- **Incoming SMS** (added 2026-12-07): event `sms:received` with `messageId`, `message`, `sender`, `recipient` (null without `READ_PHONE_STATE`), `simNumber`, `receivedAt` [[Sources#^src-244|244]]. The phone needs the `RECEIVE_SMS` permission [[Sources#^src-245|245]]; RCS messages do not trigger it, so RCS is turned off in Google Messages, and the app must not be battery-optimised [[Sources#^src-246|246]]. We use it for `STOP` opt-outs ([[R08 Digital Nudges|R8]]-BR6) and replies ([[R19 Sentiment View|R19]]-BR1). Cost: none stated; inferred none, since it uses the phone's own SIM.
 - **Webhook signature:** headers `X-Signature` and `X-Timestamp`, HMAC-SHA256 [[Sources#^src-194|194]]: hex digest over the raw request body followed by the `X-Timestamp` value, keyed with the webhook secret [[Sources#^src-228|228]].
 
 ## 7. Failure modes and fallback
@@ -89,4 +90,4 @@ _The event's terms require permission for third-party APIs and datasets ([[Rules
 
 - [[Research Report#5. Data and APIs|Research Report §5]]
 - [[03 Data and APIs]]
-- [[Research Report#^src-12|12]] · [[Research Report#^src-52|52]] · [[Research Report#^src-53|53]] · [[Sources#^src-194|194]]
+- [[Research Report#^src-12|12]] · [[Research Report#^src-52|52]] · [[Research Report#^src-53|53]] · [[Sources#^src-194|194]] · [[Sources#^src-244|244]] · [[Sources#^src-245|245]] · [[Sources#^src-246|246]]

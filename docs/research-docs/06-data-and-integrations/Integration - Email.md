@@ -2,7 +2,7 @@
 type: integration
 status: locked
 owner: AI
-updated: 2026-12-06
+updated: 2026-12-07
 tags: [integration]
 ---
 
@@ -67,6 +67,8 @@ _Steps only. Never put a key or password in the vault._
 
 Response `201`: `messageId` [[Sources#^src-197|197]].
 
+**Unsubscribe** (added 2026-12-07): `unsubscribed` is a transactional webhook event with `message-id` and `ts_event` [[Sources#^src-251|251]]. Whether Brevo adds an unsubscribe link or `List-Unsubscribe` header to transactional email by itself is **not confirmed** (its help articles could not be read). We do not rely on it: every email carries our own signed unsubscribe link ([[API Contracts]] `O102`). Standard headers cannot be set through the send call's `headers` field [[Sources#^src-252|252]].
+
 **Webhook event values** [[Sources#^src-198|198]]: `request` (sent), `delivered`, `deferred`, `soft_bounce`, `hard_bounce`, `blocked`, `invalid_email`, `error`, `spam`, `opened`, `unique_opened`, `click`, `unsubscribed`. Payload fields beyond `event` not yet copied.
 
 ## 7. Failure modes and fallback
@@ -95,4 +97,4 @@ _The event's terms require permission for third-party APIs and datasets ([[Rules
 
 - [[Research Report#5. Data and APIs|Research Report §5]]
 - [[03 Data and APIs]]
-- [[Research Report#^src-54|54]] · [[Research Report#^src-55|55]] · [[Sources#^src-197|197]] · [[Sources#^src-198|198]]
+- [[Research Report#^src-54|54]] · [[Research Report#^src-55|55]] · [[Sources#^src-197|197]] · [[Sources#^src-198|198]] · [[Sources#^src-251|251]] · [[Sources#^src-252|252]]

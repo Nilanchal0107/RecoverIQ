@@ -1,15 +1,15 @@
 ---
 type: technical-doc
 doc: 7
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-06
+updated: 2026-12-07
 tags: [technical]
 ---
 
 # State Machines
 
-> **Status: researching (written by AI on 2026-12-06 from the locked requirement notes, pending team review).** Rules: [[Conventions]]. Every transition below cites the locked rule that allows it. A few transitions no note decides are marked **proposed** and listed in §6. Where this note and a locked note disagree, the locked note wins.
+> **Status: locked (written by AI on 2026-12-06 from the locked requirement notes; §6 settled 2026-12-07). Locked by the owner on 2026-12-07 ([[Decision Log]]).** Rules: [[Conventions]]. Every transition below cites the locked rule that allows it. The transitions in §6 were decided by the owner on 2026-12-07 and recorded in the requirement notes; any remaining **proposed** marker was accepted at lock. Where this note and a locked note disagree, the locked note wins.
 
 **What it settles:** The lifecycle of a case, a payment and a promise to pay.
 
@@ -57,15 +57,15 @@ stateDiagram-v2
 | C3 | `OPEN`, `IN_PROGRESS` | Promise recorded | Promise valid ([[R11 Promise-to-Pay and Escalation\|R11]]-BR1) | `PTP` | Cadence pauses; `PTP_DUE` scheduled | AGENT (sync), L2 | `promise.created` | R21-BR2, [[R08 Digital Nudges\|R8]]-BR6 |
 | C4 | `PTP` | New promise recorded | Promise valid | `PTP` | Open promise → `CANCELLED` ("replaced") | AGENT (sync), L2 | `promise.cancelled`, `promise.created` | R11-BR1 |
 | C5 | `PTP` | Open promise `BROKEN` or `CANCELLED` (not replaced) | Case not `PAID` | `IN_PROGRESS` | Follow-up task to the agent; second broken in 60 days → escalation | SYS (breach job), L2 | `promise.broken`, `case.status_changed` | R21-BR2, R11-BR5 |
-| C6 | `PTP` | Open promise `KEPT` or `PARTIALLY_KEPT` and the case is not `PAID` | — | `IN_PROGRESS` (**proposed**, §6 Q1) | Partially kept → follow-up task | SYS | `promise.kept` / `promise.partially_kept` | R11-BR3, BR5 |
+| C6 | `PTP` | Open promise `KEPT` or `PARTIALLY_KEPT` and the case is not `PAID` | — | `IN_PROGRESS` (R21-BR2, §6 Q1) | Partially kept → follow-up task | SYS | `promise.kept` / `promise.partially_kept` | R11-BR3, BR5 |
 | C7 | `OPEN`, `IN_PROGRESS`, `PTP` | Dispute raised | — | `DISPUTED` | `status_before_dispute` stored; all nudges stop; `AGENT_CONDUCT` blocks the case's agent from contact | AGENT (sync), L2 | `dispute.opened` | R21-BR2, R11-BR7 |
-| C8 | `DISPUTED` | Last open dispute resolved | Resolver is the dispute owner | `status_before_dispute` | Nudges resume if allowed | Dispute owner | `dispute.resolved` | R21-BR2, R11-BR8 |
+| C8 | `DISPUTED` | Last open dispute resolved | Resolver is the dispute owner | `PTP` if a promise recorded during the dispute is still open, otherwise `status_before_dispute` (R21-BR2, §6 Q8) | Nudges resume if allowed; `legal_hold` cleared unless another dispute is open | Dispute owner | `dispute.resolved` | R21-BR2, R11-BR8 |
 | C9 | any open status | Confirmed payments bring `overdue_amount` to 0 or below | Payment confirmed by one of the three R10-BR1 paths | `PAID` | Same transaction: ledger, promise `KEPT`, nudges `CANCELLED`, FINAL receipt queued. Then the case leaves both tracks and its allocation ends | SYS only | `payment.confirmed`, `case.status_changed`, `allocation.ended` | R21-BR2, [[R10 Payment Confirmation\|R10]]-BR1, [[R03 Channel Decision\|R3]]-BR5, [[R04 Allocation\|R4]]-BR11 |
 | C10 | any open status | Confirmed payment below the overdue amount | — | unchanged | `overdue_amount` lowered; promise per [[#3. Promise to pay]] | SYS | `payment.confirmed` | R21-BR3 |
 | C11 | any open status | Import row with nothing overdue | No provisional cash pending **and** no open dispute | `CLOSED`, `close_reason = CURED_PER_LENDER_FILE` | Allocation ends; nudges cancelled | SYS | `case.status_changed` | R01-BR6 |
 | C12 | any open status | Import row with nothing overdue | Provisional cash pending **or** open dispute | unchanged | Flagged to the L2 manager (as an escalation, cause `CURE_HELD`, **proposed**) | SYS | `escalation.opened` | R01-BR6 |
 | C13 | any open status | L1 closes the case as settled or written off | Reason given | `CLOSED`, `close_reason = SETTLED` or `WRITTEN_OFF` | Allocation ends; nudges cancelled | L1 | `case.status_changed` | R21-BR2 |
-| C14 | `PAID`, `CLOSED` | Import row shows the account overdue again | — | `OPEN` | New DPD and bucket; `track = UNROUTED` (**proposed**); history kept; same case ID | SYS | `case.reopened` | R21-BR6 |
+| C14 | `PAID`, `CLOSED` | Import row shows the account overdue again | — | `OPEN` | New DPD and bucket; `track = UNROUTED` (R21-BR6); history kept; same case ID | SYS | `case.reopened` | R21-BR6 |
 | C15 | any | Import row identical to the stored one | — | unchanged | None (counted as unchanged) | SYS | — | R01-BR5 |
 | C16 | any | Import row for a known key with changed fields | Not C11–C14 | unchanged | Account fields updated; DPD and bucket recomputed; rescore | SYS | `score.calculated` | R01-BR5 |
 
@@ -129,9 +129,9 @@ stateDiagram-v2
 | Webhook endpoint down; Razorpay disables it after 24 h | Poller (every 5 min) posts with `source = POLL`, until a day past the link's `expire_by` | R10-BR4 |
 | `expired` / `cancelled` after `paid` | Stored; link stays `PAID` | R10-BR3 |
 | Second deposit confirmation of the same cash payment | `409` | R10-BR5 |
-| Confirmation of a cash payment already `REJECTED` | `409` (**proposed**: `REJECTED` is final) | §6 Q4 |
-| Payment confirmed on a case already `PAID` or `CLOSED` | **Not decided.** Proposed: payment `CONFIRMED`, FINAL receipt sent, status unchanged (R21-BR5), case flagged to L2 | §6 Q2 |
-| Confirmed total above the overdue amount | **Not decided.** Proposed: `overdue_amount` floors at 0, the excess is shown on the case and flagged to L2 | §6 Q3 |
+| Confirmation of a cash payment already `REJECTED` | `409` (`REJECTED` is final, R10-BR5) | §6 Q4 |
+| Payment confirmed on a case already `PAID` or `CLOSED` | Payment `CONFIRMED`, FINAL receipt sent, status unchanged, case flagged to L2 (R21-BR5) | §6 Q2 |
+| Confirmed total above the overdue amount | `overdue_amount` floors at 0; the excess is shown on the case and flagged to L2 for a refund (R21-BR5) | §6 Q3 |
 | Borrower says they paid, no matching payment | `PAID_CLAIM` dispute, owner L2 | R10-BR4, R11-BR8 |
 
 ## 3. Promise to pay
@@ -176,7 +176,7 @@ stateDiagram-v2
 
 ### Agent task (proposed entity, gap G9)
 
-`OPEN → DONE | ESCALATED`. Created by T4 or T5, due 1 day later (R11-BR5). What counts as "done" is not decided (§6 Q5). Proposed: any call or visit outcome logged on the case after the task was created. `OPEN` past its due time → `ESCALATED`, which opens an escalation to L2, cause `TASK_OVERDUE` (R11-BR5).
+`OPEN → DONE | ESCALATED`. Created by T4 or T5, due 1 day later (R11-BR5). Done means any call or visit outcome logged on the case after the task was created; "visit if unreached" is part of the same task (R11-BR5, §6 Q5). `OPEN` past its due time → `ESCALATED`, which opens an escalation to L2, cause `TASK_OVERDUE` (R11-BR5).
 
 ### Escalation (E20)
 
@@ -187,7 +187,8 @@ stateDiagram-v2
 | (none) | Opened by one of the causes in [[Business Rules Catalogue#5. Classification and escalation]] | `OPEN`, owner L2 of the branch (L1 for a rejected deposit) | SYS | R11-BR5, R10-BR5, R15-BR5 |
 | `OPEN` | Not actioned within 3 days | `OPEN`, owner moved to the L1 of the region | SYS (ageing job) | R11-BR6 |
 | `OPEN` | Owner records the next action | `ACTIONED` | Owner | R11-BR6 |
-| `ACTIONED` | Owner closes it | `CLOSED` (**proposed**: no note says who closes or when) | Owner | §6 Q6 |
+| `ACTIONED` | Owner closes it, once the case has left the state that raised it | `CLOSED` | Owner | R11 §4, §6 Q6 |
+| `OPEN`, `ACTIONED` | Case becomes `PAID` or `CLOSED` | `CLOSED` | SYS | R11 §4, §6 Q6 |
 
 An escalation owned by L1 has no higher manager level, so ageing stops there. The Executive is read-only (R17-BR2).
 
@@ -202,7 +203,7 @@ An escalation owned by L1 has no higher manager level, so ageing stops there. Th
 | `OPEN` | Owner resolves, with outcome and note | `RESOLVED_FOR_BORROWER` or `RESOLVED_FOR_LENDER`; case per C8 | Owner | R11-BR8 |
 
 - **Legal hold:** an open dispute sets `legal_hold`, which suspends every deletion for the case ([[R16 Security and Privacy|R16]]-BR2).
-- **Hold release:** no note says when the hold is cleared after resolution (§6 Q7).
+- **Hold release:** the hold is cleared when the dispute is resolved, unless another dispute on the case is still open; paused retention clocks then resume (R11 §4, §6 Q7).
 - **Leaderboard penalty:** an `AGENT_CONDUCT` dispute `RESOLVED_FOR_BORROWER` is a fair-score penalty ([[R13 Agent Leaderboard|R13]]-BR1).
 
 ## 4. Other lifecycles
@@ -231,7 +232,7 @@ An escalation owned by L1 has no higher manager level, so ageing stops there. Th
 
 | From | Event | To | Who | Rule |
 |---|---|---|---|---|
-| (none) | "Run allocation" proposes it, or a manager reassigns manually | `PROPOSED` (`GREEDY`) or `ACTIVE` (`MANUAL`, **proposed**: a manual reassignment is its own confirmation) | L2, L1 | R04-BR4, BR8, BR11 |
+| (none) | "Run allocation" proposes it, or a manager reassigns manually | `PROPOSED` (`GREEDY`) or `ACTIVE` (`MANUAL`: a manual reassignment is its own confirmation, R04-BR8) | L2, L1 | R04-BR4, BR8, BR11 |
 | `PROPOSED` | Manager confirms (bulk allowed) | `ACTIVE`; `AGENT_ASSIGNED` sent; `visitable_from` set | L2, L1 | R04-BR8, BR9 |
 | `PROPOSED` | Manager rejects, or a new run replaces it | `DISCARDED` | L2, L1, SYS | R4 §4 |
 | `ACTIVE` | Reassigned; case `PAID` or `CLOSED`; agent deactivated or certificate ended | `ENDED` with reason | L2, L1, SYS | R04-BR11 |
@@ -242,7 +243,7 @@ A visit is append-only and has no status. Its review state is `NOT_FLAGGED`, or 
 
 ### Nudge (E11, kind NUDGE)
 
-`SCHEDULED → SENT → DELIVERED → READ`; `SENT → FAILED` (fallback creates a new attempt on the next channel); `SCHEDULED → DEFERRED → SCHEDULED` (outside the window); `SCHEDULED → BLOCKED` (Guard) or `CANCELLED` (stop condition); `SIMULATED` in the demo ([[R08 Digital Nudges|R8]] §4). The stop conditions are checked at send time (R08-BR6).
+`SCHEDULED → SENT → DELIVERED → READ`; `SENT → FAILED` (fallback creates a new attempt on the next channel); `SCHEDULED → UNKNOWN` when the send call times out, then `UNKNOWN → SENT | DELIVERED | FAILED` by a later status, and no fallback until then or the next send-loop run ([[R08 Digital Nudges|R8]]-BR1, decided 2026-12-07); `SCHEDULED → DEFERRED → SCHEDULED` (outside the window); `SCHEDULED → BLOCKED` (Guard) or `CANCELLED` (stop condition); `SIMULATED` in the demo ([[R08 Digital Nudges|R8]] §4). The stop conditions are checked at send time (R08-BR6).
 
 ### Voice note and typed note (E13)
 
@@ -307,16 +308,27 @@ The error codes follow [[Architecture#5. Cross-cutting concerns]]: `403` out of 
 
 ## 6. Open questions
 
-- [ ] **Q1 Case status after a kept or partly kept promise:** R21-BR2 lists `PTP → IN_PROGRESS` only for broken or cancelled promises. When a promise is `KEPT` or `PARTIALLY_KEPT` but the case is not `PAID`, the case has no open promise. C6 proposes `PTP → IN_PROGRESS`. Owner to confirm in [[R21 Shared Case Record]].
-- [ ] **Q2 Payment on a `PAID` or `CLOSED` case:** for example, a link paid after the lender's file cured the case. R10-BR1 posts it, but R21 does not say what the status does. Proposal in §2.
-- [ ] **Q3 Overpayment:** a link plus cash can together exceed the overdue amount. Proposal in §2.
-- [ ] **Q4 Rejected cash:** is `REJECTED` final, or can a corrected deposit be confirmed later? Proposed: final; the agent records a new cash entry.
-- [ ] **Q5 Agent task:** what completes the R11-BR5 task, and is "then visit if unreached" a second task? Proposed in §3. New entity for gap `G9`; [[Event Catalogue]] has no `task.*` events yet.
-- [ ] **Q6 Escalation closing:** who moves `ACTIONED → CLOSED`, and when?
-- [ ] **Q7 Legal hold release:** when is `legal_hold` cleared after a dispute is resolved?
-- [ ] **Q8 Dispute and promise together:** C8 restores the status before the dispute. If a promise was recorded while `DISPUTED`, R21-BR2 has no `DISPUTED → PTP` path. Proposed: the promise is stored (R21-BR11), and on resolution the case returns to `PTP` if that promise is still open, otherwise to the earlier status.
-- [ ] **Q9 Track on reopen:** C14 proposes `track = UNROUTED`, so the new score routes it again. No note says.
-- [ ] **Q10 Manual reassignment:** does a manual reassign need the confirm step of R04-BR8, or is it active at once? Proposed: at once, because the manager has chosen the agent.
-- [ ] **Q11 Event Catalogue:** add `task.*` and `escalation.*` for `CURE_HELD` once Q5 and C12 are decided, and check every transition here has its event ([[Event Catalogue#5. Open questions]]).
+- [x] **Q1 Case status after a kept or partly kept promise:** R21-BR2 lists `PTP → IN_PROGRESS` only for broken or cancelled promises. When a promise is `KEPT` or `PARTIALLY_KEPT` but the case is not `PAID`, the case has no open promise. C6 proposes `PTP → IN_PROGRESS`. Owner to confirm in [[R21 Shared Case Record]].
+  - **Decided 2026-12-07:** `PTP → IN_PROGRESS`; recorded in [[R21 Shared Case Record|R21]]-BR2.
+- [x] **Q2 Payment on a `PAID` or `CLOSED` case:** for example, a link paid after the lender's file cured the case. R10-BR1 posts it, but R21 does not say what the status does. Proposal in §2.
+  - **Decided 2026-12-07:** payment `CONFIRMED`, FINAL receipt sent, status unchanged, case flagged to L2; recorded in R21-BR5.
+- [x] **Q3 Overpayment:** a link plus cash can together exceed the overdue amount. Proposal in §2.
+  - **Decided 2026-12-07:** full amount posted, `overdue_amount` floors at 0, excess flagged to L2 for a refund; recorded in R21-BR5.
+- [x] **Q4 Rejected cash:** is `REJECTED` final, or can a corrected deposit be confirmed later? Proposed: final; the agent records a new cash entry.
+  - **Decided 2026-12-07:** `REJECTED` is final; the agent records a new cash entry; recorded in [[R10 Payment Confirmation|R10]]-BR5.
+- [x] **Q5 Agent task:** what completes the R11-BR5 task, and is "then visit if unreached" a second task? Proposed in §3. New entity for gap `G9`; [[Event Catalogue]] has no `task.*` events yet.
+  - **Decided 2026-12-07:** done when any call or visit outcome is logged after the task was created; one task, not two; recorded in [[R11 Promise-to-Pay and Escalation|R11]]-BR5.
+- [x] **Q6 Escalation closing:** who moves `ACTIONED → CLOSED`, and when?
+  - **Decided 2026-12-07:** the owner closes it once the case has left the state that raised it; the system closes it when the case becomes `PAID` or `CLOSED`; recorded in R11 §4.
+- [x] **Q7 Legal hold release:** when is `legal_hold` cleared after a dispute is resolved?
+  - **Decided 2026-12-07:** cleared on resolution unless another dispute is open; retention clocks resume; recorded in R11 §4.
+- [x] **Q8 Dispute and promise together:** C8 restores the status before the dispute. If a promise was recorded while `DISPUTED`, R21-BR2 has no `DISPUTED → PTP` path. Proposed: the promise is stored (R21-BR11), and on resolution the case returns to `PTP` if that promise is still open, otherwise to the earlier status.
+  - **Decided 2026-12-07:** accepted; recorded in R21-BR2.
+- [x] **Q9 Track on reopen:** C14 proposes `track = UNROUTED`, so the new score routes it again. No note says.
+  - **Decided 2026-12-07:** `track = UNROUTED`; recorded in R21-BR6.
+- [x] **Q10 Manual reassignment:** does a manual reassign need the confirm step of R04-BR8, or is it active at once? Proposed: at once, because the manager has chosen the agent.
+  - **Decided 2026-12-07:** active at once; recorded in [[R04 Allocation|R4]]-BR8.
+- [x] **Q11 Event Catalogue:** add `task.*` and `escalation.*` for `CURE_HELD` once Q5 and C12 are decided, and check every transition here has its event ([[Event Catalogue#5. Open questions]]).
+  - **Decided 2026-12-07:** moved to [[Event Catalogue#5. Open questions]] ("Match State Machines"); the events to add were decided in the lock grilling (Q45).
 
 Vault-wide questions go in [[Open Questions]].

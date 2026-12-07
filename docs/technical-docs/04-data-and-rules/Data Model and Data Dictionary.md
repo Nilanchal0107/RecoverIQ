@@ -1,15 +1,15 @@
 ---
 type: technical-doc
 doc: 6
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-06
+updated: 2026-12-07
 tags: [technical]
 ---
 
 # Data Model and Data Dictionary
 
-> **Status: researching (written by AI on 2026-12-06 from the locked requirement notes, pending team review).** Rules: [[Conventions]]. Every field cites the locked rule that needs it. Choices no note decides (the money type, sync change detection, how the overdue amount is kept, a few new fields) are marked **proposed** and listed in §6. Where this note and a locked note disagree, the locked note wins.
+> **Status: locked (written by AI on 2026-12-06 from the locked requirement notes; §6 settled 2026-12-07). Locked by the owner on 2026-12-07 ([[Decision Log]]).** Rules: [[Conventions]]. Every field cites the locked rule that needs it. The choices listed in §6 were decided by the owner on 2026-12-07; any remaining **proposed** marker was accepted at lock. Where this note and a locked note disagree, the locked note wins.
 
 **What it settles:** Every entity and field, with type, meaning and who may see it.
 
@@ -38,12 +38,12 @@ tags: [technical]
 | **Timestamps** | `timestamptz`, stored UTC. Business dates (due dates, as-of dates, the contact window, the deadline at 23:59) are in **India time** (`Asia/Kolkata`) | R1-BR4, [[R11 Promise-to-Pay and Escalation\|R11]]-BR2 |
 | **Phone times** | Phone-captured rows carry `device_time`, `gps_time` (if a fix), `uptime_ms` and server `received_at` | R07-BR5, [[R06 Visit and Location Tracking\|R6]]-BR1 |
 | **Simulated time** | Demo mode only. Business rules read "now" from it when set; the audit stores both times | [[R15 Audit and Compliance\|R15]]-BR2, [[R23 Prototype and Pilot-to-Scale\|R23]]-AC3 |
-| **Money** | **Proposed:** `bigint` **paise** everywhere (the type `money` below). Exact; matches Razorpay's integer paise ([[Integration - Payments]] §6). Shown as ₹ with two decimals | §6 Q1 |
+| **Money** | `bigint` **paise** everywhere (the type `money` below). Exact; matches Razorpay's integer paise ([[Integration - Payments]] §6). Shown as ₹ with two decimals | §6 Q1 |
 | **Personal data** | Borrower phone, email, address and loan account number: AES-256-GCM in the application. Each value is `bytea` with a `_key_id`; phone and loan account number also get an HMAC-SHA-256 `_bidx` with a separate key. Names stay plain | [[R16 Security and Privacy\|R16]]-BR3 |
 | **Versioning** | `E8.version` (`int`) is checked on every manager write; `409` if stale. System transitions bump it | R21-BR9, BR10 |
 | **Config versions** | Rule and settings rows are never updated in place: a change inserts the next `version` and flips `active`. Each row stores who made it; each change is an audit event | R03-BR2, [[R18 Default Classification\|R18]]-BR4, [[R13 Agent Leaderboard\|R13]]-BR1 |
-| **Soft delete** | No business row is deleted by users. Two kinds of deletion exist: **retention erasure**, which tombstones values (§5); and a **sync tombstone** `deleted_at` on tables the phone pulls (**proposed**) | R16-BR2, §6 Q2 |
-| **Sync change detection** | **Proposed:** every table the phone pulls has `updated_at`, set by trigger, plus `deleted_at`; the pull returns rows with `updated_at > cursor` | [[Offline Sync Spec#7. Open questions]], §6 Q2 |
+| **Soft delete** | No business row is deleted by users. Two kinds of deletion exist: **retention erasure**, which tombstones values (§5); and a **sync tombstone** `deleted_at` on tables the phone pulls | R16-BR2, §6 Q2 |
+| **Sync change detection** | Every table the phone pulls has `updated_at`, set by trigger, plus `deleted_at`; the pull returns rows with `updated_at > cursor` | [[Offline Sync Spec#7. Open questions]], §6 Q2 |
 | **Synthetic flag** | `is_synthetic` on lender, borrower, loan account, case and import batch | R01-BR9 |
 | **Enums** | Stored as `text` with a `CHECK`, upper snake case | — |
 
@@ -120,7 +120,7 @@ Columns: **Req** ✓ = not null. **PD** = personal data ([[R16 Security and Priv
 | `gro_name`, `gro_phone`, `gro_email`, `gro_address` | text | ✓ | | Grievance Redressal Officer, printed in every template footer and receipt | | scope |
 | `default_language` | text | ✓ | `en`, `hi`, `mr` | Used when a row has no `preferred_language` | | scope |
 | `demo_mode` | bool | ✓ | default `false` | Enables seeding, simulated time, demo inbox, "Run now" | | scope |
-| `simulated_offset` | interval | | only when `demo_mode` | **Proposed:** simulated now = real now + offset, so time keeps moving (§6 Q3) | | scope |
+| `simulated_offset` | interval | | only when `demo_mode` | Simulated now = real now + offset, one offset per lender, so time keeps moving (§6 Q3) | | scope |
 | `is_synthetic` | bool | ✓ | | Synthetic tenant | | scope |
 
 [[Compliance Rules Register#CR-07 Grievance mechanism|CR-07]], [[R17 Role Permissions|R17]]-BR2, [[R23 Prototype and Pilot-to-Scale|R23]]-AC3.
@@ -183,7 +183,7 @@ Loaded from a CSV by the L1 manager. A case whose pin code is in no row goes to 
 |---|---|---|---|---|
 | `pincode` | char(6) PK | ✓ | 6 digits | |
 | `district`, `state` | text | ✓ | | From the directory |
-| `centroid` | geography(Point, 4326) | | | **Proposed:** mean of the directory's office coordinates for the pin code (§6 Q4). Null if none |
+| `centroid` | geography(Point, 4326) | | | Mean of the directory's office coordinates for the pin code, ignoring rows without them (§6 Q4; checked when the directory is loaded, Build Plan `T-03`). Null if none |
 
 Source: the data.gov.in pin-code directory (GODL) ([[Integration - Maps and Distance]], [[Integration - Seed Data]]).
 
@@ -239,7 +239,7 @@ The phone pulls the active rows for its agent's portfolios ([[R07 Offline Capabi
 | `org_unit_id` | uuid → E3 | AGENT, L2, L1 ✓ | AGENT and L2 → branch; L1 → region; EXEC → none | Data scope | | scope |
 | `name` | text | ✓ | | | ✓ | scope |
 | `email` | text | web ✓ | UNIQUE | Web login | ✓ | mgr |
-| `phone` | text | AGENT ✓ | E.164 | OTP at device registration | ✓ | mgr |
+| `phone` | text | AGENT ✓ | E.164 | OTP at device registration; stored plain (R16-BR3 encrypts borrower fields only, §6 Q8) | ✓ | mgr |
 | `password_hash` | text | web ✓ | | | | sys |
 | `state` | enum | ✓ | `ACTIVE`, `DEACTIVATED` | | | scope |
 | `created_by` | uuid → E4 | ✓ | Rank below the creator's | | | mgr |
@@ -260,6 +260,8 @@ R17-BR1, BR3, BR5, BR6. `SETUP` creates the lender's first `EXEC`, then is set `
 | `skills` | text[] | ✓ | asset tags | Buckets this agent works | | mgr |
 | `id_card_no` | text | ✓ | | Shown on M14 | | own+mgr |
 | `auth_letter_ref` | text | ✓ | file reference | Authorisation letter, shown on M14 | | own+mgr |
+| `authorised_from`, `authorised_until` | date | ✓ | from ≤ until | Validity of the authorisation letter, shown on M14 | | own+mgr |
+| `photo_ref` | text | ✓ | file reference, stored like audio ([[Architecture]]) | ID card photo, shown on M14 | ✓ | own+mgr |
 
 R04-BR3 – BR5; [[Compliance Rules Register#CR-04 Certified agents only|CR-04]]; [[Compliance Rules Register#CR-17 Agent ID, authorisation and customer confidentiality|CR-17]]; R05-BR4 (gap `G4`).
 
@@ -344,7 +346,7 @@ R1-BR2, BR3; R16-BR1, BR3; R08-BR1, BR6; [[R19 Sentiment View|R19]]-BR2. When tw
 | `outstanding_total` | money | | | | | scope |
 | `oldest_unpaid_due_date` | date | ✓ | ≤ `as_of_date` | DPD base | | scope |
 | `missed_emis` | int | | ≥ 0 | | | scope |
-| `bounce_count` | int | | ≥ 0 | Read as bounces in the last 6 months (§6 Q6) | | scope |
+| `bounce_count` | int | | ≥ 0 | Bounces in the last 6 months ([[R01 Case Intake|R1]]-BR3, §6 Q6) | | scope |
 | `as_of_date` | date | ✓ | | From the batch that last changed the row | | scope |
 | `last_import_batch_id` | uuid → E29 | ✓ | | | | mgr |
 | `is_synthetic` | bool | ✓ | | | | scope |
@@ -377,7 +379,7 @@ R1-BR1, BR3; [[Compliance Rules Register#CR-16 Penal charge transparency and no 
 | `version` | int | ✓ | | Optimistic lock | scope |
 | `is_synthetic` | bool | ✓ | | | scope |
 
-**Overdue amount (proposed, §6 Q5):** `overdue_amount = overdue_principal + overdue_interest + penal_charges` (latest file) − confirmed payments with `confirmed_at` after the end of that file's `as_of_date`, floored at 0. This avoids counting a payment twice once the lender's next file already reflects it.
+**Overdue amount ([[R10 Payment Confirmation|R10]]-BR1, §6 Q5):** `overdue_amount = overdue_principal + overdue_interest + penal_charges` (latest file) − confirmed payments with `confirmed_at` after the end of that file's `as_of_date`, floored at 0. This avoids counting a payment twice once the lender's next file already reflects it.
 
 Rules: R21-BR1 – BR6, R01-BR4, R01-BR6, R03-BR2 – BR4, R18-BR1 – BR5, [[R14 Learning Loop|R14]]-BR3, R16-BR2, [[R10 Payment Confirmation|R10]]-BR6.
 
@@ -537,7 +539,7 @@ R06-BR1 – BR9 (gap `G5`), R15-BR5. Append-only except the review fields.
 | `attended` | bool | ✓ | | | scope |
 | `device_time`, `gps_time` | timestamptz | | | | mgr |
 
-R15-BR6, [[Compliance Rules Register#CR-14 Microfinance designated-place collection|CR-14]] (gap `G12`).
+R15-BR6, [[Compliance Rules Register#CR-14 Microfinance designated-place collection|CR-14]] (gap `G12`). In an `MFI` portfolio every check-in (`E12`) counts as a home or workplace visit, so the gate applies to every visit (§6 Q11).
 
 #### E34 AgentTask (new)
 
@@ -550,7 +552,7 @@ R15-BR6, [[Compliance Rules Register#CR-14 Microfinance designated-place collect
 | `state` | enum | ✓ | `OPEN`, `DONE`, `ESCALATED` | | own+mgr |
 | `done_by_outcome_id` | uuid → E33 | | | | mgr |
 
-R11-BR5 (gap `G9`), R07-BR1. The task shape is **proposed** ([[State Machines#6. Open questions]] Q5).
+R11-BR5 (gap `G9`), R07-BR1. Done when any call or visit outcome is logged on the case after the task was created; one task covers "call, then visit if unreached" ([[State Machines#6. Open questions]] Q5).
 
 ### Promises, disputes, escalations
 
@@ -662,11 +664,11 @@ R10-BR2, BR3. No `lender_id` until matched.
 | Field | Type | Req | Validation | Meaning | Seen by |
 |---|---|---|---|---|---|
 | `payment_id` | uuid → E16 | ✓ | | | scope |
-| `number` | text | ✓ | UNIQUE with `lender_id` | Format **proposed** in §6 Q9 | scope |
+| `number` | text | ✓ | UNIQUE with `lender_id` | `<portfolio code>-<yyyymm>-<6-digit sequence per lender>`; a provisional receipt made offline carries a number derived from its `client_uuid` ([[R09 Payment Collection and Receipt|R9]]-BR4, §6 Q9) | scope |
 | `kind` | enum | ✓ | `PROVISIONAL`, `FINAL` | | scope |
 | `language` | text | ✓ | | | scope |
 | `content` | jsonb | ✓ | every R09-BR4 field | Frozen when issued | scope |
-| `public_token` | text | ✓ | random, unguessable | Opens the receipt page B03 (**proposed**) | sys |
+| `public_token` | text | ✓ | random, unguessable | Opens the receipt page B03 | sys |
 | `sent_via`, `sent_at` | text[], timestamptz | | | | scope |
 
 R09-BR4, BR5, [[Compliance Rules Register#CR-05 Prompt receipt|CR-05]].
@@ -766,7 +768,7 @@ R15-BR1 – BR4. The application's database user has `INSERT` and `SELECT` only.
 | `reason` | text | rejected ✓ | | | own+mgr |
 | `received_at` | timestamptz | ✓ | | | mgr |
 
-R07-BR5, R04-BR13. No payload is stored, so no personal data. **Proposed:** kept for as long as the case, longer than any retry (§6 Q2).
+R07-BR5, R04-BR13. No payload is stored, so no personal data. Kept for as long as the case, longer than any retry (§6 Q2).
 
 #### E42 EventOutbox
 
@@ -827,24 +829,36 @@ Periods live in [[R16 Security and Privacy|R16]]-BR2; the legal minimums are in 
 |---|---|---|---|
 | Call recordings | `E27` file | Call recordings | Deletes the file; `state = PURGED`; audit tombstone |
 | Voice notes and transcripts | `E13` audio, `E38.text` | Voice notes and transcripts | Deletes the audio; blanks the text; sets `purged_at` |
-| Borrower personal fields | `E6` name, phone, email, address; `E7` loan number | Borrower personal fields (1 year after `PAID` or `CLOSED`) | Erases the values, sets `erased_at`; IDs, amounts and history stay. A reopened case stops the clock (**proposed**) |
+| Borrower personal fields | `E6` name, phone, email, address; `E7` loan number | Borrower personal fields (1 year after `PAID` or `CLOSED`) | Erases the values, sets `erased_at`; IDs, amounts and history stay. A reopened case stops the clock (R16-BR2) |
 | Audit events | `E22.payload` | Audit events | Payload replaced by a tombstone; `payload_hash` kept ([[R15 Audit and Compliance\|R15]]-BR4) |
 | Phone cache | phone database | Phone cache | [[Offline Sync Spec#1. Cached data]] |
-| Free text: typed notes, outcome notes, promise words, replies, sentiment excerpts, webhook payloads | `E13.text`, `E33.note`, `E14.borrower_words`, `E41.text`, `E37.reason`, `E17.payload` | **None.** R16-BR2 does not name them | Proposed: erase them with the borrower's personal fields (§6 Q10) |
+| Free text: typed notes, outcome notes, promise words, replies, sentiment excerpts, webhook payloads | `E13.text`, `E33.note`, `E14.borrower_words`, `E41.text`, `E37.reason`, `E17.payload` | Free text (R16-BR2) | Erased with the borrower's personal fields (§6 Q10) |
 
 ## 6. Open questions
 
-- [ ] **Q1 Money type:** no note decides it. Proposed: integer paise (`bigint`), as Razorpay uses. Owner to confirm.
-- [ ] **Q2 Sync change detection and applied-key retention:** [[Offline Sync Spec#7. Open questions]] asks this document. Proposed: `updated_at` plus a `deleted_at` tombstone on every pulled table; `E23` rows kept as long as their case (they hold no personal data). Owner to confirm.
-- [ ] **Q3 Simulated time:** an offset on the lender (time keeps moving) or a fixed instant? The draft `O44` was scoped to one case; R23-AC3 does not say. Proposed: one offset per lender.
-- [ ] **Q4 Pin-code centroid:** the directory has one row per post office, not per pin code. Proposed: the mean of the office coordinates, ignoring rows without them. To check when the dataset is loaded (Build Plan task on the pin-code directory).
-- [ ] **Q5 Overdue amount after a payment:** R10-BR1 lowers the overdue amount, and R1-BR5 overwrites the account fields on re-import. Without a cut-off, a payment the lender's next file already includes is subtracted twice. Proposal in §3 (E8). Owner to confirm, and record it in [[R10 Payment Confirmation]].
-- [ ] **Q6 `bounce_count`:** the scorecard counts bounces "in the last 6 months" (R02-BR2), but the import has one total with no dates (R01-BR3). Proposed: define the column as "bounces in the last 6 months" in the import spec. Owner to confirm in [[R01 Case Intake]].
-- [ ] **Q7 Bucket and asset tag:** R01-BR4 derives the bucket from DPD; R18-BR3 keeps `NPA` until all arrears are paid. This model keeps **one** field (`asset_tag`, sticky NPA) and uses it wherever a rule says "bucket" (allocation skills R04-BR3, fair-score weights R13-BR1, ageing R12-BR1). Owner to confirm.
-- [ ] **Q8 Agent personal data:** R16-BR1 lists agent name and phone as personal, but R16-BR3 encrypts only borrower fields. Proposed: agent phone plain, shown to managers only.
-- [ ] **Q9 Receipt number format:** R09-BR4 requires a number, but no format. Proposed: `<portfolio code>-<yyyymm>-<6-digit sequence per lender>`.
-- [ ] **Q10 Free-text retention:** see §5. Owner to decide, then add the rows to [[R16 Security and Privacy]].
-- [ ] **Q11 Microfinance visit place:** R15-BR6 blocks a "home or workplace visit" until two missed meetings, but a visit (R06-BR1) records no place type. Proposed: in an `MFI` portfolio every check-in counts as a home or workplace visit; meetings are recorded on M11 (`E35`).
-- [ ] **Q12 Entity IDs:** add `E1`… to the ID table in [[Conventions]] §5, and update [[Traceability Matrix]] with `E29`–`E42` and gaps `G4`, `G5`, `G8`, `G9`, `G12`, `G16` – `G20` as filled by this note.
+- [x] **Q1 Money type:** no note decides it. Proposed: integer paise (`bigint`), as Razorpay uses. Owner to confirm.
+  - **Decided 2026-12-07:** integer paise (`bigint`).
+- [x] **Q2 Sync change detection and applied-key retention:** [[Offline Sync Spec#7. Open questions]] asks this document. Proposed: `updated_at` plus a `deleted_at` tombstone on every pulled table; `E23` rows kept as long as their case (they hold no personal data). Owner to confirm.
+  - **Decided 2026-12-07:** `updated_at` plus `deleted_at` on every pulled table; `E23` rows kept as long as their case.
+- [x] **Q3 Simulated time:** an offset on the lender (time keeps moving) or a fixed instant? The draft `O44` was scoped to one case; R23-AC3 does not say. Proposed: one offset per lender.
+  - **Decided 2026-12-07:** one offset per lender; time keeps moving.
+- [x] **Q4 Pin-code centroid:** the directory has one row per post office, not per pin code. Proposed: the mean of the office coordinates, ignoring rows without them. To check when the dataset is loaded (Build Plan task on the pin-code directory).
+  - **Decided 2026-12-07:** mean of the office coordinates, ignoring rows without them; checked under Build Plan `T-03`.
+- [x] **Q5 Overdue amount after a payment:** R10-BR1 lowers the overdue amount, and R1-BR5 overwrites the account fields on re-import. Without a cut-off, a payment the lender's next file already includes is subtracted twice. Proposal in §3 (E8). Owner to confirm, and record it in [[R10 Payment Confirmation]].
+  - **Decided 2026-12-07:** accepted; recorded in [[R10 Payment Confirmation|R10]]-BR1.
+- [x] **Q6 `bounce_count`:** the scorecard counts bounces "in the last 6 months" (R02-BR2), but the import has one total with no dates (R01-BR3). Proposed: define the column as "bounces in the last 6 months" in the import spec. Owner to confirm in [[R01 Case Intake]].
+  - **Decided 2026-12-07:** defined as bounces in the last 6 months in [[R01 Case Intake|R1]]-BR3.
+- [x] **Q7 Bucket and asset tag:** R01-BR4 derives the bucket from DPD; R18-BR3 keeps `NPA` until all arrears are paid. This model keeps **one** field (`asset_tag`, sticky NPA) and uses it wherever a rule says "bucket" (allocation skills R04-BR3, fair-score weights R13-BR1, ageing R12-BR1). Owner to confirm.
+  - **Decided 2026-12-07:** one field, `asset_tag`, sticky NPA, used wherever a rule says "bucket".
+- [x] **Q8 Agent personal data:** R16-BR1 lists agent name and phone as personal, but R16-BR3 encrypts only borrower fields. Proposed: agent phone plain, shown to managers only.
+  - **Decided 2026-12-07:** agent phone stored plain, shown to managers only.
+- [x] **Q9 Receipt number format:** R09-BR4 requires a number, but no format. Proposed: `<portfolio code>-<yyyymm>-<6-digit sequence per lender>`.
+  - **Decided 2026-12-07:** accepted, with an offline provisional number from `client_uuid`; recorded in [[R09 Payment Collection and Receipt|R9]]-BR4.
+- [x] **Q10 Free-text retention:** see §5. Owner to decide, then add the rows to [[R16 Security and Privacy]].
+  - **Decided 2026-12-07:** erased with the borrower's personal fields; a reopened case stops the clock; recorded in [[R16 Security and Privacy|R16]]-BR2.
+- [x] **Q11 Microfinance visit place:** R15-BR6 blocks a "home or workplace visit" until two missed meetings, but a visit (R06-BR1) records no place type. Proposed: in an `MFI` portfolio every check-in counts as a home or workplace visit; meetings are recorded on M11 (`E35`).
+  - **Decided 2026-12-07:** in an `MFI` portfolio every check-in counts as a home or workplace visit; the gate blocks the visit, not the allocation ([[R04 Allocation|R4]]-BR3).
+- [x] **Q12 Entity IDs:** add `E1`… to the ID table in [[Conventions]] §5, and update [[Traceability Matrix]] with `E29`–`E42` and gaps `G4`, `G5`, `G8`, `G9`, `G12`, `G16` – `G20` as filled by this note.
+  - **Decided 2026-12-07:** `E1`… added to [[Conventions]] §5; the [[Traceability Matrix]] is updated in its own pass.
 
 Vault-wide questions go in [[Open Questions]].

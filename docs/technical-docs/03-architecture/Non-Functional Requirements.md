@@ -1,21 +1,21 @@
 ---
 type: technical-doc
 doc: 14
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-06
+updated: 2026-12-07
 tags: [technical]
 ---
 
 # Non-Functional Requirements
 
-> **Status: researching (written by AI on 2026-12-06 from locked notes, pending team review).** Rules: [[Conventions]]. Every target is set by the rule cited next to it, and this note gathers them into one checklist. To change a number, change the rule; this note follows. Targets marked "a starting point, not sourced" are decisions in their notes, which field interviews (`OQ-06`) may revise.
+> **Status: locked (written by AI on 2026-12-06 from locked notes; §7 settled 2026-12-07). Locked by the owner on 2026-12-07 ([[Decision Log]]).** Any remaining **proposed** marker was accepted at lock (lock grilling Q56). Rules: [[Conventions]]. Every target is set by the rule cited next to it, and this note gathers them into one checklist. To change a number, change the rule; this note follows. Targets marked "a starting point, not sourced" are decisions in their notes, which field interviews (`OQ-06`) may revise.
 
 **What it settles:** Performance, security, retention and scale targets.
 
 **Written from:** [[R16 Security and Privacy]] · [[R22 Mobile-First Auditable Scalable]] · [[R07 Offline Capability]] · [[R10 Payment Confirmation]] · [[R15 Audit and Compliance]] · [[R17 Role Permissions]] · [[R21 Shared Case Record]] · [[Integration - Hosting]] · [[Compliance Rules Register]]
 
-**Draft it replaces:** [[03 Technical Brief#Non-functional requirements]] (frozen). Its "sync of 20 changes < 5 s on 4G" is in no locked note, so it is not a target here (§7).
+**Draft it replaces:** [[03 Technical Brief#Non-functional requirements]] (frozen). Its "sync of 20 changes < 5 s on 4G" is now [[R07 Offline Capability|R7]]-BR11 (decided 2026-12-07) and target NFR-P16.
 
 ## 1. Performance
 
@@ -36,6 +36,7 @@ tags: [technical]
 | NFR-P13 | Final receipt after a digital payment | within seconds of confirmation | [[R09 Payment Collection and Receipt\|R9]]-AC5 |
 | NFR-P14 | Agent app on the team's lowest-spec Android phone | every demo-path agent step runs | R22-AC4 |
 | NFR-P15 | Speech-to-text and sentiment | background jobs, never blocking a user. Sentiment never runs alongside STT. Speed is **not set** until `OQ-02` is measured (`T-04`) | [[R19 Sentiment View\|R19]]-BR6, R20-BR6 |
+| NFR-P16 | Sync of 20 queued changes | pushed and applied in < 5 s on 4G | [[R07 Offline Capability\|R7]]-BR11 |
 
 ## 2. Security and privacy
 
@@ -50,7 +51,7 @@ tags: [technical]
 | NFR-S7 | Phone database encrypted with SQLCipher (key in the Android Keystore through `expo-secure-store`). The app refuses to store data without it. A revoked device wipes on next contact | [[R07 Offline Capability\|R7]]-BR4 |
 | NFR-S8 | Inbound webhooks are signature-checked before parsing; a bad signature returns `400` and has no effect | [[R10 Payment Confirmation\|R10]]-BR2 |
 | NFR-S9 | Anything sent to an AI or speech service is pseudonymised first. No audio is sent to an outside service | R16-BR1, [[R20 Borrower Note Capture\|R20]]-AC6 |
-| NFR-S10 | All data is held in India: VM in Central India (to be confirmed, `T-01`) | [[Compliance Rules Register#CR-09 Data stored in India\|CR-09]] |
+| NFR-S10 | All data is held in India: VM in Central India (to be confirmed, `T-01`). The one exception is the AI worker, a team laptop in India, which handles audio and transcripts of **synthetic demo data only**; a pilot with real borrowers runs the worker on an India-region VM ([[Architecture]] AD-3, [[Decision Log]] 2026-12-07) | [[Compliance Rules Register#CR-09 Data stored in India\|CR-09]] |
 | NFR-S11 | Consent: recording needs "Borrower agreed", stored with the note. Calls carry the recording notice | R20-BR4, [[Compliance Rules Register#CR-02 Call recording and retention\|CR-02]] |
 | NFR-S12 | Location: foreground permission only; never background location | [[R06 Visit and Location Tracking\|R6]]-AC1 |
 | NFR-S13 | Lender isolation: no endpoint returns another lender's data | [[R22 Mobile-First Auditable Scalable\|R22]]-AC3 |
@@ -101,11 +102,11 @@ The numbers come from [[R22 Mobile-First Auditable Scalable|R22]]-BR1 (a startin
 
 ## 5. Availability and recovery
 
-No uptime target is set in any locked note. The goal is that the demo works on the day and no data is lost.
+No uptime target is set for the demo: the goal is that the demo works on the day and no data is lost. A pilot target waits on `OQ-10` ([[Open Questions]]).
 
 | ID | Requirement | Source |
 |---|---|---|
-| NFR-A1 | Nightly `pg_dump` of the database. The worst-case loss is one day of server data; phone work not yet synced survives on the phones | [[Decision Log]] 2026-12-06, [[Integration - Hosting]] |
+| NFR-A1 | Nightly `pg_dump` of the database, copied to Azure Blob Storage in the same India region (cost checked under Build Plan `T-02`). The worst-case loss is one day of server data; phone work not yet synced survives on the phones | [[Decision Log]] 2026-12-06, [[Integration - Hosting]] |
 | NFR-A2 | VM down: run the same Docker Compose file on a laptop. Webhooks are replayed from saved payloads, since no tunnel is used | Integration - Hosting §7 |
 | NFR-A3 | Credit used up: a teammate's subscription takes over from the same Compose file | Integration - Hosting §7 |
 | NFR-A4 | Webhook disabled or missed: the poller reconciles; webhook health is checked before each demo | [[R10 Payment Confirmation\|R10]]-BR4 |
@@ -130,6 +131,7 @@ No uptime target is set in any locked note. The goal is that the demo works on t
 | NFR-P13 | Digital payment receipt | R09-AC5 |
 | NFR-P14 | Demo path on the lowest-spec phone | R22-AC4 |
 | NFR-P15 | STT and sentiment CPU benchmark | `T-04` (`OQ-02`), R20-AC7 |
+| NFR-P16 | Queue 20 changes in airplane mode, reconnect on 4G, time until all are applied | R07-AC8 |
 | NFR-S1 | HTTP redirect; TLS 1.1 refused | R16-AC4 |
 | NFR-S2 | Inspect PostgreSQL columns; lookup by phone works | R16-AC3 |
 | NFR-S3 | Secret scan of repository, database dump and vault | R16-AC6 |
@@ -155,9 +157,13 @@ No uptime target is set in any locked note. The goal is that the demo works on t
 
 ## 7. Open questions
 
-- [ ] **Uptime and recovery targets:** no locked note sets an availability or recovery-time target for the pilot. For the demo, §5 is enough. A pilot lender will ask (`OQ-10`), so the owner should set one before a pilot.
-- [ ] **Backup copy location:** the nightly dump is on the same VM unless copied off. Where does the copy go, and is it kept in India ([[Compliance Rules Register#CR-09 Data stored in India|CR-09]])? Also raised in [[Architecture#8. Open questions]].
-- [ ] **Sync speed target:** the frozen brief's "20 changes < 5 s on 4G" has no locked source. Should it become a rule in [[R07 Offline Capability]]?
-- [ ] **AI data off the VM:** speech and sentiment run on a team laptop ([[Architecture]] AD-3). How does that fit NFR-S9 and NFR-S10 for a real pilot? Owner decision, tracked in [[Architecture#8. Open questions]].
+- [x] **Uptime and recovery targets:** no locked note sets an availability or recovery-time target for the pilot. For the demo, §5 is enough. A pilot lender will ask (`OQ-10`), so the owner should set one before a pilot.
+  - **Decided 2026-12-07:** no demo target; a pilot target is moved to `OQ-10` in [[Open Questions]].
+- [x] **Backup copy location:** the nightly dump is on the same VM unless copied off. Where does the copy go, and is it kept in India ([[Compliance Rules Register#CR-09 Data stored in India|CR-09]])? Also raised in [[Architecture#8. Open questions]].
+  - **Decided 2026-12-07:** Azure Blob Storage in the same India region; cost checked under Build Plan `T-02` (NFR-A1).
+- [x] **Sync speed target:** the frozen brief's "20 changes < 5 s on 4G" has no locked source. Should it become a rule in [[R07 Offline Capability]]?
+  - **Decided 2026-12-07:** yes; now [[R07 Offline Capability|R7]]-BR11 and NFR-P16.
+- [x] **AI data off the VM:** speech and sentiment run on a team laptop ([[Architecture]] AD-3). How does that fit NFR-S9 and NFR-S10 for a real pilot? Owner decision, tracked in [[Architecture#8. Open questions]].
+  - **Decided 2026-12-07:** allowed for synthetic demo data only; a pilot runs the worker on an India-region VM (NFR-S10).
 
 Vault-wide questions go in [[Open Questions]].

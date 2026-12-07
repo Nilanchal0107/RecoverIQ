@@ -4,7 +4,7 @@ id: R17
 priority: must
 status: locked
 owner: AI
-updated: 2026-12-05
+updated: 2026-12-07
 tags: [requirement]
 ---
 
@@ -43,12 +43,14 @@ _Number each rule `R17-BR1`, `R17-BR2`, … One rule per line, with exact values
    - Demo seeding and simulated time (`O43`, `O44`): L1 only, demo mode only.
    - Users and org units (R17-BR5): L1 and EXEC.
    - Agents see their own progress and their own leaderboard row; the full leaderboard view waits for [[R13 Agent Leaderboard|R13]] (wave 4).
-   - EXEC is read-only everywhere: no unmasking, no case actions.
+   - EXEC has no case actions and no unmasking. Its only writes are creating and deactivating L1 managers (R17-BR5) and approving another person's hand-drafted weights ([[R14 Learning Loop|R14]]-BR5) (decided 2026-12-07).
+   - Lender-wide settings (channel switches, unit costs, dispute owners, far-visit distance, cash limit, retention, message templates), agencies, device revoke, the demo "Run now" buttons and the due-diligence and exit pack: any L1 manager; every change is an audit event. Role ranks are fixed in v1. The demo inbox: L2 and L1 (decided 2026-12-07).
+   - No rank inherits another rank's actions; each cell of the matrix is explicit (decided 2026-12-07).
    - Nobody's role allows a raw phone number on the phone app; agents call only through the bridge ([[Compliance Rules Register#CR-10 Masking, logs and breach reporting|CR-10]]).
 3. **R17-BR3 Data scope.** AGENT: cases with an `ACTIVE` allocation to them, plus read-only copies they hold of cases reassigned while offline ([[R04 Allocation|R4]]-BR13). L2: cases whose pin code belongs to their branch ([[R04 Allocation|R4]]-BR2). L1: every branch under their region. EXEC: the whole lender. No role sees another lender's data. The org tree is Lender → Region → Branch (`E3`).
 4. **R17-BR4 Enforcement.** Every endpoint checks permission and scope on the server; out of scope returns `403` and is not logged as an audit event unless it is an unmask or export attempt ([[R15 Audit and Compliance|R15]]-BR1).
 5. **R17-BR5 Who manages users.** L1 creates, deactivates and edits agents and L2 managers in their region; EXEC does the same for L1 managers. Nobody can grant a role ranked at or above their own. A one-time platform setup account creates each lender's first EXEC user and is then disabled. Every change is an audit event. Reason: least privilege along the [[Assumptions#AS2 Manager seniority|AS2]] hierarchy; no fifth role appears in the demo (the `ADMIN` value in `E4` becomes the setup account only).
-6. **R17-BR6 Sessions.** Web: access token 15 min, refresh 12 h. Agent: OTP only when a device is first registered, then a device PIN; one active device per agent (`E4`); refresh 30 days while the device stays registered, so agents are not logged out mid-shift ([[Field App Review Themes]]). Revoking a device follows `OQ-17` (decided in wave 3) in [[Integration - Offline Sync#9. Open questions]]. Token lifetimes are a starting point, not sourced.
+6. **R17-BR6 Sessions.** Web: access token 15 min, refresh 12 h. Agent: OTP only when a device is first registered (sent by SMS through the SMS adapter; in the demo, team phones are on the allow-list and any other OTP shows in the demo inbox; no login lockout in v1; decided 2026-12-07), then a device PIN; one active device per agent (`E4`); refresh 30 days while the device stays registered, so agents are not logged out mid-shift ([[Field App Review Themes]]). Revoking a device follows `OQ-17` (decided in wave 3) in [[Integration - Offline Sync#9. Open questions]]. Token lifetimes are a starting point, not sourced.
 
 ## 4. States and transitions
 
@@ -134,7 +136,7 @@ _What a judge can see that proves it works. Each line must be testable._
 3. **R17-AC3** (Test) Swapping the rank numbers of L1 and L2 in configuration swaps their powers with no code change (R17-BR1).
 4. **R17-AC4** (Test) Nobody can grant a role at or above their own; the setup account is disabled after it creates the first Executive; every user change is an audit event (R17-BR5).
 5. **R17-AC5** (Live) An agent logs in by OTP once, then by PIN; logging in on a second phone revokes the first; a registered phone is not logged out for 30 days (R17-BR6).
-6. **R17-AC6** (Test) The Executive role has no write action anywhere (R17-BR2).
+6. **R17-AC6** (Test) The Executive role has no write action except creating or deactivating L1 managers and approving another person's hand-drafted weights (R17-BR2, R17-BR5, R14-BR5).
 
 ## 11. Open questions
 

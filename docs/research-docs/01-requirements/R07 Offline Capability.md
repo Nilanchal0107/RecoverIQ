@@ -4,7 +4,7 @@ id: R07
 priority: must
 status: locked
 owner: AI
-updated: 2026-12-05
+updated: 2026-12-07
 tags: [requirement]
 ---
 
@@ -49,6 +49,7 @@ _Number each rule `R07-BR1`, `R07-BR2`, … One rule per line, with exact values
 8. **R07-BR8 Audio.** A voice note's JSON event is pushed first; the audio file follows separately, keyed by its SHA-256, after the JSON queue is empty. Size limits belong to [[R20 Borrower Note Capture|R20]] (wave 4).
 9. **R07-BR9 Visible state.** The sync screen shows counts of pending, sent and failed rows; the worklist shows "Last synced hh:mm" ([[R21 Shared Case Record|R21]]-BR8); a case with unsent rows carries a badge ([[R05 Agent Mobile App|R5]]-BR2) ([[Differentiator Register#D5 Field-Proof App|D5]]).
 10. **R07-BR10 Register (`OQ-17` sub-question).** List R7 under "Applies to" in [[Compliance Rules Register#CR-01 Contact window|CR-01]], [[Compliance Rules Register#CR-03 Pre-visit notice|CR-03]] and [[Compliance Rules Register#CR-10 Masking, logs and breach reporting|CR-10]]: the phone runs the first two offline and holds data the third protects. Decided 2026-12-05; done in the register.
+11. **R07-BR11 Sync speed.** 20 queued changes are pushed and applied in under **5 s** on a 4G connection (from the frozen [[03 Technical Brief]]; a starting point, not sourced; decided 2026-12-07).
 
 ## 4. States and transitions
 
@@ -140,6 +141,7 @@ _What a judge can see that proves it works. Each line must be testable._
 5. **R07-AC5** (Test) The local database is SQLCipher-encrypted (`PRAGMA cipher_version` is not empty) and holds no raw phone number; a revoked device deletes its database and key on its next contact (R07-BR4).
 6. **R07-AC6** (Test) A cursor older than 30 days returns `410`, and the app pushes its outbox then resyncs in full; a voice note's JSON is pushed before its audio (R07-BR7, R07-BR8).
 7. **R07-AC7** (Live) The sync screen shows pending, sent and failed counts; the worklist shows "Last synced hh:mm"; a case with unsent rows carries a badge (R07-BR9).
+8. **R07-AC8** (Test) With 20 changes queued in airplane mode, reconnecting on 4G pushes and applies all of them in under 5 s (R07-BR11).
 
 ## 11. Open questions
 

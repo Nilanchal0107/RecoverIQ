@@ -1,15 +1,15 @@
 ---
 type: technical-doc
 doc: 16
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-06
+updated: 2026-12-07
 tags: [technical]
 ---
 
 # Seed Data Spec
 
-> **Status: researching (written by AI on 2026-12-06 from the locked [[Integration - Seed Data]] note and the requirement notes, pending team review).** Rules: [[Conventions]]. Sizes, states and payment patterns are decided. Percentages, the branch layout, the history method and the scripted records are **proposed** here so the demo path and the acceptance tests have something fixed to run against; they are listed in §6. Where this note and a locked note disagree, the locked note wins.
+> **Status: locked (written by AI on 2026-12-06 from the locked [[Integration - Seed Data]] note and the requirement notes; §6 settled 2026-12-07). Locked by the owner on 2026-12-07 ([[Decision Log]]).** Any remaining **proposed** marker was accepted at lock (lock grilling Q56). Rules: [[Conventions]]. Sizes, states and payment patterns are decided. Percentages, the branch layout, the history method and the scripted records are **proposed** here so the demo path and the acceptance tests have something fixed to run against; they are listed in §6. Where this note and a locked note disagree, the locked note wins.
 
 **What it settles:** The synthetic dataset the demo needs.
 
@@ -41,12 +41,12 @@ tags: [technical]
 | Item | Count | Source |
 |---|---|---|
 | Lenders | 1 seeded + 1 empty (to show isolation) | R22-BR1, R22-AC3 |
-| Portfolios | 2, one `MFI`; the other **proposed** `PL` | R22-BR1; §6 Q1 |
+| Portfolios | 2: `PL` and `MFI`. The live demo adds a small third portfolio, `TW`, by configuration only (R22-AC2) | R22-BR1; §6 Q1 |
 | Regions · branches | 2 · 4 | R22-BR1 |
 | States | Maharashtra, Uttar Pradesh, Tamil Nadu | [[Integration - Seed Data]] §9 |
 | Agents | 10 | R22-BR1 |
-| L2 managers | 4, one per branch (**proposed**) | |
-| L1 managers | 2, one per region (**proposed**) | |
+| L2 managers | 4, one per branch | |
+| L1 managers | 2, one per region | |
 | Executives | 1 | |
 | Setup account | 1, disabled after creating the Executive | [[R17 Role Permissions\|R17]]-BR5 |
 | Open cases | 2,000 | R22-BR1 |
@@ -66,7 +66,7 @@ tags: [technical]
 | Broken-promise history | 60-day repeat window and 90-day scorecard window | [[R11 Promise-to-Pay and Escalation\|R11]]-BR5, [[R02 Risk Scoring and Ranked Queue\|R02]]-BR2 |
 | Fair score | Cases allocated ≥ 7 days in the month | [[R13 Agent Leaderboard\|R13]]-BR1 |
 
-### Organisation (proposed)
+### Organisation
 
 | Region | Branch | State | Portfolios served | Agents |
 |---|---|---|---|---|
@@ -77,7 +77,7 @@ tags: [technical]
 
 Each branch owns the directory pin codes of one or two real districts ([[R04 Allocation|R04]]-BR2). Real place names are not personal data.
 
-### Agents (proposed)
+### Agents
 
 | Agent | Branch | Certificate | Skills | Purpose |
 |---|---|---|---|---|
@@ -93,7 +93,7 @@ Capacity 25 each (R04-BR5). Each agent has an ID card number and an authorisatio
 
 ## 3. Distributions
 
-**Decided** rows come from [[Integration - Seed Data]] or [[Decision Log]]; **proposed** rows are this note's starting values.
+**Decided** rows come from [[Integration - Seed Data]] or [[Decision Log]]; **proposed** rows are this note's starting values, accepted on 2026-12-07 (§6 Q3).
 
 | Dimension | Spread | Status |
 |---|---|---|
@@ -152,7 +152,7 @@ Named records the demo and tests rely on. Each is pinned by its loan account num
 
 ## 5. Generation and reset
 
-### Generation (proposed order)
+### Generation
 
 The generator lives with the application code ([[Integration - Seed Data]] §5). One command runs every step, in order:
 
@@ -199,16 +199,23 @@ The same generator, with history skipped, writes 50,000 cases into a separate lo
 
 ## 6. Open questions
 
-- [ ] **Q1 Second portfolio and the "add a portfolio" step:**
+- [x] **Q1 Second portfolio and the "add a portfolio" step:**
   - R22-BR1 seeds 2 portfolios (one `MFI`), and R15-BR10 says the seed already has an MFI portfolio.
   - R22-AC2 shows "a second portfolio added by configuration only" live.
   - Proposed: seed `PL` and `MFI`; the live step adds a small third portfolio (for example `TW`) by configuration and imports a few rows into it.
   - Owner to confirm.
-- [ ] **Q2 Organisation layout:** §2's regions, branches, L2 and L1 counts and agent split are proposals.
-- [ ] **Q3 Percentages:** every "proposed" row in §3 is a starting value; R22 and the Seed Data note fix only sizes, states and the five patterns.
-- [ ] **Q4 History by replay:** §5 step 4 builds the history through real commands under simulated time, rather than inserting rows directly. This is slower, but it keeps the audit chain and payment truth honest ([[Differentiator Register#D2 Payment Truth|D2]]). Owner to confirm; the alternative is direct inserts labelled as backfill.
-- [ ] **Q5 Seed date versus rule effective dates:** RBI rules such as CR-03 and CR-04 take effect on 2027-01-01, after the 21 Dec demo. See [[Business Rules Catalogue#7. Open questions]] Q14.
-- [ ] **Q6 Team contact details:** the scripted borrowers that receive live messages need team phone numbers and inboxes in a local configuration file. Who holds it, and which phones are on the SMS allow-list (Build Plan `T-07`, `T-08`)?
-- [ ] **Q7 Pin-code directory:** depends on `T-03`. If too few pin codes have coordinates in a district, choose another district.
+  - **Decided 2026-12-07:** seed `PL` and `MFI`; the live step adds `TW` by configuration only and imports a few rows.
+- [x] **Q2 Organisation layout:** §2's regions, branches, L2 and L1 counts and agent split are proposals.
+  - **Decided 2026-12-07:** accepted: 2 regions, 4 branches, 4 L2, 2 L1, 1 Executive, 10 agents.
+- [x] **Q3 Percentages:** every "proposed" row in §3 is a starting value; R22 and the Seed Data note fix only sizes, states and the five patterns.
+  - **Decided 2026-12-07:** accepted as starting values.
+- [x] **Q4 History by replay:** §5 step 4 builds the history through real commands under simulated time, rather than inserting rows directly. This is slower, but it keeps the audit chain and payment truth honest ([[Differentiator Register#D2 Payment Truth|D2]]). Owner to confirm; the alternative is direct inserts labelled as backfill.
+  - **Decided 2026-12-07:** yes: history is built by replaying real commands under simulated time.
+- [x] **Q5 Seed date versus rule effective dates:** RBI rules such as CR-03 and CR-04 take effect on 2027-01-01, after the 21 Dec demo. See [[Business Rules Catalogue#7. Open questions]] Q14.
+  - **Decided 2026-12-07:** the Guard enforces the configured rules regardless of date ([[Business Rules Catalogue]] §6.2).
+- [x] **Q6 Team contact details:** the scripted borrowers that receive live messages need team phone numbers and inboxes in a local configuration file. Who holds it, and which phones are on the SMS allow-list (Build Plan `T-07`, `T-08`)?
+  - **Decided 2026-12-07:** an untracked, gitignored local config file held by Nilanchal; the three team phones are the SMS and WhatsApp allow-list. Never in the vault or the repository.
+- [x] **Q7 Pin-code directory:** depends on `T-03`. If too few pin codes have coordinates in a district, choose another district.
+  - **Decided 2026-12-07:** moved to [[Build Plan]] §3 `T-03`; choose another district if coverage is too low.
 
 Vault-wide questions go in [[Open Questions]].

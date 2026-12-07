@@ -1,15 +1,15 @@
 ---
 type: technical-doc
 doc: 12
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-06
+updated: 2026-12-07
 tags: [technical]
 ---
 
 # Offline Sync Spec
 
-> **Status: researching (written by AI on 2026-12-06 from locked notes, pending team review).** Rules: [[Conventions]]. The behaviour comes from [[R07 Offline Capability]] (locked) and [[Integration - Offline Sync]] (locked). Numbers marked "a starting point, not sourced" are decisions in those notes. Where this spec and R7 disagree, R7 wins.
+> **Status: locked (written by AI on 2026-12-06 from locked notes; §7 settled 2026-12-07). Locked by the owner on 2026-12-07 ([[Decision Log]]).** Any remaining **proposed** marker was accepted at lock (lock grilling Q56). Rules: [[Conventions]]. The behaviour comes from [[R07 Offline Capability]] (locked) and [[Integration - Offline Sync]] (locked). Numbers marked "a starting point, not sourced" are decisions in those notes. Where this spec and R7 disagree, R7 wins.
 
 **What it settles:** What is cached, how the queue behaves and how conflicts resolve.
 
@@ -198,7 +198,9 @@ These actions need a connection ([[R07 Offline Capability|R7]]-BR2). Their butto
 
 ## 7. Open questions
 
-- [ ] **Change detection mechanism:** §3 proposes `updated_at` plus delete tombstones per synced table. No locked note decides it, so [[Data Model and Data Dictionary]] should confirm the fields.
-- [ ] **Applied-keys retention:** no note says how long applied idempotency keys are kept. They must outlive the longest possible retry; the 30-day cursor limit (R07-BR7) suggests at least 30 days. To be decided in [[Data Model and Data Dictionary]].
+- [x] **Change detection mechanism:** §3 proposes `updated_at` plus delete tombstones per synced table. No locked note decides it, so [[Data Model and Data Dictionary]] should confirm the fields.
+  - **Decided 2026-12-07:** `updated_at` plus `deleted_at` on every pulled table, confirmed in [[Data Model and Data Dictionary]] §1.
+- [x] **Applied-keys retention:** no note says how long applied idempotency keys are kept. They must outlive the longest possible retry; the 30-day cursor limit (R07-BR7) suggests at least 30 days. To be decided in [[Data Model and Data Dictionary]].
+  - **Decided 2026-12-07:** kept as long as their case (`E23`), longer than any retry or the 30-day cursor ([[Data Model and Data Dictionary]]).
 
 Vault-wide questions go in [[Open Questions]].

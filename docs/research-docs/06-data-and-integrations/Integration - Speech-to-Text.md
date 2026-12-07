@@ -2,7 +2,7 @@
 type: integration
 status: locked
 owner: AI
-updated: 2026-12-06
+updated: 2026-12-07
 tags: [integration]
 ---
 
@@ -14,7 +14,7 @@ tags: [integration]
 
 - **Need:** Speech-to-text, Indian languages ([[Research Report#7a. Requirements coverage (Prescribed mode)|R20]])
 - **Free primary option:** IndicConformer on CPU in the FastAPI AI worker ([[Decision Log]] 2026-12-04)
-- **Fallback:** faster-whisper on CPU; Sarvam credits (data leaves our systems, disclose)
+- **Fallback:** faster-whisper on CPU. Sarvam is **not used in v1**: [[R20 Borrower Note Capture|R20]]-BR5 sends no audio outside (decided 2026-12-07)
 - **Catch:** Gated Hugging Face model; CPU speed not measured (`OQ-02`)
 - **Evidence:** [[Research Report#^src-56|56]]–[[Research Report#^src-58|58]] · [[Sources#^src-199|199]] · [[Sources#^src-202|202]]
 - **Used by:** [[R20 Borrower Note Capture|R20]] · [[R19 Sentiment View|R19]] (transcripts feed sentiment)
@@ -68,7 +68,7 @@ _Steps only. Never put a key or password in the vault._
 | Gated access refused or revoked | faster-whisper (MIT, not gated) [[Research Report#^src-57\|57]] |
 | English note | faster-whisper `small` int8 ([[R20 Borrower Note Capture\|R20]]-BR1) |
 | Poor accuracy on noisy field audio | Report measured WER; agent can edit the transcript |
-| Sarvam used | Audio leaves our systems: disclose, and only for consented team recordings ([[R16 Security and Privacy\|R16]]) |
+| Sarvam used (not in v1, R20-BR5) | Audio leaves our systems: disclose, and only for consented team recordings ([[R16 Security and Privacy\|R16]]) |
 
 ## 8. Licence and permission
 

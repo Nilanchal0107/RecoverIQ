@@ -4,7 +4,7 @@ id: R15
 priority: must
 status: locked
 owner: AI
-updated: 2026-12-05
+updated: 2026-12-07
 tags: [requirement]
 ---
 
@@ -45,7 +45,7 @@ _Number each rule `R15-BR1`, `R15-BR2`, … One rule per line, with exact values
 **Blocks and warnings**
 
 5. **R15-BR5 Hard blocks.** Refused online, refused on the phone when offline, and if it happened anyway it is accepted on sync as `FLAGGED_VIOLATION` with an escalation to the L2 manager:
-   - contact outside the window, unless a consented borrower request is logged ([[Compliance Rules Register#CR-01 Contact window|CR-01]]);
+   - contact outside the window ([[Compliance Rules Register#CR-01 Contact window|CR-01]]). CR-01 allows contact on a consented borrower request, but v1 records no such request, so the window is always enforced (decided 2026-12-07);
    - a first visit before `visitable_from` ([[Compliance Rules Register#CR-03 Pre-visit notice|CR-03]]), or any first contact before the agent notice ([[Compliance Rules Register#CR-20 Digital-lending pre-contact agent disclosure and data minimisation|CR-20]]);
    - allocation to an agent who fails the certificate rule ([[Compliance Rules Register#CR-04 Certified agents only|CR-04]]);
    - a call that does not go through the bridge with the recording notice ([[Compliance Rules Register#CR-02 Call recording and retention|CR-02]]);

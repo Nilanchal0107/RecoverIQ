@@ -1,15 +1,15 @@
 ---
 type: technical-doc
 doc: 2
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-06
+updated: 2026-12-07
 tags: [technical]
 ---
 
 # User Flows and Screen Inventory
 
-> **Status: researching (written by AI on 2026-12-06 from locked requirement notes, pending team review).** Rules: [[Conventions]]. The screens and who may use them come from the locked requirement notes. Usability choices cite [[UX Guidelines Research]], which is not locked yet. Where this note and a requirement note disagree, the requirement note wins.
+> **Status: locked (written by AI on 2026-12-06 from locked requirement notes; §6 settled 2026-12-07). Locked by the owner on 2026-12-07 ([[Decision Log]]).** Any remaining **proposed** marker was accepted at lock (lock grilling Q56). Rules: [[Conventions]]. The screens and who may use them come from the locked requirement notes. Usability choices cite [[UX Guidelines Research]], which is not locked yet. Where this note and a requirement note disagree, the requirement note wins.
 
 **What it settles:** Which screens exist, who sees each and how users move between them.
 
@@ -60,7 +60,7 @@ The **Draft** column maps each screen to the draft ID in [[02 UX Brief#Screen in
 | W16 | **new** | Users and devices | L1 (agents and L2 in region), EXEC (L1 users) | R17, R7 (`G6`, `G14`) | R |
 | W17 | **new** | Agencies (master list and CSV export) | L1 | R15 (`G12`) | R |
 | W18 | **new** | Demo inbox (`SIMULATED` messages) | L2, L1; demo mode only | R8 (`G7`) | R |
-| W19 | **new** | Lender settings and exports (unit costs, dispute owners, due-diligence and exit pack) | See §6 | R12, R11, R16 (`G13`) | R |
+| W19 | **new** | Lender settings and exports (unit costs, dispute owners, due-diligence and exit pack) | L1 (any L1; lender-wide, audited) | R12, R11, R16 (`G13`) | R |
 
 ### Agent app (`M`)
 
@@ -207,7 +207,7 @@ Rules: [[R15 Audit and Compliance|R15]]-BR3, [[R18 Default Classification|R18]]-
 | Admin | Branch pin codes W06 | | ✓ | |
 | Admin | Users and devices W16 | | ✓ | ✓ (L1 users) |
 | Admin | Agencies W17 | | ✓ | |
-| Admin | Settings W19 | see §6 | see §6 | see §6 |
+| Admin | Settings W19 | | ✓ | |
 | Demo (demo mode only) | Demo inbox W18 | ✓ | ✓ | |
 
 **Entry points:**
@@ -253,10 +253,15 @@ The general rules are in [[Design System#4. Components]] (empty state, banner an
 
 ## 6. Open questions
 
-- [ ] **W19 owner:** which role edits lender-wide settings (unit costs [[R12 Dashboards|R12]]-BR1, dispute owners [[R11 Promise-to-Pay and Escalation|R11]]-BR8) and exports the due-diligence and exit pack ([[R16 Security and Privacy|R16]]-BR6)? The notes say these are per-lender settings but name no role.
-- [ ] **Contradiction in R17:** R17-BR5 lets `EXEC` create and deactivate L1 users, but R17-AC6 says `EXEC` has no write action anywhere. W16 follows R17-BR5 until the owner settles it in [[R17 Role Permissions]].
-- [ ] **W13 weights editor:** R13-BR1 makes fair-score weights versioned but does not say who edits them. This note gives it to L1, by analogy with the rule and model decisions row of the role matrix (O17–O21). The owner should confirm in [[R13 Agent Leaderboard]].
-- [ ] **W17 and W18 roles:** R15-BR10 (agency list) and R08-BR8 (demo inbox) name no role. This note uses L1 for W17 and L2 and L1 for W18.
-- [ ] **New screen IDs:** add `W01`…, `M01`…, `B01`… to the ID table in [[Conventions]] §5. Then switch [[Traceability Matrix]] from the draft `S` IDs, which clash with owner decisions `S1`–`S4`.
+- [x] **W19 owner:** which role edits lender-wide settings (unit costs [[R12 Dashboards|R12]]-BR1, dispute owners [[R11 Promise-to-Pay and Escalation|R11]]-BR8) and exports the due-diligence and exit pack ([[R16 Security and Privacy|R16]]-BR6)? The notes say these are per-lender settings but name no role.
+  - **Decided 2026-12-07:** any L1 manager; every change is an audit event ([[R17 Role Permissions|R17]]-BR2).
+- [x] **Contradiction in R17:** R17-BR5 lets `EXEC` create and deactivate L1 users, but R17-AC6 says `EXEC` has no write action anywhere. W16 follows R17-BR5 until the owner settles it in [[R17 Role Permissions]].
+  - **Decided 2026-12-07:** R17-BR5 wins; R17-BR2 and R17-AC6 now name the Executive's two writes. W16 stands.
+- [x] **W13 weights editor:** R13-BR1 makes fair-score weights versioned but does not say who edits them. This note gives it to L1, by analogy with the rule and model decisions row of the role matrix (O17–O21). The owner should confirm in [[R13 Agent Leaderboard]].
+  - **Decided 2026-12-07:** L1; recorded in [[R13 Agent Leaderboard|R13]]-BR1.
+- [x] **W17 and W18 roles:** R15-BR10 (agency list) and R08-BR8 (demo inbox) name no role. This note uses L1 for W17 and L2 and L1 for W18.
+  - **Decided 2026-12-07:** W17 L1; W18 L2 and L1 ([[R17 Role Permissions|R17]]-BR2).
+- [x] **New screen IDs:** add `W01`…, `M01`…, `B01`… to the ID table in [[Conventions]] §5. Then switch [[Traceability Matrix]] from the draft `S` IDs, which clash with owner decisions `S1`–`S4`.
+  - **Decided 2026-12-07:** added to [[Conventions]] §5; the [[Traceability Matrix]] switches in its own pass.
 
 Vault-wide questions go in [[Open Questions]].

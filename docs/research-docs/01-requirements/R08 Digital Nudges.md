@@ -4,7 +4,7 @@ id: R08
 priority: must
 status: locked
 owner: AI
-updated: 2026-12-06
+updated: 2026-12-07
 tags: [requirement]
 ---
 
@@ -37,11 +37,11 @@ _Number each rule `R08-BR1`, `R08-BR2`, … One rule per line, with exact values
 
 > **Decided by the owner on 2026-12-06 (wave 4 grilling sitting, [[Decision Log]]).** Every rule below was accepted with changes (R08-BR1, R08-BR5, R08-BR6), the rest as written. Numbers marked "a starting point, not sourced" are now decisions; field interviews (`OQ-06`) may revise them through the change process in [[Conventions]] §4.
 
-1. **R08-BR1 Channel order and fallback.** Default order per borrower: SMS → email. WhatsApp is built behind a per-lender channel switch that is **off by default** while `OQ-11` is open ([[Compliance Rules Register#CR-12 WhatsApp debt-collection ban|CR-12]]); a lender who switches it on sees the CR-12 warning, and it then goes first for borrowers who opted in. In the demo it sends only to the test number's verified recipients (decided 2026-12-06). One channel per cadence step: if a channel is switched off, fails or returns `503`, the same step goes to the next allowed channel; it is never sent on two channels.
+1. **R08-BR1 Channel order and fallback.** Default order per borrower: SMS → email. WhatsApp is built behind a per-lender channel switch that is **off by default** while `OQ-11` is open ([[Compliance Rules Register#CR-12 WhatsApp debt-collection ban|CR-12]]); a lender who switches it on sees the CR-12 warning, and it then goes first for borrowers who opted in. In the demo it sends only to the test number's verified recipients (decided 2026-12-06). One channel per cadence step: if a channel is switched off, fails or returns `503`, the same step goes to the next allowed channel; it is never sent on two channels. A send that **times out** may still have gone out, so it is marked `UNKNOWN` and does not fall back until a status callback arrives or the next send-loop run (decided 2026-12-07).
 2. **R08-BR2 Caps.** The per-borrower caps of [[R15 Audit and Compliance|R15]]-BR5 (counted across all loans and channels), not a second set. A `BLOCKED` attempt does not count toward the cap.
 3. **R08-BR3 Contact window.** The portfolio's window rule from [[Compliance Rules Register#CR-01 Contact window|CR-01]] (08:00–19:00; microfinance 09:00–18:00 pending `OQ-07`), in India time. A **scheduled** step that falls outside waits for the next opening (`DEFERRED`); a **manual** send outside the window is blocked with the rule ID.
 4. **R08-BR4 Cadence on the `DIGITAL` track.** Day 0 (routed): `OVERDUE_NOTICE`. Days 3, 7 and 14: `REMINDER`. The day before a promise is due: `PTP_DUE`. Day 14 with no payment and no promise hands the case to `FIELD` ([[R03 Channel Decision|R3]]-BR3). Days are a starting point, not sourced.
-5. **R08-BR5 Templates.** One template per key × channel × language; languages English, Hindi and Marathi ([[Compliance Rules Register#CR-15 Vernacular borrower communication|CR-15]]). The Hindi and Marathi texts wait on the native-speaker check (`OQ-12`); until then the demo may run in English.
+5. **R08-BR5 Templates.** One template per key × channel × language; languages English, Hindi and Marathi ([[Compliance Rules Register#CR-15 Vernacular borrower communication|CR-15]]). The Hindi and Marathi texts wait on the native-speaker check (`OQ-12`); until then the demo may run in English. Approved English `REMINDER` (decided 2026-12-07): "Dear {first name}, ₹{overdue} is overdue on your loan ending {last4} (principal ₹{principal}, interest ₹{interest}). Pay securely here: {link}. Questions or a complaint? Grievance Officer, {GRO name}, {GRO phone}. — {Lender}" (penal charges are added as a third part when above 0, [[Compliance Rules Register#CR-16 Penal charge transparency and no capitalisation|CR-16]]).
 
    | Key | Trigger | Must contain |
    |---|---|---|
@@ -57,7 +57,7 @@ _Number each rule `R08-BR1`, `R08-BR2`, … One rule per line, with exact values
    - Open promise: the cadence pauses until the promise is judged; only `PTP_DUE` is sent ([[R11 Promise-to-Pay and Escalation|R11]]-BR2).
    - Provisional cash pending its deposit: the cadence pauses ([[R21 Shared Case Record|R21]]-BR4, [[R10 Payment Confirmation|R10]]-BR5; clarified 2026-12-06).
    - Open dispute: everything stops ([[R11 Promise-to-Pay and Escalation|R11]]-BR7, [[Compliance Rules Register#CR-07 Grievance mechanism|CR-07]]).
-   - Opt-out (a `STOP` reply on WhatsApp or SMS, the unsubscribe link in email): that channel stops at once; other channels continue. Opted out of every channel enabled for the lender: the case moves to `FIELD` ([[R03 Channel Decision|R3]]-BR3).
+   - Opt-out (a `STOP` reply on WhatsApp or SMS; in email, our own signed unsubscribe link in every message, or Brevo's `unsubscribed` event): that channel stops at once, for required notices too; other channels continue. A required notice (`AGENT_ASSIGNED`, `PAYMENT_RECEIVED`) goes on the next channel the borrower has not opted out of, and the receipt is always reachable through its receipt link (decided 2026-12-07). Opted out of every channel enabled for the lender: the case moves to `FIELD` ([[R03 Channel Decision|R3]]-BR3).
    - Case moved to `FIELD`: the cadence stops; `AGENT_ASSIGNED`, `PTP_DUE` and `PAYMENT_RECEIVED` still go.
 7. **R08-BR7 `OQ-16` and `CR-20`.** `CR-20` disclosure is automatic in v1 (`AGENT_ASSIGNED`). `CR-18` applies as the state tag and warning of [[R15 Audit and Compliance|R15]]-BR7 and R15-BR10; nudges are not blocked by state.
 8. **R08-BR8 Demo sending.** Real sends only to team phones and addresses: SMS to the allow-list ([[Compliance Rules Register#CR-11 SMS template registration|CR-11]]), WhatsApp to the test number's verified recipients, email to team inboxes ([[Assumptions#AS4 Live versus simulated channels|AS4]]). Every other synthetic borrower's message is recorded as `SIMULATED` and shown in a demo inbox, labelled.

@@ -3,7 +3,7 @@ type: technical-doc
 doc: 19
 status: stub
 owner: 
-updated: 2026-12-06
+updated: 2026-12-07
 tags: [technical]
 ---
 
@@ -39,11 +39,14 @@ _Cover: Table: task, requirement IDs, depends on, owner, due, status._
 | T-04 | Run the `OQ-02` speech-to-text CPU benchmark (incl. the int8/ONNX build and sentiment CPU time per 1,000 notes) | [[Integration - Speech-to-Text]] · [[Integration - Sentiment Model]] |
 | T-05 | Write the labelled sentiment test set (Hindi, Marathi, English, Hinglish), labelled synthetic | [[Integration - Sentiment Model]] |
 | T-06 | Copy the Home Credit column definitions once `OQ-01` clears | [[Integration - Risk Model Training Data]] |
-| T-07 | Set up the WhatsApp test number; record the recipient limit and test-number terms shown in the dashboard | [[Integration - WhatsApp]] |
-| T-08 | Send a 20-message burst through the SMS gateway; record any rate limit | [[Integration - SMS]] |
+| T-07 | Set up the WhatsApp test number; record the recipient limit and test-number terms shown in the dashboard; send a real webhook and confirm `X-Hub-Signature-256` is an HMAC-SHA256 of the raw body with the app secret | [[Integration - WhatsApp]] |
+| T-08 | Send a 20-message burst through the SMS gateway; record any rate limit. Set up the phone for incoming SMS (`RECEIVE_SMS`, RCS off, battery optimisation off) and check a `STOP` reply arrives as `sms:received` | [[Integration - SMS]] |
 | T-09 | Hindi and Marathi wording sessions with outside testers | [[P1 Field Recovery Agent]] |
 | T-10 | One-page breach runbook (72-hour board report, borrower notice) | [[Compliance Rules Register#CR-10 Masking, logs and breach reporting\|CR-10]] |
 | T-11 | Register the team's free student domain (held by a teammate, name not recorded); point it at the VM; authenticate it in Brevo | [[Integration - Hosting]] · [[Integration - Email]] |
+| T-12 | Pin Python, PostgreSQL, PostGIS and web library versions in the repository when the code starts | [[Architecture]] |
+| T-13 | Decide the repository layout for application code (API package root, where `openapi.json` and the env file template live) | [[API Contracts]] |
+| T-14 | Test every agent (**M**) screen on the team's lowest-spec phone, outdoors at midday and at the largest font size | [[Wireframes]] · [[UX Guidelines Research]] |
 
 ## 4. Order of work
 

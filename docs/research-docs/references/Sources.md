@@ -1,6 +1,6 @@
 ---
 type: register
-updated: 2026-12-05
+updated: 2026-12-07
 tags: [register, sources]
 ---
 
@@ -159,6 +159,15 @@ Format: `- **101** Title. Publisher, date. URL. Fetched YYYY-MM-DD. ^src-101`
 - **241** Okabe–Ito colour-blind-safe palette: #E69F00, #56B4E9, #009E73, #F0E442, #0072B2, #D55E00, #CC79A7, #000000 (Color Universal Design, University of Tokyo). NYU Siegal lab reference page. https://siegal.bio.nyu.edu/color-palette/. Fetched 2026-12-06 (via search result text). ^src-241
 - **242** "Using behavioural insights to recover Housing Benefit overpayments in Croydon": simplified, personalised, action-focused letters raised repayment within 45 days by 14 % in a randomised trial. Local Government Association. https://www.local.gov.uk/case-studies/using-behavioural-insights-recover-housing-benefit-overpayments-croydon. Fetched 2026-12-06 (via search result text). ^src-242
 - **243** Delinquent Debt Repayment trial: shortened, personalised letters did not change overall payment rates, but shifted payment online. US Office of Evaluation Sciences. https://oes.gsa.gov/assets/abstracts/1501-Delinquent-Debt-Repayment.pdf. Fetched 2026-12-06 (via search result text). ^src-243
+- **244** SMS Gateway for Android webhook events include `sms:received` with `messageId`, `message`, `sender`, `recipient` (null without `READ_PHONE_STATE`), `simNumber`, `receivedAt`. SMSGate docs. https://docs.sms-gate.app/features/webhooks/. Fetched 2026-12-07. ^src-244
+- **245** SMS Gateway for Android needs the `RECEIVE_SMS` permission to receive SMS and send the `sms:received` webhook. SMSGate docs. https://docs.sms-gate.app/installation/. Fetched 2026-12-07. ^src-245
+- **246** SMS Gateway for Android: RCS messages do not trigger SMS webhooks; the app must not be battery-optimised and must be allowed background activity. SMSGate FAQ. https://docs.sms-gate.app/faq/webhooks/. Fetched 2026-12-07. ^src-246
+- **247** WhatsApp Cloud API incoming text message webhook: `value.messages[]` with `from`, `id` (WAMID), `timestamp`, `type: text`, `text.body`; `value.contacts[]` with `wa_id`. Meta for Developers. https://developers.facebook.com/docs/whatsapp/cloud-api/webhooks/payload-examples. Fetched 2026-12-07. ^src-247
+- **248** "When a WhatsApp user messages you or calls you, a 24-hour timer called a customer service window starts"; outside it only approved templates can be sent. Meta for Developers. https://developers.facebook.com/docs/whatsapp/cloud-api/guides/send-messages. Fetched 2026-12-07. ^src-248
+- **249** Meta webhooks: verification request with `hub.mode` (`subscribe`), `hub.verify_token`, `hub.challenge` (respond with the challenge); payloads signed in `X-Hub-Signature-256` as `sha256=` + a SHA256 signature made with the app secret; failed deliveries retried over 36 hours. Meta for Developers. https://developers.facebook.com/docs/graph-api/webhooks/getting-started. Fetched 2026-12-07. ^src-249
+- **250** WhatsApp Cloud API webhooks: failed deliveries are retried for up to 7 days; mTLS supported. Meta for Developers. https://developers.facebook.com/docs/whatsapp/cloud-api/guides/set-up-webhooks. Fetched 2026-12-07. ^src-250
+- **251** Brevo transactional webhook event `unsubscribed`, with `event`, `email`, `message-id`, `ts_event`, `ts_epoch` and other fields. Brevo developer docs. https://developers.brevo.com/docs/transactional-webhooks. Fetched 2026-12-07. ^src-251
+- **252** Brevo send transactional email: the `headers` field takes custom headers only; "Standard email headers are not supported." Brevo API reference. https://developers.brevo.com/reference/sendtransacemail. Fetched 2026-12-07. ^src-252
 
 ## Files kept in this folder
 

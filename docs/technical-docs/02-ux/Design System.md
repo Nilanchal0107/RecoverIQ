@@ -1,15 +1,15 @@
 ---
 type: technical-doc
 doc: 4
-status: researching
+status: locked
 owner: AI
-updated: 2026-12-06
+updated: 2026-12-07
 tags: [technical]
 ---
 
 # Design System
 
-> **Status: researching (written by AI on 2026-12-06, pending team review).** Rules: [[Conventions]]. The colours, sizes and components below are design decisions this document makes. Each one cites the requirement rule or research finding behind it. Outside facts are in [[UX Guidelines Research]], which is not locked yet. Contrast ratios were computed by AI on 2026-12-06 with the WCAG relative-luminance formula.
+> **Status: locked (written by AI on 2026-12-06; §6 settled 2026-12-07). Locked by the owner on 2026-12-07 ([[Decision Log]]).** Any remaining **proposed** marker was accepted at lock (lock grilling Q56). Rules: [[Conventions]]. The colours, sizes and components below are design decisions this document makes. Each one cites the requirement rule or research finding behind it. Outside facts are in [[UX Guidelines Research]], which is not locked yet. Contrast ratios were computed by AI on 2026-12-06 with the WCAG relative-luminance formula.
 
 **What it settles:** Colours, type and components, so all screens match.
 
@@ -221,7 +221,7 @@ Orange, sky blue and yellow (below 3:1) are used only as fills with an outline a
   - any hint of the debt to someone other than the borrower ([[Compliance Rules Register#CR-17 Agent ID, authorisation and customer confidentiality|CR-17]]);
   - requests for ID or bank numbers ([[Compliance Rules Register#CR-20 Digital-lending pre-contact agent disclosure and data minimisation|CR-20]]).
 - **Language:** the borrower's preferred language ([[Compliance Rules Register#CR-15 Vernacular borrower communication|CR-15]]). Hindi and Marathi texts wait on the native-speaker check (`OQ-12`); until then the demo may run in English (R08-BR5).
-- **Example** (English `REMINDER`; illustrative wording, not yet approved):
+- **Example** (English `REMINDER`; approved 2026-12-07, kept in [[R08 Digital Nudges|R8]]-BR5):
 
   > Dear Asha, ₹4,250 is overdue on your loan ending 4821 (principal ₹3,900, interest ₹350). Pay securely here: {link}. Questions or a complaint? Grievance Officer, {name}, {phone}. — {Lender}
 
@@ -252,8 +252,11 @@ Orange, sky blue and yellow (below 3:1) are used only as fills with an outline a
 
 ## 6. Open questions
 
-- [ ] **Dark mode:** left out of v1, against the design tool's suggestion, because of outdoor use (finding 4). Revisit after the midday outdoor test in [[UX Guidelines Research#Open questions]].
-- [ ] **Hindi and Marathi line height:** 1.6 is a starting value. Confirm on the lowest-spec phone during the wording sessions (`T-09` in [[Build Plan]]).
-- [ ] **Example template wording (§5):** approve or replace the wording, then add the approved texts to [[R08 Digital Nudges]] as the template home.
+- [x] **Dark mode:** left out of v1, against the design tool's suggestion, because of outdoor use (finding 4). Revisit after the midday outdoor test in [[UX Guidelines Research#Open questions]].
+  - **Decided 2026-12-07:** not in v1 (lock grilling Q40).
+- [x] **Hindi and Marathi line height:** 1.6 is a starting value. Confirm on the lowest-spec phone during the wording sessions (`T-09` in [[Build Plan]]).
+  - **Decided 2026-12-07:** moved to [[Build Plan]] §3 `T-09` (wording sessions on the lowest-spec phone).
+- [x] **Example template wording (§5):** approve or replace the wording, then add the approved texts to [[R08 Digital Nudges]] as the template home.
+  - **Decided 2026-12-07:** English approved and added to [[R08 Digital Nudges|R8]]-BR5; Hindi and Marathi wait on `OQ-12`.
 
 Vault-wide questions go in [[Open Questions]].

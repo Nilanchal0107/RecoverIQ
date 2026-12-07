@@ -41,12 +41,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "README.md",
+                "file": "docs/technical-docs/01-product/PRD.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "README"
+              "title": "PRD"
             }
           }
         ],
@@ -216,6 +216,7 @@
   },
   "active": "e623301e27896221",
   "lastOpenFiles": [
+    "README.md",
     "RULES.md",
     "docs/research-docs/05-usp-and-features/USP Statement.md",
     "personal/guide.md",
@@ -227,7 +228,6 @@
     "docs/research-docs/07-pitch/Pitch Index.md.tmp.2643.a33db1bea7b8",
     "docs/research-docs/07-pitch/Deck Outline.md",
     "docs/research-docs/07-pitch/Deck Outline.md.tmp.2643.406d0c3d30dc",
-    "README.md",
     "docs/research-docs/01-requirements/R02 Risk Scoring and Ranked Queue.md",
     "docs/research-docs/06-data-and-integrations/Integration - Maps and Distance.md",
     "docs/research-docs/04-rules-and-compliance/Rulebook - DPDP Rules 2025.md",

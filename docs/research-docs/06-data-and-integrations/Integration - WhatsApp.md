@@ -2,7 +2,7 @@
 type: integration
 status: locked
 owner: AI
-updated: 2026-12-06
+updated: 2026-12-07
 tags: [integration]
 ---
 
@@ -58,6 +58,8 @@ _Steps only. Never put a key or password in the vault._
 
 - **Send a template:** `POST /PHONE_NUMBER_ID/messages` with `type=template` and a `template` object (name, language, components) [[Sources#^src-229|229]]. The `components` layout is copied from Meta's template guide when the `UTILITY` template is built.
 - **Status webhook:** `entry.changes.value.statuses[]`, each with `id` (the message's WAMID, matched to the send) and `status` (sent, delivered, read, failed); a failure carries `errors` [[Sources#^src-229|229]]. Dedupe on `id` + `status`.
+- **Incoming message** (added 2026-12-07): `value.messages[]` with `from` (the sender's `wa_id`), `id` (WAMID), `timestamp` (Unix seconds as a string), `type: text`, `text.body` [[Sources#^src-247|247]]. A user's message opens a 24-hour customer service window; outside it only approved templates may be sent [[Sources#^src-248|248]]. We still send templates only. Used for `STOP` opt-outs and replies.
+- **Verification and signing** (added 2026-12-07): the endpoint answers a `GET` with `hub.mode=subscribe`, `hub.verify_token` and `hub.challenge` by returning the challenge when the token matches; payloads carry `X-Hub-Signature-256: sha256=…`, a SHA256 signature made with the app secret [[Sources#^src-249|249]]. That it is an HMAC over the raw body is inferred, not stated; confirm with a real call (Build Plan `T-07`). Failed deliveries are retried over 36 hours on one Meta page [[Sources#^src-249|249]] and for up to 7 days on another [[Sources#^src-250|250]]; we keep dedupe keys 7 days.
 
 ## 7. Failure modes and fallback
 
@@ -86,4 +88,4 @@ _The event's terms require permission for third-party APIs and datasets ([[Rules
 
 - [[Research Report#5. Data and APIs|Research Report §5]]
 - [[03 Data and APIs]]
-- [[Research Report#^src-50|50]] · [[Research Report#^src-51|51]] · [[Sources#^src-195|195]] · [[Sources#^src-196|196]]
+- [[Research Report#^src-50|50]] · [[Research Report#^src-51|51]] · [[Sources#^src-195|195]] · [[Sources#^src-196|196]] · [[Sources#^src-247|247]] · [[Sources#^src-248|248]] · [[Sources#^src-249|249]] · [[Sources#^src-250|250]]
