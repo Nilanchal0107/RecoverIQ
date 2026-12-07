@@ -1,7 +1,7 @@
 ---
 type: technical-doc
 doc: 5
-status: reviewed
+status: locked
 owner: AI
 updated: 2026-12-07
 tags: [technical]
@@ -9,7 +9,7 @@ tags: [technical]
 
 # Architecture
 
-> **Status: reviewed. Reopened 2026-12-07 for the web-hosting change ([[Decision Log]] 2026-12-07); relock after review.** Before that: **locked (written by AI on 2026-12-06 from the Decision Log and locked notes; §8 settled 2026-12-07). Locked by the owner on 2026-12-07 ([[Decision Log]]).** Any remaining **proposed** marker was accepted at lock (lock grilling Q56). Rules: [[Conventions]]. Every choice below links to the [[Decision Log]] row or locked rule that made it. A few implementation details no note decides are marked **proposed** and listed in §8. Where this note and a locked note disagree, the locked note wins.
+> **Status: locked (relocked by the owner on 2026-12-07 after the web-hosting change in [[Decision Log]]; first lock: written by AI on 2026-12-06 from the Decision Log and locked notes; §8 settled 2026-12-07). Locked by the owner on 2026-12-07 ([[Decision Log]]).** Any remaining **proposed** marker was accepted at lock (lock grilling Q56). Rules: [[Conventions]]. Every choice below links to the [[Decision Log]] row or locked rule that made it. A few implementation details no note decides are marked **proposed** and listed in §8. Where this note and a locked note disagree, the locked note wins.
 
 **What it settles:** The TRD: services, stack, deployment, and the reason for each choice.
 

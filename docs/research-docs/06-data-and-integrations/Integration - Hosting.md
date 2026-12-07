@@ -1,6 +1,6 @@
 ---
 type: integration
-status: reviewed
+status: locked
 owner: AI
 updated: 2026-12-07
 tags: [integration]
@@ -8,7 +8,7 @@ tags: [integration]
 
 # Integration - Hosting
 
-> **Status: reviewed. Reopened 2026-12-07 for the web-hosting change ([[Decision Log]] 2026-12-07); relock after review.** Before that: **locked (2026-12-06, wave 5 grilling sitting, [[Decision Log]]).** Owner decisions are recorded below; questions only a teammate or an outsider can answer were moved out under the lock rule in [[Conventions]] §4. Change it only through that section's change process.
+> **Status: locked (relocked by the owner on 2026-12-07 after the web-hosting change in [[Decision Log]]; first lock: 2026-12-06, wave 5 grilling sitting, [[Decision Log]]).** Owner decisions are recorded below; questions only a teammate or an outsider can answer were moved out under the lock rule in [[Conventions]] §4. Change it only through that section's change process.
 
 ## 1. Snapshot
 

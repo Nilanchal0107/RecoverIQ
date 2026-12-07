@@ -181,7 +181,7 @@ Behaviour is defined by the business rules in each note's §3 (§5 for R21–R24
 
 ## 5. Acceptance criteria
 
-There are 146 acceptance criteria. Their text lives in each requirement note's §10 (§4 for R21–R24) and is not copied here. Each ID is also the test ID in [[Traceability Matrix]] and [[Test Plan]]. **Live**: shown in the demo · **Test**: automated test · **Slide**: shown as evidence, not run.
+There are 147 acceptance criteria. Their text lives in each requirement note's §10 (§4 for R21–R24) and is not copied here. Each ID is also the test ID in [[Traceability Matrix]] and [[Test Plan]]. **Live**: shown in the demo · **Test**: automated test · **Slide**: shown as evidence, not run.
 
 | Req | Criteria | Live | Test | Slide | Not yet checkable |
 |---|---|---|---|---|---|
@@ -191,7 +191,7 @@ There are 146 acceptance criteria. Their text lives in each requirement note's �
 | R4 | [[R04 Allocation#10. Acceptance criteria\|R04-AC1 – AC8]] | 3 | 5 | 0 | |
 | R5 | [[R05 Agent Mobile App#10. Acceptance criteria\|R05-AC1 – AC6]] | 3 | 3 | 0 | |
 | R6 | [[R06 Visit and Location Tracking#10. Acceptance criteria\|R06-AC1 – AC6]] | 2 | 4 | 0 | |
-| R7 | [[R07 Offline Capability#10. Acceptance criteria\|R07-AC1 – AC7]] | 3 | 4 | 0 | |
+| R7 | [[R07 Offline Capability#10. Acceptance criteria\|R07-AC1 – AC8]] | 3 | 5 | 0 | |
 | R8 | [[R08 Digital Nudges#10. Acceptance criteria\|R08-AC1 – AC7]] | 3 | 4 | 0 | |
 | R9 | [[R09 Payment Collection and Receipt#10. Acceptance criteria\|R09-AC1 – AC6]] | 3 | 3 | 0 | |
 | R10 | [[R10 Payment Confirmation#10. Acceptance criteria\|R10-AC1 – AC7]] | 2 | 5 | 0 | |
@@ -209,7 +209,7 @@ There are 146 acceptance criteria. Their text lives in each requirement note's �
 | R22 | [[R22 Mobile-First Auditable Scalable#4. How we prove it to judges\|R22-AC1 – AC5]] | 2 | 2 | 1 | |
 | R23 | [[R23 Prototype and Pilot-to-Scale#4. How we prove it to judges\|R23-AC1 – AC5]] | 3 | 1 | 1 | R23-AC5, finals part: `Q6` / `S1` ([[Assumptions#AS8 Finals format\|AS8]]) |
 | R24 | [[R24 AI-Driven Approach#4. How we prove it to judges\|R24-AC1 – AC4]] | 1 | 2 | 1 | R24-AC4: each claim waits on its evidence (`OQ-01`, `OQ-02`) |
-| **Total** | 146 | 50 | 90 | 6 | |
+| **Total** | 147 | 50 | 91 | 6 | |
 
 ## 6. Differentiators
 
@@ -264,7 +264,7 @@ Decided in [[Decision Log]] (2026-11-09) and recorded in [[Differentiator Regist
 | Risk-model training data licence not cleared | v2 model under R02-BR8; the v1 scorecard is unaffected | `OQ-01`, Build Plan `T-06` |
 | Finals format unknown | R23-BR3, D6 | `Q6`, `S1`, [[Assumptions#AS8 Finals format\|AS8]] |
 | Unsourced starting numbers (cadence, caps, weights, thresholds) may be wrong in the field | R3, R8, R13, R14, R19 values | `OQ-06`, [[Assumptions#AS7 Field practice\|AS7]] |
-| 16 decided behaviours have no screen, operation or entity in the drafts yet | Coding those behaviours | [[Traceability Matrix#2. Gaps]] |
+| The 20 gaps the drafts had (behaviours with no screen, operation or entity) | Nothing now: all are closed by locked documents (corrected 2026-12-07) | [[Traceability Matrix#2. Gaps]] |
 | Live WhatsApp and SMS delivery limits on test accounts | Live step 3 delivery; it falls back to the demo inbox (R08-BR8) | Build Plan `T-07`, `T-08` |
 
 ## 8. Open questions

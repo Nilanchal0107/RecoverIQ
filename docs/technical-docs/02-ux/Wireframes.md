@@ -1,7 +1,7 @@
 ---
 type: technical-doc
 doc: 3
-status: reviewed
+status: locked
 owner: AI
 updated: 2026-12-07
 tags: [technical]
@@ -9,7 +9,7 @@ tags: [technical]
 
 # Wireframes
 
-> **Status: reviewed. Reopened 2026-12-07 for the web-hosting change ([[Decision Log]] 2026-12-07); relock after review.** Before that: **locked (written by AI on 2026-12-06; §5 settled 2026-12-07). Locked by the owner on 2026-12-07 ([[Decision Log]]).** Any remaining **proposed** marker was accepted at lock (lock grilling Q56). Rules: [[Conventions]]. What each screen holds comes from the locked requirement rules cited on it. Layout choices follow [[Design System]] and [[UX Guidelines Research]]. Where a wireframe and a rule disagree, the rule wins.
+> **Status: locked (relocked by the owner on 2026-12-07 after the web-hosting change in [[Decision Log]]; first lock: written by AI on 2026-12-06; §5 settled 2026-12-07). Locked by the owner on 2026-12-07 ([[Decision Log]]).** Any remaining **proposed** marker was accepted at lock (lock grilling Q56). Rules: [[Conventions]]. What each screen holds comes from the locked requirement rules cited on it. Layout choices follow [[Design System]] and [[UX Guidelines Research]]. Where a wireframe and a rule disagree, the rule wins.
 
 **What it settles:** What is on each screen.
 

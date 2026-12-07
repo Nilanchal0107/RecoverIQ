@@ -1,7 +1,7 @@
 ---
 type: technical-doc
 doc: 10
-status: reviewed
+status: locked
 owner: AI
 updated: 2026-12-07
 tags: [technical]
@@ -9,13 +9,13 @@ tags: [technical]
 
 # API Contracts
 
-> **Status: reviewed. Reopened 2026-12-07 for the web-hosting change ([[Decision Log]] 2026-12-07); relock after review.** Before that: **locked (written by AI on 2026-12-07 from documents 6, 7 and 9 and the locked requirement notes; §7 settled 2026-12-07). Locked by the owner on 2026-12-07 ([[Decision Log]]).** Any remaining **proposed** marker was accepted at lock (lock grilling Q56). Rules: [[Conventions]]. Every endpoint cites the locked rule that needs it. Wire-level choices that no note decides (error body, pagination, token format, naming, the worker endpoints) are marked **proposed** and listed in §7. Where this note and a locked note disagree, the locked note wins. Documents 6, 7 and 9 are themselves `researching`; when they change, this note follows them.
+> **Status: locked (relocked by the owner on 2026-12-07 after the web-hosting change in [[Decision Log]]; first lock: written by AI on 2026-12-07 from documents 6, 7 and 9 and the locked requirement notes; §7 settled 2026-12-07). Locked by the owner on 2026-12-07 ([[Decision Log]]).** Any remaining **proposed** marker was accepted at lock (lock grilling Q56). Rules: [[Conventions]]. Every endpoint cites the locked rule that needs it. Wire-level choices that no note decides (error body, pagination, token format, naming, the worker endpoints) are marked **proposed** and listed in §7. Where this note and a locked note disagree, the locked note wins. Documents 6, 7 and 9 are themselves `researching`; when they change, this note follows them.
 
 **What it settles:** Exact requests, responses and errors, as OpenAPI.
 
 **Written from:** [[Data Model and Data Dictionary]] (fields, types) · [[State Machines]] (transitions, forbidden moves) · [[Permissions Matrix]] (who may call what, masking) · [[Offline Sync Spec]] (sync protocol) · [[Event Catalogue]] (live updates, webhook dedupe) · [[Architecture#5. Cross-cutting concerns]] (status codes)
 
-**Draft it replaces:** [[04 API & Data Brief#Operations]] and [[04 API & Data Brief#Suggested endpoints (draft)]] (frozen). Operation IDs `O1`–`O44` are kept so [[Permissions Matrix]] and [[Traceability Matrix]] still line up; new operations start at `O45`. Changes from the draft:
+**Draft it replaces:** [[04 API & Data Brief#Operations]] and [[04 API & Data Brief#Suggested endpoints (draft)]] (frozen). Operation IDs `O1`–`O44` keep their numbers so [[Permissions Matrix]] and [[Traceability Matrix]] still line up, except `O34`–`O38` (scheduled jobs, now in [[Event Catalogue#Timed jobs that emit the events above]]) and `O39`–`O41` (replaced, see below); new operations start at `O45`. Changes from the draft:
 
 | Draft | Now | Rule |
 |---|---|---|

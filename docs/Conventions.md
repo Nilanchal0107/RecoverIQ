@@ -70,6 +70,8 @@ Cite these IDs in notes, commit messages and code comments. Never reuse or renum
 | D1–D10 | Differentiators | [[Differentiator Register]] |
 | W01 …, M01 …, B01 … | Screens: web, mobile (agent app), borrower | [[User Flows and Screen Inventory]] |
 | E1 … | Data entities | [[Data Model and Data Dictionary]] |
+| T-01 … | Team tasks (not code) | [[Build Plan]] §3.1 |
+| TK-01 … | Build tickets; each GitHub Issue title starts with its ID | [[Build Plan]] §3.2 |
 | P1–P6 | Customers | [[Customers Index]] |
 | F1–F23 | Draft features | [[01 Product Brief]] |
 | J1–J5 | Draft user journeys | [[02 UX Brief]] |

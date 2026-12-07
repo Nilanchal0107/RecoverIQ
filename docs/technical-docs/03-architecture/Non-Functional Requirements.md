@@ -1,7 +1,7 @@
 ---
 type: technical-doc
 doc: 14
-status: reviewed
+status: locked
 owner: AI
 updated: 2026-12-07
 tags: [technical]
@@ -9,7 +9,7 @@ tags: [technical]
 
 # Non-Functional Requirements
 
-> **Status: reviewed. Reopened 2026-12-07 for the web-hosting change ([[Decision Log]] 2026-12-07); relock after review.** Before that: **locked (written by AI on 2026-12-06 from locked notes; §7 settled 2026-12-07). Locked by the owner on 2026-12-07 ([[Decision Log]]).** Any remaining **proposed** marker was accepted at lock (lock grilling Q56). Rules: [[Conventions]]. Every target is set by the rule cited next to it, and this note gathers them into one checklist. To change a number, change the rule; this note follows. Targets marked "a starting point, not sourced" are decisions in their notes, which field interviews (`OQ-06`) may revise.
+> **Status: locked (relocked by the owner on 2026-12-07 after the web-hosting change in [[Decision Log]]; first lock: written by AI on 2026-12-06 from locked notes; §7 settled 2026-12-07). Locked by the owner on 2026-12-07 ([[Decision Log]]).** Any remaining **proposed** marker was accepted at lock (lock grilling Q56). Rules: [[Conventions]]. Every target is set by the rule cited next to it, and this note gathers them into one checklist. To change a number, change the rule; this note follows. Targets marked "a starting point, not sourced" are decisions in their notes, which field interviews (`OQ-06`) may revise.
 
 **What it settles:** Performance, security, retention and scale targets.
 

@@ -1,7 +1,7 @@
 ---
 type: technical-doc
 doc: 13
-status: reviewed
+status: locked
 owner: AI
 updated: 2026-12-07
 tags: [technical]
@@ -9,7 +9,7 @@ tags: [technical]
 
 # Integration Specs
 
-> **Status: reviewed. Reopened 2026-12-07 for the web-hosting change ([[Decision Log]] 2026-12-07); relock after review.** Before that: **locked (written by AI on 2026-12-07 from the 12 locked integration notes and the locked requirement notes; §4 settled 2026-12-07). Locked by the owner on 2026-12-07 ([[Decision Log]]).** Any remaining **proposed** marker was accepted at lock (lock grilling Q56). Rules: [[Conventions]]. Provider facts (limits, endpoints, payload fields, setup steps) live in each integration note and are linked, not copied. This note adds what the code does with them: the adapter call, how each error maps to our states, the fallback, and the demo mock. Timeouts, retry counts and variable names are **proposed** and listed in §4. Where this note and a locked note disagree, the locked note wins.
+> **Status: locked (relocked by the owner on 2026-12-07 after the web-hosting change in [[Decision Log]]; first lock: written by AI on 2026-12-07 from the 12 locked integration notes and the locked requirement notes; §4 settled 2026-12-07). Locked by the owner on 2026-12-07 ([[Decision Log]]).** Any remaining **proposed** marker was accepted at lock (lock grilling Q56). Rules: [[Conventions]]. Provider facts (limits, endpoints, payload fields, setup steps) live in each integration note and are linked, not copied. This note adds what the code does with them: the adapter call, how each error maps to our states, the fallback, and the demo mock. Timeouts, retry counts and variable names are **proposed** and listed in §4. Where this note and a locked note disagree, the locked note wins.
 
 **What it settles:** Setup, calls and fallbacks for each outside service.
 
