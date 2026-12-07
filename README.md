@@ -6,11 +6,19 @@ Our entry for the Quasar 5.0 hackathon, fintech track: an AI-powered debt-collec
 
 | Path | What it is |
 |---|---|
-| `docs/` | The team's Obsidian vault: research and, later, technical documents |
+| `docs/` | The team's Obsidian vault: research, requirements and the locked technical documents |
+| `docs/agents/` | How AI agent skills use this repository (issue tracker, labels, domain docs) |
+| `web/` | Manager dashboard prototype (React, Vite), synthetic data only; see `web/README.md` |
 | `tools/check_vault_links.py` | Finds broken links and duplicate note names in the vault |
-| `CLAUDE.md` | Instructions for AI assistants working in this repository |
+| `AGENTS.md` | Instructions for AI assistants working in this repository |
+| `CLAUDE.md` | The same text as `AGENTS.md`, in the file Claude Code reads |
+| `CONTRIBUTING.md` | How to pick a ticket, branch, test, review and merge |
 
-Application code will be added beside `docs/`.
+The API, database and agent app are built next, beside `web/`.
+
+## Status
+
+The build is split into tickets `TK-01` – `TK-30` ([Build Plan](docs/technical-docs/06-quality-and-delivery/Build%20Plan.md) §3.2). Every acceptance criterion of R01–R23 must pass by **21 Dec 2026** on the hosted site, https://recover-iq-nine.vercel.app/. To write code, read [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Opening the vault
 

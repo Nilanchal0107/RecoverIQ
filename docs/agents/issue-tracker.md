@@ -4,7 +4,7 @@ Issues live in GitHub Issues on `Nilanchal0107/Quasar-Team`. **The owner creates
 
 ## Conventions
 
-- **Draft an issue**: give the title and body in a fenced markdown block that the owner can paste. A Build Plan ticket title starts with its TK ID (`TK-07 …`), and the body cites R-IDs and test IDs (see CLAUDE.md).
+- **Draft an issue**: give the title and body in a fenced markdown block that the owner can paste. A Build Plan ticket title starts with its TK ID (`TK-07 …`), and the body cites R-IDs and test IDs (see AGENTS.md).
 - **Ticket list**: TK- tickets are also listed in Build Plan §3.2, which is the source the owner works from.
 - **Read an issue** (read-only, allowed): `gh issue view <number> --json number,title,body,labels,comments`.
 - **List issues** (read-only, allowed): `gh issue list --state open --json number,title,labels`, with `--label` and `--state` filters.

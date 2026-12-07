@@ -37,8 +37,8 @@ Authoritative build constraints extracted from the event T&C and [[Original-Prob
 - **Problem Statement integrity rules ([[Original-Problem-Statement]]):**
   - *No fabricated rankings (`R13`):* Agent leaderboard and progress views must be calculated strictly from confirmed system events, never hardcoded or padded.
   - *Gateway-only payment truth (`R10`):* Cases may never be marked `PAID` or closed until confirmed by the payment gateway (webhook/reconciliation), preventing double posting.
-  - *No real customer PII / synthetic labelling (`AS6`, `CLAUDE.md`):* Demo data is synthetic and explicitly labelled `"synthetic"` on screen; mechanisms (learning loop, hold-out, sentiment) are demonstrated honestly without claiming real-world lift from synthetic numbers (`S4` in [[Open Questions]]).
-- *(Owner constraint distinct from event rules: ₹0 budget using open-source and free tiers only, per [[Decision Log]] and `CLAUDE.md`.)*
+  - *No real customer PII / synthetic labelling (`AS6`, `AGENTS.md`):* Demo data is synthetic and explicitly labelled `"synthetic"` on screen; mechanisms (learning loop, hold-out, sentiment) are demonstrated honestly without claiming real-world lift from synthetic numbers (`S4` in [[Open Questions]]).
+- *(Owner constraint distinct from event rules: ₹0 budget using open-source and free tiers only, per [[Decision Log]] and `AGENTS.md`.)*
 
 ## 3. Clauses not yet read
 

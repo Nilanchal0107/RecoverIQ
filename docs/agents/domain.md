@@ -6,7 +6,7 @@ How the engineering skills should consume this repo's domain documentation. The 
 
 - **`docs/Domain Language.md`**: the agreed terms. It plays the role of `GLOSSARY.md`.
 - **`docs/Decision Log.md`**: decisions, with the owner's words. It plays the role of `docs/adr/`. Read the rows that touch the area you are about to work in, and remember that later rows supersede earlier ones.
-- For any function, also read its requirement note in `docs/research-docs/01-requirements/` and follow the vault rules in `CLAUDE.md` (only `locked` notes are specifications).
+- For any function, also read its requirement note in `docs/research-docs/01-requirements/` and follow the vault rules in `AGENTS.md` (only `locked` notes are specifications).
 
 ## Use the agreed vocabulary
 
