@@ -26,3 +26,17 @@ A debt-collections platform for banks and NBFCs, built for the Quasar 5.0 hackat
 - All 23 must-have requirements are in scope; none may be cut. R24 (AI) is a bonus.
 - Budget is ₹0: open-source and free tiers only.
 - Demo data is synthetic and must be labelled as synthetic.
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues on Nilanchal0107/Quasar-Team. The owner creates issues by hand, and agents only draft them or read them. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The default five labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`), applied by the owner. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: the vault's `Domain Language.md` serves as the glossary and `Decision Log.md` holds the decisions. See `docs/agents/domain.md`.
