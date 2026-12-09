@@ -22,7 +22,22 @@ npm run dev
 
 Then open http://localhost:5173. Details: [`web/README.md`](web/README.md).
 
-**API, database and agent app:** setup steps are added by `TK-01` and `TK-13`. They wait on team tasks `T-12` (version pins) and `T-13` (repository layout) in the [Build Plan](docs/technical-docs/06-quality-and-delivery/Build%20Plan.md) §3.1.
+**API and database** (Docker, Python 3.12):
+
+```
+cp .env.example .env          # then edit the placeholder secrets
+docker compose up --build     # API on :8000, PostgreSQL + PostGIS on a free port (`docker compose port db 5432`)
+docker compose exec api sh -c 'SEED_PASSWORD=<pick one> python -m app.seed'   # synthetic demo accounts
+```
+
+Run the web app against it with `VITE_API_BASE_URL=http://localhost:8000` (the default). Tests need a PostgreSQL + PostGIS server, never SQLite (Test Plan §1):
+
+```
+cd api && python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+DATABASE_URL=postgresql://postgres:<POSTGRES_PASSWORD>@localhost:<db port>/postgres JWT_SECRET=<any 32+ chars> .venv/bin/python -m pytest
+```
+
+`openapi.json` is regenerated with `python -c "import json; from app.main import app; json.dump(app.openapi(), open('../openapi.json','w'), indent=2)"` from `api/`. **Agent app:** setup is added by `TK-13`.
 
 ## Pick a ticket
 
