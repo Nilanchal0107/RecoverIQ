@@ -44,7 +44,8 @@ def make_row(account="LN-SYN-0001", *, phone="+919800000021", name="Synthetic Bo
 
 def csv_bytes(rows, headers=HEADERS):
     output = io.StringIO(newline="")
-    writer = csv.DictWriter(output, fieldnames=headers, lineterminator="\n")
+    # The missing-header fixture intentionally omits some row keys from the CSV columns.
+    writer = csv.DictWriter(output, fieldnames=headers, lineterminator="\n", extrasaction="ignore")
     writer.writeheader()
     writer.writerows(rows)
     return output.getvalue().encode("utf-8")
