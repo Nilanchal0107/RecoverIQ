@@ -4,7 +4,7 @@ Each route that needs a signed-in user declares its permission with `require("O.
 from contextlib import asynccontextmanager
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, Response
+from fastapi import APIRouter, Depends, FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -40,18 +40,25 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="RecoverIQ API", lifespan=lifespan)
-errors.install(app)
-# No cookies, so no credentialed requests (API Contracts §1 CORS).
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=config.CORS_ALLOWED_ORIGINS,
-    allow_headers=["Authorization", "Content-Type", "Last-Event-ID"],
-    allow_methods=["*"],
-)
-app.include_router(users.router)
-app.include_router(audit_routes.router)
-app.include_router(cases.router)
+router = APIRouter()
+
+
+def create_app(cors_origins: list[str] | None = None) -> FastAPI:
+    """Build the FastAPI application with CORS configured for Vercel and localhost (CR-09, AD-16, API Contracts §1)."""
+    application = FastAPI(title="RecoverIQ API", lifespan=lifespan)
+    errors.install(application)
+    # No cookies, so no credentialed requests (API Contracts §1 CORS).
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=config.CORS_ALLOWED_ORIGINS if cors_origins is None else cors_origins,
+        allow_headers=["Authorization", "Content-Type", "Last-Event-ID"],
+        allow_methods=["*"],
+    )
+    application.include_router(router)
+    application.include_router(users.router)
+    application.include_router(audit_routes.router)
+    application.include_router(cases.router)
+    return application
 
 
 class Login(BaseModel):
@@ -66,7 +73,6 @@ class Refresh(BaseModel):
 def _user(u: dict) -> dict:
     return {"id": u["id"], "name": u["name"], "email": u["email"], "role": u["role"]}
 
-
 def _tokens(u: dict, sid: str, refresh_token: str) -> dict:
     return {
         "access_token": make_token(u["id"], u["lender_id"], u["role"], sid),
@@ -76,7 +82,7 @@ def _tokens(u: dict, sid: str, refresh_token: str) -> dict:
     }
 
 
-@app.post("/api/auth/login", operation_id="O1")  # W01
+@router.post("/api/auth/login", operation_id="O1")  # W01
 def login(body: Login, conn=Depends(get_db)):
     u = conn.execute("SELECT * FROM app_user WHERE lower(email) = lower(%s)", (body.email.strip(),)).fetchone()
     password_ok = verify_password(body.password, u["password_hash"] if u else None)
@@ -110,7 +116,7 @@ def login(body: Login, conn=Depends(get_db)):
     return _tokens(u, sid, refresh_token)
 
 
-@app.post("/api/auth/refresh", operation_id="O45")
+@router.post("/api/auth/refresh", operation_id="O45")
 def refresh(body: Refresh, conn=Depends(get_db)):
     # A refresh changes only the session token. R15-BR1 does not list it, so it is not audited.
     rotated = sessions.rotate(conn, body.refresh_token)
@@ -120,7 +126,7 @@ def refresh(body: Refresh, conn=Depends(get_db)):
     return _tokens(u, sid, refresh_token)
 
 
-@app.post("/api/auth/logout", operation_id="O46", status_code=204)  # W01
+@router.post("/api/auth/logout", operation_id="O46", status_code=204)  # W01
 def logout(p: Principal = Depends(require("O46")), conn=Depends(get_db)):
     sessions.revoke(conn, p.session_id, "LOGOUT")
     if p.lender_id:
@@ -132,7 +138,7 @@ def logout(p: Principal = Depends(require("O46")), conn=Depends(get_db)):
     return Response(status_code=204)
 
 
-@app.get("/api/me", operation_id="O47")
+@router.get("/api/me", operation_id="O47")
 def me(p: Principal = Depends(require("O47")), conn=Depends(get_db)):
     u = conn.execute("SELECT * FROM app_user WHERE id = %s", (p.user_id,)).fetchone()
     lender = conn.execute(
@@ -159,7 +165,7 @@ def me(p: Principal = Depends(require("O47")), conn=Depends(get_db)):
     }
 
 
-@app.get("/api/org-units", operation_id="O42")  # W02, W03
+@router.get("/api/org-units", operation_id="O42")  # W02, W03
 def org_units(p: Principal = Depends(require("O42")), conn=Depends(get_db)):
     rows = visible_org_units(conn, p)
     branches: dict[UUID, list] = {}
@@ -174,3 +180,6 @@ def org_units(p: Principal = Depends(require("O42")), conn=Depends(get_db)):
     ]
     # shortcut: portfolios (E2) are not built yet, so the tree has none.
     return {"lender": lender, "regions": regions}
+
+
+app = create_app()
