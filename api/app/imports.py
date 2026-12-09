@@ -23,11 +23,11 @@ router = APIRouter(prefix="/api")
 
 REQUIRED = {
     "loan_account_no", "portfolio_code", "borrower_name", "phone", "pincode", "state",
-    "emi_amount", "overdue_principal", "overdue_interest", "oldest_unpaid_due_date",
+    "emi_amount", "overdue_principal", "overdue_interest", "oldest_unpaid_due_date","bounce_count"
 }
 OPTIONAL = {
     "email", "address", "city", "preferred_language", "penal_charges", "penal_reason",
-    "outstanding_total", "missed_emis", "bounce_count",
+    "outstanding_total", "missed_emis",
 }
 MAX_BYTES = 10 * 1024 * 1024
 MAX_ROWS = 50_000
