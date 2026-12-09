@@ -10,6 +10,8 @@ import Field from './pages/Field'
 import Compliance from './pages/Compliance'
 import Agents from './pages/Agents'
 import SignIn from './pages/SignIn'
+import AuditLog from './pages/AuditLog'
+import UsersRoute from './pages/UsersRoute'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
@@ -23,6 +25,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="field" element={<Field />} />
           <Route path="compliance" element={<Compliance />} />
           <Route path="agents" element={<Agents />} />
+          <Route path="audit" element={<AuditLog />} />
+          <Route path="users" element={<UsersRoute />} />
         </Route>
       </Routes>
     </BrowserRouter>

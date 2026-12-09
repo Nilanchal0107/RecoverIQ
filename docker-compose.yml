@@ -1,24 +1,39 @@
 # Local and VM stack: API + PostgreSQL/PostGIS (Architecture §4). Caddy is added by TK-04.
+# Two database logins (R15-BR4; Decision Log 2026-12-09):
+# - `migrate` logs in as the owner (postgres), applies the migrations, and stops.
+# - `api` logs in as recoveriq_api, which cannot change or delete audit rows. The API refuses to start
+#   with a login that can.
+# The login recoveriq_api is made when the volume is new (api/db-init). With an older volume, run
+# `docker compose down -v` one time to start again from an empty database.
 services:
   db:
     image: postgis/postgis:16-3.5
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
       POSTGRES_DB: recoveriq
-    volumes: [pgdata:/var/lib/postgresql/data]
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set it in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./api/db-init:/docker-entrypoint-initdb.d:ro
     ports: ["127.0.0.1::5432"]  # Docker picks a free host port; find it with `docker compose port db 5432`
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d recoveriq"]
       interval: 3s
       retries: 20
+  migrate:
+    build: ./api
+    command: ["python", "-m", "app.migrate"]
+    environment:
+      MIGRATION_DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/recoveriq
+    depends_on: {db: {condition: service_healthy}}
   api:
     build: ./api
     restart: on-failure
     environment:
-      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/recoveriq
+      DATABASE_URL: postgresql://recoveriq_api:${APP_DB_PASSWORD}@db:5432/recoveriq
       JWT_SECRET: ${JWT_SECRET:?set it in .env}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173}
-    depends_on: {db: {condition: service_healthy}}
+    depends_on: {migrate: {condition: service_completed_successfully}}
     ports: ["127.0.0.1:8000:8000"]
 volumes:
   pgdata:

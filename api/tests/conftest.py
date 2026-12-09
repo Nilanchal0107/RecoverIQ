@@ -1,4 +1,10 @@
-"""Each test gets its own fresh database on the server in DATABASE_URL (Test Plan §1: never SQLite, never the demo database)."""
+"""Each test gets its own new database (Test Plan §1: never SQLite, never the demo database).
+
+Two logins, as in production (R15-BR4; Decision Log 2026-12-09):
+- `admin`: the owner. It runs the migrations, and the tamper tests use it to change audit rows.
+- `conn`: a member of `recoveriq_app`. The API under test uses this login, so each test also proves that
+  the API works with the restricted rights.
+"""
 import os
 import uuid
 
@@ -8,27 +14,61 @@ from psycopg import connect as raw_connect
 from psycopg.conninfo import make_conninfo
 
 os.environ.setdefault("JWT_SECRET", "test-only-secret-not-for-real-use-0123456789")
-from app import db, main, migrate  # noqa: E402  (after env is set)
+ADMIN_URL = os.environ.get("MIGRATION_DATABASE_URL") or os.environ["DATABASE_URL"]  # the owner login
+# These imports come after the environment is set, because app.config reads it at import.
+from app import db, main, migrate, sessions  # noqa: E402
+from app.security import make_token  # noqa: E402
 
-ADMIN_URL = os.environ["DATABASE_URL"]
 PASSWORD = "test-pass-123"  # synthetic test account
+APP_LOGIN = "recoveriq_test_api"
+APP_PASSWORD = "test-only-app-password"  # synthetic; this login exists only on test servers
+
+
+@pytest.fixture(scope="session")
+def app_login():
+    """Make the restricted login role one time for the test run. A role belongs to the whole server."""
+    with raw_connect(ADMIN_URL, autocommit=True) as admin:
+        admin.execute(
+            """
+            DO $$ BEGIN
+              IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'recoveriq_app') THEN
+                CREATE ROLE recoveriq_app NOLOGIN;
+              END IF;
+            END $$
+            """
+        )
+        if not admin.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (APP_LOGIN,)).fetchone():
+            admin.execute(f"CREATE ROLE {APP_LOGIN} LOGIN PASSWORD '{APP_PASSWORD}' IN ROLE recoveriq_app")
+    return APP_LOGIN
 
 
 @pytest.fixture
-def conn():
+def database(app_login):
+    """A new database with all migrations. Yield (owner URL, restricted URL)."""
     name = "t_" + uuid.uuid4().hex[:12]
     with raw_connect(ADMIN_URL, autocommit=True) as admin:
         admin.execute(f'CREATE DATABASE "{name}"')
-    url = make_conninfo(ADMIN_URL, dbname=name)
-    c = db.connect(url)
-    migrate.run(c)
-    c.commit()
-    main.app.dependency_overrides[db.get_db] = lambda: c  # the test's own connection; it commits itself
+    owner_url = make_conninfo(ADMIN_URL, dbname=name)
+    with db.connect(owner_url) as owner:
+        migrate.run(owner)
+    yield owner_url, make_conninfo(ADMIN_URL, dbname=name, user=app_login, password=APP_PASSWORD)
+    with raw_connect(ADMIN_URL, autocommit=True) as admin:
+        admin.execute(f'DROP DATABASE "{name}" WITH (FORCE)')
+
+
+@pytest.fixture
+def conn(database):
+    c = db.connect(database[1])
+    main.app.dependency_overrides[db.get_db] = lambda: c  # the test's own connection; the test commits
     yield c
     main.app.dependency_overrides.clear()
     c.close()
-    with raw_connect(ADMIN_URL, autocommit=True) as admin:
-        admin.execute(f'DROP DATABASE "{name}" WITH (FORCE)')
+
+
+@pytest.fixture
+def admin(database):
+    with db.connect(database[0]) as c:
+        yield c
 
 
 @pytest.fixture
@@ -36,7 +76,19 @@ def client(conn):
     return TestClient(main.app)
 
 
-def sign_in(client, email) -> dict:
-    r = client.post("/api/auth/login", json={"email": email, "password": PASSWORD})
+def sign_in(client, email, password=PASSWORD) -> dict:
+    r = client.post("/api/auth/login", json={"email": email, "password": password})
     assert r.status_code == 200, r.text
     return {"Authorization": "Bearer " + r.json()["access_token"]}
+
+
+def token_for(conn, user_id) -> dict:
+    """A live session and token for any user, also roles that cannot sign in on the web (R17-AC1)."""
+    u = conn.execute("SELECT * FROM app_user WHERE id = %s", (user_id,)).fetchone()
+    sid, _ = sessions.start(conn, u["id"])
+    conn.commit()
+    return {"Authorization": "Bearer " + make_token(u["id"], u["lender_id"], u["role"], sid)}
+
+
+def events(conn, lender_id) -> list[dict]:
+    return conn.execute("SELECT * FROM audit_event WHERE lender_id = %s ORDER BY seq", (lender_id,)).fetchall()
