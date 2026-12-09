@@ -91,6 +91,7 @@ REQUESTS = {
     "O81": ("POST", "/api/users", {}),
     "O82": ("PATCH", f"/api/users/{uuid.uuid4()}", {"name": "x"}),
     "O89": ("POST", "/api/setup/first-exec", {}),
+    "O9": ("POST", f"/api/cases/{uuid.uuid4()}/unmask", {"field": "PHONE", "reason": "R17-AC1 check"}),
 }
 HTTP_CELLS = [(role, op) for op in REQUESTS for role in matrix_doc.ROLES]
 

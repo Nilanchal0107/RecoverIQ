@@ -32,6 +32,8 @@ docker compose run --rm -e SEED_PASSWORD=<pick one> migrate python -m app.seed  
 
 The API and the migrations use two different database logins (R15-BR4). The API logs in as `recoveriq_api`, which cannot change or delete audit rows. The `migrate` service logs in as the owner, applies the migrations, and stops. The seed also runs in the `migrate` service, because it needs the owner login. The `recoveriq_api` login is made only when the database volume is new. If your volume is older than TK-02, run `docker compose down -v` one time. This deletes your local data.
 
+The API encrypts borrower phone, email, address and loan account number before it stores them (R16-BR3). It needs two keys in `.env`: `PII_ENC_KEY` and `PII_BIDX_KEY`. `.env.example` shows the command that makes a key. The API does not start without them. The tests use their own fixed test keys, so you do not need keys to run the tests.
+
 Run the web app against it with `VITE_API_BASE_URL=http://localhost:8000` (the default). Tests need a PostgreSQL + PostGIS server, never SQLite (Test Plan §1):
 
 ```

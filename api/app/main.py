@@ -8,7 +8,7 @@ from fastapi import Depends, FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from . import audit, audit_routes, config, errors, sessions, users
+from . import audit, audit_routes, cases, config, crypto, errors, sessions, users
 from .db import connect, get_db
 from .errors import ApiError
 from .masking import mask_email
@@ -32,6 +32,7 @@ async def lifespan(_app: FastAPI):
     # Refuse to start with missing settings or with a database user that can change audit rows.
     if not config.DATABASE_URL or not config.JWT_SECRET:
         raise RuntimeError("Set DATABASE_URL and JWT_SECRET (Integration Specs §3).")
+    crypto.check_keys()  # the personal-field keys must be present and correct (R16-BR3, R16-BR5)
     with connect() as conn:
         problem = least_privilege_problem(conn)
     if problem:
@@ -50,6 +51,7 @@ app.add_middleware(
 )
 app.include_router(users.router)
 app.include_router(audit_routes.router)
+app.include_router(cases.router)
 
 
 class Login(BaseModel):
