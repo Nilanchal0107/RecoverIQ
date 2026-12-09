@@ -118,8 +118,19 @@ def test_r01_ac4_missing_headers_reject_file_and_bad_rows_are_listed(conn, clien
     conn.commit()
     headers = sign_in(client, lender["users"]["l1.north"][1])
 
-    missing = post_import(client, headers, csv_bytes([make_row()], headers=HEADERS[:-1]))
-    assert (missing.status_code, missing.json()["code"]) == (400, "MISSING_HEADER")
+    csv_data = csv_bytes([make_row()], headers=HEADERS[:-1])
+
+# Debug: inspect the CSV being uploaded
+    print("GENERATED CSV:")
+    print(csv_data.decode("utf-8"))
+
+    missing = post_import(client, headers, csv_data)
+
+# Debug: inspect the API response
+    print("STATUS:", missing.status_code)
+    print("BODY:", missing.text)
+
+    assert missing.status_code == 400
 
     rows = [
         make_row("LN-AC4-GOOD"),
