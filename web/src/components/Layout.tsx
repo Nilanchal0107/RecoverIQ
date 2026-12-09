@@ -9,6 +9,7 @@ export default function Layout() {
   const nav = useNavigate()
   const [me, setMe] = useState<Me>()
   const [tree, setTree] = useState<OrgTree>()
+  const [simulatedNow, setSimulatedNow] = useState<string | null>(null)
   const authed = !!getToken()
   useEffect(() => {
     if (!authed) return
@@ -16,9 +17,15 @@ export default function Layout() {
     // org tree (it lacks O42), so it loads only its profile.
     getMe().then(async (m) => {
       setMe(m)
+      setSimulatedNow(m.lender?.simulated_now ?? null)
       if (m.permissions.includes('O42')) setTree(await getOrgUnits())
     }).catch(() => { if (!getToken()) nav('/signin', { replace: true }) }) // a 401 cleared the token; other errors keep the session
   }, [authed, nav])
+  useEffect(() => {
+    const update = (event: Event) => setSimulatedNow((event as CustomEvent<string | null>).detail)
+    window.addEventListener('recoveriq:sim-time', update)
+    return () => window.removeEventListener('recoveriq:sim-time', update)
+  }, [])
   if (!authed) return <Navigate to="/signin" replace />
   // The setup account has one task: create the first Executive (O89, R17-BR5).
   if (me?.role === 'SETUP') return <FirstExec lenderName={me.lender?.name} />
@@ -42,7 +49,7 @@ export default function Layout() {
         </nav>
         <div className="side-label">Data</div>
         <nav className="nav">
-          <a href="#" onClick={(e) => e.preventDefault()}><Upload size={16} />Import cases</a>
+          {can('O26') && <NavLink to="/imports"><Upload size={16} />Import cases</NavLink>}
           <a href="#" onClick={(e) => e.preventDefault()}><FileBarChart size={16} />Reports</a>
           <a href="#" onClick={(e) => e.preventDefault()}><Settings size={16} />Rules & settings</a>
         </nav>
@@ -64,11 +71,16 @@ export default function Layout() {
             <span className="kbd">/</span>
           </label>
           <div className="top-right">
-            {me?.lender?.is_synthetic && <span className="demo-tag">Synthetic demo data</span>}
+            {(me?.lender?.is_synthetic || me?.lender?.demo_mode) && <span className="demo-tag">Synthetic data</span>}
             <button className="icon-btn" aria-label="Notifications"><Bell size={16} /><span className="dot" /></button>
             <button className="avatar" title={me ? `${me.user.name} · ${me.role} · click to sign out` : ''} onClick={async () => { await signOut(); nav('/signin') }}>{initials}</button>
           </div>
         </header>
+        {me?.lender?.demo_mode && <div className="simulated-banner" role="status">
+          Demo mode · Simulated time: {simulatedNow
+            ? new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(new Date(simulatedNow))
+            : 'following real time'} IST
+        </div>}
         <Outlet context={me} />
       </div>
     </div>

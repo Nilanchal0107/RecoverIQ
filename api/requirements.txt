@@ -5,3 +5,4 @@ psycopg[binary]==3.3.9
 PyJWT==2.15.1
 argon2-cffi==25.1.0
 cryptography==51.0.1  # AES-256-GCM and HMAC for personal fields (R16-BR3)
+python-multipart

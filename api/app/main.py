@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from . import audit, audit_routes, cases, config, crypto, errors, sessions, users
+from . import audit, audit_routes, cases, config, crypto, demo, errors, imports, sessions, users
 from .db import connect, get_db
 from .errors import ApiError
 from .masking import mask_email
@@ -58,6 +58,8 @@ def create_app(cors_origins: list[str] | None = None) -> FastAPI:
     application.include_router(users.router)
     application.include_router(audit_routes.router)
     application.include_router(cases.router)
+    application.include_router(demo.router)
+    application.include_router(imports.router)
     return application
 
 

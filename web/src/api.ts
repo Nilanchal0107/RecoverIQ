@@ -35,9 +35,10 @@ async function refresh(): Promise<boolean> {
 
 async function send(path: string, init: RequestInit, retry = true): Promise<Response> {
   const token = getToken()
+  const isForm = typeof FormData !== 'undefined' && init.body instanceof FormData
   const res = await fetch(`${BASE}/api${path}`, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
+    headers: { ...(!isForm && { 'Content-Type': 'application/json' }), ...(token && { Authorization: `Bearer ${token}` }) },
   })
   if (res.status === 401 && token && retry) {
     if (await refresh()) return send(path, init, false)
@@ -71,7 +72,7 @@ export type Me = {
   permissions: string[]
   user_roles: { manage: Role[]; edit: Role[] }
   scope: { kind: string; name?: string }
-  lender: { name: string; is_synthetic: boolean } | null
+  lender: { id: string; name: string; demo_mode: boolean; simulated_now: string | null; is_synthetic: boolean } | null
 }
 export type OrgTree = { regions: { id: string; name: string; branches: { id: string; name: string }[] }[] }
 export type User = {
@@ -112,3 +113,33 @@ export async function downloadAuditCsv(q: Record<string, string | undefined>) {
   link.click()
   URL.revokeObjectURL(link.href)
 }
+
+export type ImportResult = {
+  id: string
+  state: string
+  created_count: number
+  updated_count: number
+  unchanged_count: number
+  closed_count: number
+  rejected: { row: number; error: string }[]
+}
+
+export async function uploadImport(file: File, asOfDate: string) {
+  const form = new FormData()
+  form.append('file', file)
+  if (asOfDate) form.append('as_of_date', asOfDate)
+  form.append('is_synthetic', 'true')
+
+  const res = await send('/imports', { method: 'POST', body: form })
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) throw new ApiError(res.status, body.code ?? 'ERROR', body.message ?? 'Import failed.', body.errors)
+  return body as ImportResult
+}
+
+export const getImport = (id: string) => call<ImportResult>(`/imports/${id}`)
+
+export const setSimulatedTime = (simulated_now: string | null) =>
+  call<{ simulated_now: string | null; offset: number | null }>('/demo/simulated-time', {
+    method: 'PUT',
+    body: JSON.stringify({ simulated_now }),
+  })
