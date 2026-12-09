@@ -3,7 +3,7 @@ type: technical-doc
 doc: 9
 status: locked
 owner: AI
-updated: 2026-12-07
+updated: 2026-12-09
 tags: [technical]
 ---
 
@@ -119,7 +119,7 @@ tags: [technical]
 | Action | AGENT | L2 | L1 | EXEC | Rule |
 |---|---|---|---|---|---|
 | Create, edit, deactivate agents and L2 managers | — | — | ✓ in region | — | R17-BR5 |
-| Create, edit, deactivate L1 managers | — | — | — | ✓ | R17-BR5, R17-AC6 (§5 Q1) |
+| Create or deactivate L1 managers (no edits) | — | — | — | ✓ | R17-BR5, R17-AC6 (§5 Q1; decided 2026-12-09) |
 | Grant a role ranked at or above one's own | — | — | — | — | R17-BR5 |
 | Revoke an agent's device (W16) | — | — | ✓ | — | R17-BR2 (§5 Q4) |
 | Agencies: list, edit, CSV export (W17) | — | — | ✓ | — | R17-BR2 (§5 Q4) |

@@ -4,7 +4,7 @@ id: R17
 priority: must
 status: locked
 owner: AI
-updated: 2026-12-07
+updated: 2026-12-09
 tags: [requirement]
 ---
 
@@ -49,7 +49,7 @@ _Number each rule `R17-BR1`, `R17-BR2`, … One rule per line, with exact values
    - Nobody's role allows a raw phone number on the phone app; agents call only through the bridge ([[Compliance Rules Register#CR-10 Masking, logs and breach reporting|CR-10]]).
 3. **R17-BR3 Data scope.** AGENT: cases with an `ACTIVE` allocation to them, plus read-only copies they hold of cases reassigned while offline ([[R04 Allocation|R4]]-BR13). L2: cases whose pin code belongs to their branch ([[R04 Allocation|R4]]-BR2). L1: every branch under their region. EXEC: the whole lender. No role sees another lender's data. The org tree is Lender → Region → Branch (`E3`).
 4. **R17-BR4 Enforcement.** Every endpoint checks permission and scope on the server; out of scope returns `403` and is not logged as an audit event unless it is an unmask or export attempt ([[R15 Audit and Compliance|R15]]-BR1).
-5. **R17-BR5 Who manages users.** L1 creates, deactivates and edits agents and L2 managers in their region; EXEC does the same for L1 managers. Nobody can grant a role ranked at or above their own. A one-time platform setup account creates each lender's first EXEC user and is then disabled. Every change is an audit event. Reason: least privilege along the [[Assumptions#AS2 Manager seniority|AS2]] hierarchy; no fifth role appears in the demo (the `ADMIN` value in `E4` becomes the setup account only).
+5. **R17-BR5 Who manages users.** L1 creates, deactivates and edits agents and L2 managers in their region; EXEC creates and deactivates L1 managers, and does not edit them (R17-BR2, R17-AC6; decided 2026-12-09). Nobody can grant a role ranked at or above their own. A one-time platform setup account creates each lender's first EXEC user and is then disabled. Every change is an audit event. Reason: least privilege along the [[Assumptions#AS2 Manager seniority|AS2]] hierarchy; no fifth role appears in the demo (the `ADMIN` value in `E4` becomes the setup account only).
 6. **R17-BR6 Sessions.** Web: access token 15 min, refresh 12 h. Agent: OTP only when a device is first registered (sent by SMS through the SMS adapter; in the demo, team phones are on the allow-list and any other OTP shows in the demo inbox; no login lockout in v1; decided 2026-12-07), then a device PIN; one active device per agent (`E4`); refresh 30 days while the device stays registered, so agents are not logged out mid-shift ([[Field App Review Themes]]). Revoking a device follows `OQ-17` (decided in wave 3) in [[Integration - Offline Sync#9. Open questions]]. Token lifetimes are a starting point, not sourced.
 
 ## 4. States and transitions

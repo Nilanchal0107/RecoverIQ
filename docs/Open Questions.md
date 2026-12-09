@@ -1,6 +1,6 @@
 ---
 type: register
-updated: 2026-12-07
+updated: 2026-12-09
 tags: [register, questions]
 ---
 
@@ -59,5 +59,6 @@ Facts the frozen research marked as unverified.
 | OQ-17 | How is on-device SQLite cached PII encrypted, where are mobile keys held, and how are lost agent devices remotely revoked? | [[R05 Agent Mobile App\|R5]] · [[R07 Offline Capability\|R7]] · [[R16 Security and Privacy\|R16]] · [[R17 Role Permissions\|R17]] | answered | Decided 2026-12-05 ([[Decision Log]], wave 3): SQLCipher database, key in the Android Keystore via SecureStore, not biometric-bound; a revoked device wipes its database and key on next contact ([[R07 Offline Capability\|R7]]-BR4); R7 added to CR-01, CR-03, CR-10 (R07-BR10) |
 | OQ-18 | How does RBI count DPD (day-end processing of the due date) and when may an NPA account be upgraded to standard? Source: IRACP clarification circular of 12 Nov 2021 or the current IRACP Master Direction | [[R01 Case Intake\|R1]] · [[R18 Default Classification\|R18]] | answered | Circular `RBI/2021-2022/125` (12 Nov 2021) read on 2026-12-05 [[Sources#^src-214\|214]]: overdue from the day-end of the due date (so the due date is day 1), NPA upgraded only when all arrears are paid. Decided 2026-12-06 in [[R18 Default Classification\|R18]]-BR1–BR3 (and R01-BR4 on 2026-12-05). Still to check: the NBFC-specific NPA norm the circular's footnote points to |
 | OQ-19 | Which sentiment model has a licence that allows a paid pilot? The prototype's `cardiffnlp/twitter-xlm-roberta-base-sentiment` states none | [[Integration - Sentiment Model]] · [[R19 Sentiment View\|R19]] · [[Compliance Rules Register#CR-23 Hackathon originality, IP and third-party attribution\|CR-23]] | open | Raised 2026-12-06 [[Sources#^src-224\|224]]; the keyword-rule fallback keeps R19 working meanwhile |
+| OQ-20 | Which ticket creates agent accounts (`O81` with the `E5` agent profile)? The profile needs the pin-code table (`E31`, TK-10) and files (ID card, authorisation letter, photo) that no ticket uploads yet. TK-02 creates web users only; `role: AGENT` returns `400` | [[API Contracts]] · [[Data Model and Data Dictionary]] · [[R17 Role Permissions]] | open | Owner to name the ticket (TK-10, TK-12 or TK-13). Decided 2026-12-09 in the TK-02 session: not in TK-02 |
 
 New research questions take the next free `OQ-` number.

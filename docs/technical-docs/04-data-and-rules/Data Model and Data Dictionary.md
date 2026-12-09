@@ -3,7 +3,7 @@ type: technical-doc
 doc: 6
 status: locked
 owner: AI
-updated: 2026-12-07
+updated: 2026-12-09
 tags: [technical]
 ---
 
@@ -69,6 +69,7 @@ erDiagram
   USER ||--o| AGENT_PROFILE : E5
   AGENCY ||--o{ AGENT_PROFILE : employs
   USER ||--o{ DEVICE : E32
+  USER ||--o{ WEB_SESSION : E43
   PORTFOLIO ||--o{ PORTFOLIO_RULE : "E21 versioned"
   PORTFOLIO ||--o{ DEFAULT_RULE : "E24 versioned"
   PORTFOLIO ||--o{ MODEL_VERSION : "E25"
@@ -279,6 +280,18 @@ R04-BR3 – BR5; [[Compliance Rules Register#CR-04 Certified agents only|CR-04]]
 | `refresh_token_hash`, `refresh_expires_at` | text, timestamptz | | 30 days | | sys |
 
 R17-BR6, R07-BR4, R07-BR6 (gap `G6`). The device PIN is checked on the phone only, so unlock works offline; the server stores no PIN.
+
+#### E43 WebSession (new)
+
+| Field | Type | Req | Validation | Meaning | Seen by |
+|---|---|---|---|---|---|
+| `id` | uuid PK | ✓ | | The access token names it (`sid`) | sys |
+| `user_id` | uuid → E4 | ✓ | a web role or `SETUP` | | sys |
+| `refresh_token_hash` | text | ✓ | UNIQUE; SHA-256 of the token | The token itself is not kept | sys |
+| `created_at`, `expires_at` | timestamptz | ✓ | `expires_at` = sign-in + 12 h; a refresh does not make it longer | | sys |
+| `revoked_at`, `revoke_reason` | timestamptz, enum | | `LOGOUT`, `DEACTIVATED`; both set or both empty | | sys |
+
+R17-BR6 ([[Decision Log]] 2026-12-09). One row for each web sign-in. A refresh (`O45`) gives a new refresh token and the old token stops working. Logout (`O46`) and deactivation (`O82`, `O89`) revoke the session, and its access token stops working at once.
 
 #### E36 Agency (new)
 
@@ -752,9 +765,12 @@ R19-BR3, BR4.
 | `rule_ids` | text[] | | | | same |
 | `reason` | text | | unmask and override reasons | | same |
 | `payload` | jsonb | ✓ | IDs and masked values only, never raw personal data; tombstone after purge | | same |
+| `branch_id`, `region_id` | uuid → E3 | | the org unit of the thing that changed; both empty for a lender-wide event | Who can read the event: L2 their branch, L1 their region and the lender-wide events, EXEC all (R17-BR4; [[Decision Log]] 2026-12-09) | same |
 | `payload_hash`, `prev_hash`, `hash` | bytea | ✓ | `hash = SHA-256(prev_hash ‖ payload_hash ‖ seq)` | | same |
 
 R15-BR1 – BR4. The application's database user has `INSERT` and `SELECT` only.
+
+**Hash encoding** ([[Decision Log]] 2026-12-09). `canonical(x)` is x as JSON with sorted keys, no spaces, UTF-8; times are UTC with microseconds. `payload_hash` = SHA-256 of `canonical` of all the fields of the event, `payload` included, but not the three hash fields. Thus a change to any field breaks the chain. `seq` is 8 bytes, big-endian, in the `hash` formula. The first event of a chain has `prev_hash` = 32 zero bytes. The code is `api/app/audit.py`. After a retention purge (TK-26), the payload is a tombstone, so the check cannot calculate `payload_hash` again for that event. For a tombstoned event, the check uses the kept `payload_hash` and checks the links only (R15-BR4).
 
 #### E23 SyncChange
 
@@ -795,6 +811,8 @@ Defined in [[Event Catalogue#1. Conventions]] (proposed there). Not repeated her
 | `E23 PRIMARY KEY(idempotency_key)` | Push idempotency | R7-BR5 |
 | `E22 PRIMARY KEY(lender_id, seq)` | Audit chain | R15-BR3 |
 | `E32 UNIQUE(user_id) WHERE state = 'REGISTERED'` | One active device | R17-BR6 |
+| `E43 UNIQUE(refresh_token_hash)` | One session for each refresh token | R17-BR6 |
+| `E4 UNIQUE(lower(email))` | Sign-in ignores the case of the email, so two accounts cannot differ only in case | R17-BR6 |
 | One `active` row per key in `E21`, `E24`, `E25` (`ACTIVE`), `E28`, `E40` | Versioned config | R03-BR2, R18-BR4, R14 §4 |
 
 ### Checks
