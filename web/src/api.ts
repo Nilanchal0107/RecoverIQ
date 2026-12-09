@@ -1,7 +1,8 @@
 // The API base comes from VITE_API_BASE_URL (Integration Specs §3). The tokens live in sessionStorage,
 // so closing the tab signs out. The access token lasts 15 minutes; the client refreshes it with the
 // refresh token, which lasts 12 hours from sign-in (R17-BR6, O45).
-const BASE = (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000') as string
+const rawBase = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim()
+const BASE = (rawBase || 'http://localhost:8000').replace(/\/+$/, '')
 const KEY = 'recoveriq.session'
 
 type Session = { access: string; refresh: string }
