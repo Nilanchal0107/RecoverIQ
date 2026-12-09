@@ -1,77 +1,115 @@
-"""Passwords, tokens, ranks and the shared permission check (R17-BR1, BR4, BR6)."""
+"""Passwords, tokens and the shared permission check (R17-BR1, R17-BR4, R17-BR6).
+
+The shared check runs on each request, in this sequence (Permissions Matrix §4):
+token is valid → its session is live → user is ACTIVE → rank holds the permission → the command
+checks the scope.
+"""
+
+import secrets
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from uuid import UUID
 
 import jwt
 from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError
+from argon2.exceptions import InvalidHashError, VerificationError
 from fastapi import Depends, Header
 
 from . import config
 from .db import get_db
 from .errors import ApiError
+from .permissions import permissions_of, role_ranks
 
 hasher = PasswordHasher()
-DUMMY_HASH = hasher.hash("not-a-real-password")  # verified when the email is unknown, so timing does not reveal accounts
-
-DEFAULT_RANKS = {"AGENT": 1, "L2": 2, "L1": 3, "EXEC": 4}  # AS2; overridden by lender_setting 'role_ranks'
-
-# Permission (named by operation ID) -> the rank numbers that hold it. Checked against the user's
-# configured rank, never the role name, so swapping L1 and L2 ranks swaps their powers (R17-AC3).
-# TK-02 replaces this with the full Permissions Matrix.
-PERMISSIONS: dict[str, set[int]] = {
-    "O42": {2, 3, 4},  # GET /org-units: L2, L1, EXEC
-    "O47": {1, 2, 3, 4},  # GET /me: all
-}
+# The login uses this hash when the email is unknown. Thus the time of the answer does not
+# show which emails have an account.
+DUMMY_HASH = hasher.hash("not-a-real-password")
 
 
 @dataclass
 class Principal:
     user_id: UUID
-    lender_id: UUID
+    lender_id: UUID | None
     role: str
     org_unit_id: UUID | None
-    rank: int
+    rank: int | None
+    permissions: frozenset[str] = field(default_factory=frozenset)
+    ranks: dict[str, int] = field(default_factory=dict)
+    session_id: UUID | None = None
 
 
 def verify_password(password: str, password_hash: str | None) -> bool:
     try:
         return hasher.verify(password_hash or DUMMY_HASH, password) and password_hash is not None
-    except VerifyMismatchError:
+    except (VerificationError, InvalidHashError):
         return False
 
 
-def make_token(user_id, lender_id, role: str) -> str:
-    claims = {"sub": str(user_id), "lender_id": str(lender_id), "role": role, "exp": int(time.time()) + config.ACCESS_TOKEN_SECONDS}
+def new_password() -> str:
+    """A one-time initial password: 16 random URL-safe characters (Decision Log 2026-12-09)."""
+    return secrets.token_urlsafe(12)
+
+
+def make_token(user_id, lender_id, role: str, sid: str) -> str:
+    """A web access token for 15 minutes. `sid` names the session (E43)."""
+    claims = {
+        "sub": str(user_id),
+        "sid": str(sid),
+        "lender_id": str(lender_id) if lender_id else None,
+        "role": role,
+        "exp": int(time.time()) + config.ACCESS_TOKEN_SECONDS,
+    }
     return jwt.encode(claims, config.JWT_SECRET, algorithm="HS256")
 
 
-def role_ranks(conn, lender_id) -> dict[str, int]:
-    row = conn.execute(
-        "SELECT value FROM lender_setting WHERE lender_id = %s AND key = 'role_ranks' AND active", (lender_id,)
+def principal_of(conn, user: dict) -> Principal:
+    ranks = role_ranks(conn, user["lender_id"])
+    rank = ranks.get(user["role"])
+    return Principal(
+        user_id=user["id"],
+        lender_id=user["lender_id"],
+        role=user["role"],
+        org_unit_id=user["org_unit_id"],
+        rank=rank,
+        permissions=permissions_of(user["role"], rank),
+        ranks=ranks,
+        session_id=user.get("sid"),
+    )
+
+
+def current_principal(
+    authorization: str | None = Header(default=None), conn=Depends(get_db)
+) -> Principal:
+    if not authorization or not authorization.startswith("Bearer "):
+        raise ApiError(401, "UNAUTHENTICATED", "Sign in to continue.")
+    try:
+        claims = jwt.decode(
+            authorization[7:], config.JWT_SECRET, algorithms=["HS256"], options={"require": ["exp", "sub", "sid"]}
+        )
+        user_id, sid = UUID(claims["sub"]), UUID(claims["sid"])
+    except (jwt.PyJWTError, ValueError, TypeError):
+        raise ApiError(401, "UNAUTHENTICATED", "Sign in to continue.") from None
+    user = conn.execute(
+        """
+        SELECT u.*, s.id AS sid FROM app_user u JOIN web_session s ON s.user_id = u.id
+        WHERE u.id = %s AND s.id = %s AND u.state = 'ACTIVE' AND s.revoked_at IS NULL AND s.expires_at > now()
+        """,
+        (user_id, sid),
     ).fetchone()
-    return row["value"] if row else DEFAULT_RANKS
-
-
-def permissions_of(rank: int) -> list[str]:
-    return sorted(p for p, ranks in PERMISSIONS.items() if rank in ranks)
+    if not user:
+        # After logout or deactivation, the token stops working at once (Permissions Matrix §4, Sessions).
+        raise ApiError(401, "UNAUTHENTICATED", "Sign in to continue.")
+    return principal_of(conn, user)
 
 
 def require(permission: str):
-    def check(authorization: str | None = Header(default=None), conn=Depends(get_db)) -> Principal:
-        if not authorization or not authorization.startswith("Bearer "):
-            raise ApiError(401, "UNAUTHENTICATED", "Sign in to continue.")
-        try:
-            claims = jwt.decode(authorization[7:], config.JWT_SECRET, algorithms=["HS256"])
-        except jwt.PyJWTError:
-            raise ApiError(401, "UNAUTHENTICATED", "Sign in to continue.")
-        u = conn.execute("SELECT * FROM app_user WHERE id = %s AND state = 'ACTIVE'", (claims["sub"],)).fetchone()
-        if not u or u["role"] == "SETUP":
-            raise ApiError(401, "UNAUTHENTICATED", "Sign in to continue.")
-        rank = role_ranks(conn, u["lender_id"])[u["role"]]
-        if rank not in PERMISSIONS[permission]:
-            raise ApiError(403, "FORBIDDEN", "You do not have access to this.")
-        return Principal(u["id"], u["lender_id"], u["role"], u["org_unit_id"], rank)
+    """A FastAPI dependency. The caller's rank must hold `permission`, or the answer is 403."""
 
+    def check(p: Principal = Depends(current_principal)) -> Principal:
+        if permission not in p.permissions:
+            raise ApiError(403, "FORBIDDEN", "You do not have access to this.")
+        return p
+
+    check.__name__ = f"require_{permission}"
+    check.permission = permission  # the R17-AC1 test reads it
     return check

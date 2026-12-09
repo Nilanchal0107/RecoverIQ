@@ -3,7 +3,7 @@ type: technical-doc
 doc: 10
 status: locked
 owner: AI
-updated: 2026-12-07
+updated: 2026-12-09
 tags: [technical]
 ---
 
@@ -111,11 +111,11 @@ One body for every error status, `Content-Type: application/json`.
 | Op | Method and path | Roles | Request | Response | Errors | Screen | Req |
 |---|---|---|---|---|---|---|---|
 | `O1` | `POST /auth/login` | L2, L1, E, S | `{ email, password }` | `200 { access_token, expires_in, refresh_token, user }` | `401 BAD_CREDENTIALS` | W01 | R17-BR6, R15-BR1 |
-| `O45` | `POST /auth/refresh` | all | `{ refresh_token }` | `200` new token pair; the old refresh token stops working | `401`, `401 DEVICE_REVOKED` | — | R17-BR6 |
-| `O46` | `POST /auth/logout` | all | — | `204`; refresh token revoked; audited | — | W01, M15 | R15-BR1 |
+| `O45` | `POST /auth/refresh` | all | `{ refresh_token }` | `200` new token pair; the old refresh token stops working. Web: the session (`E43`) keeps its 12 h end | `401`, `401 DEVICE_REVOKED` | — | R17-BR6 |
+| `O46` | `POST /auth/logout` | all | — | `204`; the session and its refresh token are revoked, and the access token stops working at once; audited | — | W01, M15 | R15-BR1 |
 | `O48` | `POST /auth/device/otp` | (none) | `{ phone }` | `202`; an OTP is sent if the phone belongs to an `ACTIVE` agent. Same answer either way, so the endpoint does not reveal who is an agent | — | M01 | R17-BR6: the OTP goes by SMS through the SMS adapter; in the demo, team phones are on the allow-list and any other OTP shows in the demo inbox (W18) |
 | `O27` | `POST /auth/device/register` | (none) | `{ phone, otp, device_uid }` | `201 { access_token, refresh_token, device_id, user }`. Revokes the agent's previous device in the same transaction; if it had unsent rows at last contact, L2 is warned | `401 BAD_CREDENTIALS` | M01 | R17-BR6, [[R07 Offline Capability\|R7]]-BR6 |
-| `O47` | `GET /me` | all | — | `200 { user, role, rank, permissions[], scope, lender: { id, name, demo_mode, simulated_now, is_synthetic, gro } }` | — | all | R17-BR1, R23-AC3 |
+| `O47` | `GET /me` | all | — | `200 { user, role, rank, permissions[], user_roles: { manage[], edit[] }, scope, lender: { id, name, demo_mode, simulated_now, is_synthetic, gro } }`. `user_roles` lists the roles that the caller can create and deactivate (`manage`) and edit (`edit`), for W16 ([[Decision Log]] 2026-12-09) | — | all | R17-BR1, R17-BR5, R23-AC3 |
 
 `user` is `{ id, name, role, org_unit_id }`. `gro` is the Grievance Redressal Officer block of `E1`, shown in footers ([[Compliance Rules Register#CR-07 Grievance mechanism|CR-07]]). The device PIN never reaches the server (`E32`).
 
@@ -247,7 +247,7 @@ All configuration is versioned: a write inserts the next `version` and flips `ac
 
 | Op | Method and path | Roles | Request | Response | Errors | Screen | Req |
 |---|---|---|---|---|---|---|---|
-| `O24` | `GET /audit-events` | L2, L1, E | `entity`, `entity_id`, `actor_id`, `action`, `result`, `from`, `to`, `format=json \| csv`; paged | `200` page of `AuditEvent` (payload IDs and masked values only). `csv` is an export and is audited | — | W14 | R15-BR1, BR2, BR9 |
+| `O24` | `GET /audit-events` | L2, L1, E | `entity`, `entity_id`, `actor_id`, `action`, `result`, `from`, `to`, `format=json \| csv`; paged | `200` page of `AuditEvent` (payload IDs and masked values only), newest first, in the caller's scope (`E22.branch_id`, `region_id`). `csv` is an export and is audited | — | W14 | R15-BR1, BR2, BR9 |
 | `O25` | `POST /audit-events/verify` | L2, L1, E | `{ from_seq?, to_seq? }` | `200 { ok, checked, first_broken_seq \| null }` for the caller's lender's chain | — | W14 | R15-BR3 |
 
 ### 3.11 Users, devices, agencies and exports
@@ -255,8 +255,8 @@ All configuration is versioned: a write inserts the next `version` and flips `ac
 | Op | Method and path | Roles | Request | Response | Errors | Screen | Req |
 |---|---|---|---|---|---|---|---|
 | `O80` | `GET /users` | L1, E | `role`, `org_unit_id`, `state` | `200 [User]`, agent profile included for agents | — | W16 | R17-BR5 |
-| `O81` | `POST /users` | L1 (agents, L2 in region); `E ⚠` (L1 users) | `{ role, org_unit_id, name, email?, phone?, agent_profile? }`; `agent_profile` per `E5` | `201 User` | `403 RANK_TOO_HIGH` | W16 | R17-BR5 |
-| `O82` | `PATCH /users/{id}` | as `O81` | Any editable field; `{ state: DEACTIVATED }` deactivates; for an agent, their cases return to unassigned | `200 User` | `403 RANK_TOO_HIGH` | W16 | R17-BR5, R4-BR11 |
+| `O81` | `POST /users` | L1 (agents, L2 in region); `E ⚠` (L1 users) | `{ role, org_unit_id, name, email?, phone?, agent_profile? }`; `agent_profile` per `E5`. `role: AGENT` returns `400` until `OQ-20` closes | `201 User` with `initial_password`: a one-time password, shown in this response only ([[Decision Log]] 2026-12-09) | `403 RANK_TOO_HIGH` | W16 | R17-BR5 |
+| `O82` | `PATCH /users/{id}` | as `O81`; the Executive only deactivates (R17-AC6) | `name`, `email`, `phone`, `org_unit_id`; `{ state: DEACTIVATED }` deactivates; for an agent, their cases return to unassigned. `role` does not change: deactivate the user and create a new one ([[Decision Log]] 2026-12-09) | `200 User` | `403 RANK_TOO_HIGH`, `409 ALREADY_DONE` | W16 | R17-BR5, R4-BR11 |
 | `O83` | `GET /devices` | L1 `(p)` | `user_id` | `200 [{ id, user_id, state, registered_at, last_contact_at, unsent_rows_at_last_contact }]` | — | W16 | R7-BR6 |
 | `O84` | `POST /devices/{id}/revoke` | L1 `(p)` | `{ reason: LOST \| NEW_DEVICE \| DEACTIVATED }` | `200`; the response warns when the device had unsent rows | `409 ALREADY_DONE` | W16 | R7-BR4, R17-BR6 (gap `G6`) |
 | `O85` | `GET /agencies` | L1 `(p)` | — | `200 [Agency]` with `reminder_due` when a change is 7 days old | — | W17 | R15-BR10 |
@@ -264,7 +264,7 @@ All configuration is versioned: a write inserts the next `version` and flips `ac
 | `O87` | `PATCH /agencies/{id}` | L1 `(p)` | `E36` fields | `200 Agency` | — | W17 | CR-13 |
 | `O88` | `GET /agencies/export.csv` | L1 `(p)` | — | `200 text/csv`; audited | — | W17 | R15-BR10 |
 | `O92` | `GET /exports/{kind}` | L1 `(p)` | `kind` = `due-diligence` or `exit` | `200` file; masked; audited | — | W19 | R16-BR6, CR-24 (gap `G13`) |
-| `O89` | `POST /setup/first-exec` | S | `{ name, email }` | `201 User` (`EXEC`); the setup account is then `DEACTIVATED` | `409 ALREADY_DONE` | W01 | R17-BR5 |
+| `O89` | `POST /setup/first-exec` | S | `{ name, email }` | `201 User` (`EXEC`) with `initial_password`, as `O81`; the setup account is then `DEACTIVATED` | `409 ALREADY_DONE` | W01 | R17-BR5 |
 
 ### 3.12 Import and demo
 

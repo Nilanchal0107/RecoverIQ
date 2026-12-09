@@ -1,7 +1,9 @@
-"""Synthetic demo lender: regions, branches and one Executive, L1 and L2 users. Run: SEED_PASSWORD=... python -m app.seed [slug]"""
+"""Synthetic demo lender: regions, branches and one Executive, L1 and L2 users.
+Run: SEED_PASSWORD=... python -m app.seed [slug]. It logs in as MIGRATION_DATABASE_URL."""
 import os
 import sys
 
+from . import config
 from .db import connect
 from .migrate import run
 from .security import hasher
@@ -9,8 +11,11 @@ from .security import hasher
 REGIONS = {"North": ["Alpha", "Bravo"], "South": ["Charlie", "Delta"]}
 
 
-def seed_lender(conn, slug: str, password: str) -> dict:
-    """Create one synthetic lender (R01-BR9: everything labelled synthetic). Returns ids and emails by key."""
+def seed_lender(conn, slug: str, password: str, *, with_exec: bool = True) -> dict:
+    """Create one synthetic lender (R01-BR9: everything labelled synthetic). Return ids and emails by key.
+
+    With `with_exec=False`, the lender gets a setup account and no Executive. The setup account then
+    creates the first Executive (O89, R17-BR5)."""
     h = hasher.hash(password)
     lender = conn.execute(
         """INSERT INTO lender (name, type, gro_name, gro_phone, gro_email, gro_address, is_synthetic, demo_mode)
@@ -29,7 +34,7 @@ def seed_lender(conn, slug: str, password: str) -> dict:
             email,
         )
 
-    user("exec", "EXEC")
+    user("exec", "EXEC") if with_exec else user("setup", "SETUP")
     for region, branches in REGIONS.items():
         rid = conn.execute(
             "INSERT INTO org_unit (lender_id, kind, name) VALUES (%s, 'REGION', %s) RETURNING id", (lender, region)
@@ -48,7 +53,7 @@ def seed_lender(conn, slug: str, password: str) -> dict:
 
 if __name__ == "__main__":
     slug = sys.argv[1] if len(sys.argv) > 1 else "demo"
-    with connect() as c:
+    with connect(config.MIGRATION_DATABASE_URL) as c:
         run(c)
         seeded = seed_lender(c, slug, os.environ["SEED_PASSWORD"])
         print("seeded", slug, "users:", [e for _, e in seeded["users"].values()])

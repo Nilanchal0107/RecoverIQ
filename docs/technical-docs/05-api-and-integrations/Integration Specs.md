@@ -3,7 +3,7 @@ type: technical-doc
 doc: 13
 status: locked
 owner: AI
-updated: 2026-12-07
+updated: 2026-12-09
 tags: [technical]
 ---
 
@@ -265,7 +265,9 @@ Environment variable **names only** (**proposed**). Values live in the env file 
 | `PUBLIC_BASE_URL` | Base of webhook URLs, receipt links and payment-link callbacks |
 | `CORS_ALLOWED_ORIGINS` | Origins allowed to call the API: the Vercel web origin, and `localhost` in `local` |
 | `VITE_API_BASE_URL` | Set in the Vercel project, not on the VM: the API base the web build calls. Not a secret |
-| `DATABASE_URL` | PostgreSQL connection |
+| `DATABASE_URL` | PostgreSQL connection of the API. Its login (`recoveriq_api`) is a member of `recoveriq_app`, which can only insert and read audit rows ([[R15 Audit and Compliance\|R15]]-BR4). The API refuses to start with a login that can change them |
+| `MIGRATION_DATABASE_URL` | PostgreSQL connection of the table owner. Only the migrations and the seed use it ([[Decision Log]] 2026-12-09) |
+| `APP_DB_PASSWORD` | Password of the `recoveriq_api` login. The database container uses it when the volume is new |
 | `PII_ENC_KEY`, `PII_ENC_KEY_ID` | AES-256-GCM key for personal fields and the key ID stored with each value ([[R16 Security and Privacy\|R16]]-BR3) |
 | `PII_BIDX_KEY` | HMAC-SHA-256 blind-index key, separate from the encryption key |
 | `TOKEN_SIGNING_KEY` | Signs access tokens ([[API Contracts#1. Conventions]]) |

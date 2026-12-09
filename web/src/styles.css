@@ -217,3 +217,17 @@ th.r, td.r { text-align: right; }
   .page { padding: 18px 16px 40px; }
   .top { padding: 0 16px; }
 }
+
+/* W14 and W16 (TK-02) */
+.callout.ok { background: var(--ok-soft); border-color: #cfe5d6; color: var(--ok); margin-bottom: 16px; }
+.callout.bad { margin-bottom: 16px; }
+.row-bad td { background: var(--bad-soft); }
+.payload { margin: 0; padding: 10px 12px; background: var(--surface-2); border-radius: 6px; white-space: pre-wrap; }
+.modal-backdrop { position: fixed; inset: 0; background: rgba(20, 24, 22, 0.42); display: grid; place-items: center; z-index: 50; }
+.modal { width: min(440px, 92vw); display: grid; gap: 12px; }
+.modal h3 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+.modal p { margin: 0; }
+.modal label { display: grid; gap: 4px; font-size: 13px; }
+.modal input, .modal .select { height: 34px; width: 100%; }
+.password { display: block; padding: 10px 12px; font-size: 15px; background: var(--surface-2); border-radius: 6px; user-select: all; }
+.btn.danger { background: var(--bad); border-color: var(--bad); }
