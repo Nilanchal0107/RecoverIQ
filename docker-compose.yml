@@ -1,4 +1,5 @@
-# Local and VM stack: API + PostgreSQL/PostGIS (Architecture §4). Caddy is added by TK-04.
+# Local and VM stack: API + PostgreSQL/PostGIS + Caddy on the hosted VM (Architecture §4, R16-BR4).
+# Set COMPOSE_PROFILES=hosted in .env on the VM so `docker compose up -d --build` starts Caddy.
 # Two database logins (R15-BR4; Decision Log 2026-12-09):
 # - `migrate` logs in as the owner (postgres), applies the migrations, and stops.
 # - `api` logs in as recoveriq_api, which cannot change or delete audit rows. The API refuses to start
@@ -35,5 +36,21 @@ services:
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173}
     depends_on: {migrate: {condition: service_completed_successfully}}
     ports: ["127.0.0.1:8000:8000"]
+  caddy:
+    image: caddy:2.11-alpine
+    profiles: ["hosted"]
+    restart: on-failure
+    environment:
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://localhost}
+    depends_on: {api: {condition: service_started}}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
 volumes:
   pgdata:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,12 @@
+# Reverse proxy and TLS termination for the RecoverIQ API (Architecture §4, R16-BR4).
+# On the Azure VM, set PUBLIC_BASE_URL=https://<your-domain> (no trailing slash) and
+# COMPOSE_PROFILES=hosted in .env. Caddy obtains a Let's Encrypt certificate on :443 and
+# redirects plain HTTP (:80) to HTTPS (R16-AC4).
+{$PUBLIC_BASE_URL} {
+	# R16-BR4 / R16-AC4: accept TLS 1.2 and 1.3 only (refuses TLS 1.1 and below).
+	tls {
+		protocols tls1.2 tls1.3
+	}
+
+	reverse_proxy api:8000
+}
