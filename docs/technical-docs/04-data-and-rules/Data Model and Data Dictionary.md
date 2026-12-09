@@ -39,7 +39,7 @@ tags: [technical]
 | **Phone times** | Phone-captured rows carry `device_time`, `gps_time` (if a fix), `uptime_ms` and server `received_at` | R07-BR5, [[R06 Visit and Location Tracking\|R6]]-BR1 |
 | **Simulated time** | Demo mode only. Business rules read "now" from it when set; the audit stores both times | [[R15 Audit and Compliance\|R15]]-BR2, [[R23 Prototype and Pilot-to-Scale\|R23]]-AC3 |
 | **Money** | `bigint` **paise** everywhere (the type `money` below). Exact; matches Razorpay's integer paise ([[Integration - Payments]] §6). Shown as ₹ with two decimals | §6 Q1 |
-| **Personal data** | Borrower phone, email, address and loan account number: AES-256-GCM in the application. Each value is `bytea` with a `_key_id`; phone and loan account number also get an HMAC-SHA-256 `_bidx` with a separate key. Names stay plain | [[R16 Security and Privacy\|R16]]-BR3 |
+| **Personal data** | Borrower phone, email, address and loan account number: AES-256-GCM in the application. Each value is `bytea` with a `_key_id`; phone and loan account number also get an HMAC-SHA-256 `_bidx` with a separate key. Names stay plain. **Format:** a stored value is the 12-byte nonce, the ciphertext and the 16-byte tag; the associated data is `recoveriq:<lender_id>:<column>`, so a value copied to another column or lender does not decrypt. A blind index is the HMAC of `<lender_id>:<kind>:<normalised value>`, so the same phone gets a different index in each lender ([[Decision Log]] 2026-12-09) | [[R16 Security and Privacy\|R16]]-BR3 |
 | **Versioning** | `E8.version` (`int`) is checked on every manager write; `409` if stale. System transitions bump it | R21-BR9, BR10 |
 | **Config versions** | Rule and settings rows are never updated in place: a change inserts the next `version` and flips `active`. Each row stores who made it; each change is an audit event | R03-BR2, [[R18 Default Classification\|R18]]-BR4, [[R13 Agent Leaderboard\|R13]]-BR1 |
 | **Soft delete** | No business row is deleted by users. Two kinds of deletion exist: **retention erasure**, which tombstones values (§5); and a **sync tombstone** `deleted_at` on tables the phone pulls | R16-BR2, §6 Q2 |
@@ -367,6 +367,8 @@ R1-BR2, BR3; R16-BR1, BR3; R08-BR1, BR6; [[R19 Sentiment View|R19]]-BR2. When tw
 R1-BR1, BR3; [[Compliance Rules Register#CR-16 Penal charge transparency and no capitalisation|CR-16]].
 
 #### E8 Case
+
+The table is `collection_case`, because `case` is an SQL keyword ([[Decision Log]] 2026-12-09).
 
 | Field | Type | Req | Validation | Meaning | Seen by |
 |---|---|---|---|---|---|

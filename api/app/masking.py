@@ -31,3 +31,8 @@ def mask_name(name: str | None) -> str | None:
     if not name:
         return None
     return " ".join(f"{word[0].upper()}." for word in name.split() if word[0].isalnum())
+
+
+def mask_loan_account_no(last4: str | None) -> str | None:
+    """`XXXX` and the last 4 characters: XXXX4821."""
+    return f"XXXX{last4}" if last4 else None

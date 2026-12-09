@@ -19,7 +19,7 @@ import psycopg
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
-from . import audit, sessions
+from . import audit, pii, sessions
 from .db import get_db
 from .errors import ApiError, field_error
 from .masking import mask_email, mask_name, mask_phone
@@ -64,7 +64,7 @@ class FirstExec(BaseModel):
     email: Email
 
 
-def _user_out(conn, user_id) -> dict:
+def _user_out(conn, user_id, reader_rank: int | None) -> dict:
     u = conn.execute(
         """
         SELECT u.*, o.name AS org_unit_name,
@@ -74,7 +74,10 @@ def _user_out(conn, user_id) -> dict:
         (user_id,),
     ).fetchone()
     keys = ("id", "role", "org_unit_id", "org_unit_name", "name", "email", "phone", "state", "created_by", "last_sign_in_at")
-    return {k: u[k] for k in keys}
+    out = {k: u[k] for k in keys}
+    if u["role"] == "AGENT" and pii.how("agent_phone", reader_rank) != pii.FULL:
+        out["phone"] = None  # the Executive does not see agent phones (R16-BR1)
+    return out
 
 
 def _clean_email(conn, email: str | None, *, except_id=None) -> str:
@@ -163,7 +166,7 @@ def list_users(
         """,
         {"lender": p.lender_id, "whole": p.org_unit_id is None, "units": units, "role": role, "unit": org_unit_id, "state": state},
     ).fetchall()
-    return [_user_out(conn, r["id"]) for r in ids]
+    return [_user_out(conn, r["id"], p.rank) for r in ids]
 
 
 @router.post("/users", operation_id="O81", status_code=201)  # W16
@@ -182,7 +185,7 @@ def create_user(body: NewUser, p: Principal = Depends(require("O81")), conn=Depe
         conn, lender_id=p.lender_id, actor_id=p.user_id, actor_role=p.role, action="USER_CREATED", entity="app_user",
         entity_id=user["id"], payload=_masked(user), org_unit_id=unit_id,
     )
-    return {**_user_out(conn, user["id"]), "initial_password": password}
+    return {**_user_out(conn, user["id"], p.rank), "initial_password": password}
 
 
 @router.patch("/users/{user_id}", operation_id="O82")  # W16
@@ -241,7 +244,7 @@ def change_user(user_id: UUID, body: UserChange, p: Principal = Depends(require(
         entity_id=target["id"], payload={"user_id": target["id"], "role": target["role"], "changes": changed},
         org_unit_id=new["org_unit_id"],
     )
-    return _user_out(conn, target["id"])
+    return _user_out(conn, target["id"], p.rank)
 
 
 @router.post("/setup/first-exec", operation_id="O89", status_code=201)  # W01
@@ -266,5 +269,5 @@ def first_exec(body: FirstExec, p: Principal = Depends(require("O89")), conn=Dep
         entity="app_user", entity_id=user["id"],
         payload={**_masked(user), "setup_user_id": p.user_id, "setup_state": "DEACTIVATED"},
     )
-    return {**_user_out(conn, user["id"]), "initial_password": password}
+    return {**_user_out(conn, user["id"], p.rank), "initial_password": password}
 

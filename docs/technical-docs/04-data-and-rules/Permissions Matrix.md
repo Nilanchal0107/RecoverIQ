@@ -166,7 +166,7 @@ From the R16-BR1 examples; the exact character rules are **proposed**:
 | Layer | Check | Rule |
 |---|---|---|
 | **API** | Every endpoint declares one named permission. A shared dependency checks: the token is valid; the user is `ACTIVE`; the device is `REGISTERED` (agents); the role holds the permission at its configured rank; the target is in the user's lender and scope. Out of scope → `403`. | R17-BR1, BR4, BR6 |
-| **Query** | One shared query helper adds `lender_id` and the scope filter to every read: **AGENT** joins the `ACTIVE` allocation; **L2** `case.branch_id = user.org_unit_id`; **L1** branches whose parent is the user's region; **EXEC** the lender only. No endpoint builds its own scope. | R17-BR3, R22-BR3 |
+| **Query** | One shared query helper adds `lender_id` and the scope filter to every read: **AGENT** joins the `ACTIVE` allocation; **L2** `case.branch_id = user.org_unit_id`; **L1** branches whose parent is the user's region, and also every case with no branch (the "Unmapped pin code" list, [[R04 Allocation|R4]]-BR2), whichever region the L1 manages ([[Decision Log]] 2026-12-09); **EXEC** the lender only. No endpoint builds its own scope. | R17-BR3, R22-BR3 |
 | **Response** | One serializer masks every personal field by the reader's role (§3). The unmask endpoint returns a single field value, requires a reason, and is audited. | R16-BR1 |
 | **Compliance Guard** | Rule-based refusals (window, notice, caps, cash) are separate from role checks. They return `422` naming the rule, not `403` | R15-BR5 |
 | **Screen** | Forbidden actions are hidden; actions that need a network are greyed with "Needs network". The server refuses them anyway | R5-BR6, R7-BR2 |

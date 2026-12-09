@@ -32,3 +32,18 @@ def managed_unit_ids(conn, p: Principal) -> set:
             {"lender": p.lender_id, "unit": p.org_unit_id},
         )
     }
+
+
+def case_in_scope(conn, p: Principal, branch_id) -> bool:
+    """May this user see a case of this branch (R17-BR3)? The caller has checked the lender.
+
+    No org unit (the Executive): every case of the lender. A region (L1): the cases of its branches,
+    and every case with no branch, because the "Unmapped pin code" list belongs to the L1 managers
+    (R4-BR2; Permissions Matrix §4; Decision Log 2026-12-09). A branch (L2): the cases of that branch only.
+    """
+    if p.org_unit_id is None:
+        return True
+    if branch_id is None:
+        unit = conn.execute("SELECT kind FROM org_unit WHERE id = %s", (p.org_unit_id,)).fetchone()
+        return unit is not None and unit["kind"] == "REGION"
+    return branch_id in managed_unit_ids(conn, p)
