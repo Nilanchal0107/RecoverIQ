@@ -1,5 +1,12 @@
 import { buildQuery, call, send } from './client'
-import type { CaseDetail, CaseSseEvent, CaseSummary, ScoreLanguage, UnmaskField } from './types'
+import type {
+  CaseDetail,
+  CaseSseEvent,
+  CaseSummary,
+  OverrideReasonCode,
+  ScoreLanguage,
+  UnmaskField,
+} from './types'
 
 export type CaseQueueFilters = {
   status?: string
@@ -45,6 +52,41 @@ export const closeCase = (
     `/cases/${caseId}/close`,
     { method: 'POST', body: JSON.stringify(body) },
     'Could not close case.',
+  )
+
+export const overrideCaseTrack = (
+  caseId: string,
+  body: {
+    version: number
+    track: 'DIGITAL' | 'FIELD'
+    reason_code: OverrideReasonCode
+    reason_text?: string
+  },
+  language: ScoreLanguage = 'en',
+) =>
+  call<CaseDetail>(
+    `/cases/${caseId}/track-override`,
+    {
+      method: 'POST',
+      headers: { 'Accept-Language': language },
+      body: JSON.stringify(body),
+    },
+    'Could not override track.',
+  )
+
+export const clearCaseTrackOverride = (
+  caseId: string,
+  version: number,
+  language: ScoreLanguage = 'en',
+) =>
+  call<CaseDetail>(
+    `/cases/${caseId}/track-override/clear`,
+    {
+      method: 'POST',
+      headers: { 'Accept-Language': language },
+      body: JSON.stringify({ version }),
+    },
+    'Could not clear track override.',
   )
 
 export function subscribeCaseEvents(

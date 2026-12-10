@@ -14,6 +14,19 @@ from ..domain.auth import Principal, current_principal, require
 router = APIRouter(prefix="/api")
 
 
+class TrackOverrideRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    version: int
+    track: Literal["DIGITAL", "FIELD"]
+    reason_code: Literal["HARDSHIP", "RELATIONSHIP", "WRONG_SCORE", "OTHER"]
+    reason_text: str | None = None
+
+
+class TrackOverrideClearRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    version: int
+
+
 class UnmaskRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     field: Literal["PHONE", "EMAIL", "LOAN_ACCOUNT_NO"]
@@ -165,4 +178,41 @@ def close_case(
         version=body.version,
         close_reason=body.close_reason,
         reason=body.reason,
+    )
+
+
+@router.post("/cases/{case_id}/track-override", operation_id="O5")  # W04 (R03-BR4)
+def override_case_track(
+    case_id: UUID,
+    body: TrackOverrideRequest,
+    accept_language: str | None = Header(default=None, alias="Accept-Language"),
+    p: Principal = Depends(require("O5")),
+    conn=Depends(get_db),
+):
+    return cases_service.override_case_track(
+        conn,
+        p,
+        case_id=case_id,
+        version=body.version,
+        track=body.track,
+        reason_code=body.reason_code,
+        reason_text=body.reason_text,
+        language=scoring.parse_language(accept_language),
+    )
+
+
+@router.post("/cases/{case_id}/track-override/clear", operation_id="O50")  # W04 (R03-BR4)
+def clear_case_track_override(
+    case_id: UUID,
+    body: TrackOverrideClearRequest,
+    accept_language: str | None = Header(default=None, alias="Accept-Language"),
+    p: Principal = Depends(require("O50")),
+    conn=Depends(get_db),
+):
+    return cases_service.clear_case_track_override(
+        conn,
+        p,
+        case_id=case_id,
+        version=body.version,
+        language=scoring.parse_language(accept_language),
     )

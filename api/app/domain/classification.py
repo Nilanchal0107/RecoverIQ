@@ -291,6 +291,57 @@ def age_open_cases(conn, *, lender_id: UUID, as_of_date: date | None = None) -> 
     return changed
 
 
+def evaluate_default_preview(
+    conn,
+    *,
+    lender_id: UUID,
+    portfolio_id: UUID,
+    cleaned_params: dict,
+    for_update: bool = False,
+) -> tuple[list[tuple[dict, bool]], dict]:
+    """Evaluate a cleaned DefaultRule parameter set over open cases in one portfolio (R18-BR4)."""
+    now = effective_now(conn, lender_id)
+    lock_sql = " FOR UPDATE OF c" if for_update else ""
+    open_cases = conn.execute(
+        f"""
+        SELECT c.*, l.missed_emis
+        FROM collection_case c
+        JOIN loan_account l ON l.id = c.loan_account_id AND l.lender_id = c.lender_id
+        WHERE c.lender_id = %s AND c.portfolio_id = %s
+          AND c.status IN ('OPEN', 'IN_PROGRESS', 'PTP', 'DISPUTED')
+        ORDER BY c.id{lock_sql}
+        """,
+        (lender_id, portfolio_id),
+    ).fetchall()
+
+    evaluated = [
+        (
+            row,
+            evaluate_default_flag(
+                cleaned_params,
+                dpd=row["dpd"],
+                missed_emis=row["missed_emis"],
+                overdue_amount=row["overdue_amount"],
+            ),
+        )
+        for row in open_cases
+    ]
+    would_set = 0
+    would_clear = 0
+    would_move_to_field = 0
+    for row, new_flag in evaluated:
+        if new_flag and not row["default_flag"]:
+            would_set += 1
+            is_pinned = row["track_pinned_until"] is not None and row["track_pinned_until"] > now
+            if row["track"] != "FIELD" and row["status"] != "DISPUTED" and not is_pinned:
+                would_move_to_field += 1
+        elif not new_flag and row["default_flag"]:
+            would_clear += 1
+
+    preview = {"would_set": would_set, "would_clear": would_clear, "would_move_to_field": would_move_to_field}
+    return evaluated, preview
+
+
 def apply_default_rule(
     conn,
     *,
@@ -301,6 +352,8 @@ def apply_default_rule(
     params: dict,
 ) -> tuple[dict, int]:
     """Version a portfolio's DefaultRule and re-evaluate all open cases in the portfolio (R18-BR4, R18-BR5)."""
+    from . import routing
+
     cleaned = validate_default_rule_params(params)
     portfolio = conn.execute(
         "SELECT id FROM portfolio WHERE id = %s AND lender_id = %s FOR UPDATE",
@@ -309,35 +362,13 @@ def apply_default_rule(
     if portfolio is None:
         raise ApiError(404, "NOT_FOUND", "Portfolio not found.")
     current = ensure_default_rule(conn, lender_id=lender_id, portfolio_id=portfolio_id)
-    open_cases = conn.execute(
-        """
-        SELECT c.*, l.missed_emis
-        FROM collection_case c
-        JOIN loan_account l ON l.id = c.loan_account_id
-        WHERE c.lender_id = %s AND c.portfolio_id = %s
-          AND c.status IN ('OPEN', 'IN_PROGRESS', 'PTP', 'DISPUTED')
-        ORDER BY c.id
-        FOR UPDATE OF c
-        """,
-        (lender_id, portfolio_id),
-    ).fetchall()
-
-    evaluated = [
-        (
-            row,
-            evaluate_default_flag(
-                cleaned, dpd=row["dpd"], missed_emis=row["missed_emis"], overdue_amount=row["overdue_amount"],
-            ),
-        )
-        for row in open_cases
-    ]
-    would_set = sum(1 for row, new_flag in evaluated if new_flag and not row["default_flag"])
-    would_clear = sum(1 for row, new_flag in evaluated if not new_flag and row["default_flag"])
-    would_move_to_field = sum(
-        1 for row, new_flag in evaluated if new_flag and not row["default_flag"] and row["track"] != "FIELD"
+    evaluated, preview = evaluate_default_preview(
+        conn,
+        lender_id=lender_id,
+        portfolio_id=portfolio_id,
+        cleaned_params=cleaned,
+        for_update=True,
     )
-
-    preview = {"would_set": would_set, "would_clear": would_clear, "would_move_to_field": would_move_to_field}
     conn.execute(
         "UPDATE default_rule SET active = false WHERE portfolio_id = %s AND lender_id = %s AND active",
         (portfolio_id, lender_id),
@@ -388,6 +419,15 @@ def apply_default_rule(
         ).fetchone()
         record_default_flag_change(
             conn, lender_id=lender_id, case=row, new_flag=new_flag, rule=new_rule, new_version=updated["version"],
+        )
+        routing.evaluate_track(
+            conn,
+            lender_id=lender_id,
+            case_id=row["id"],
+            actor_id=SYSTEM_ACTOR_ID,
+            actor_role="SYSTEM",
+            trigger_cause="DEFAULT_FLAG",
+            bump_version=False,
         )
         changed += 1
     return new_rule, changed

@@ -1,5 +1,8 @@
 """The one place that decides which org units, cases, and audit events a user may see (R17-BR3, R17-BR4)."""
 
+from uuid import UUID
+
+from ..core.errors import ApiError
 from .auth import Principal
 
 
@@ -58,3 +61,14 @@ def audit_scope_sql(conn, p: Principal) -> tuple[str, dict]:
     if kind == "REGION":
         return "(e.region_id = %(unit)s OR (e.region_id IS NULL AND e.branch_id IS NULL))", {"unit": p.org_unit_id}
     return "e.branch_id = %(unit)s", {"unit": p.org_unit_id}
+
+
+def load_scoped_case(conn, p: Principal, case_id: UUID, *, for_update: bool = False) -> dict:
+    """Load one case and check lender and org-unit scope (`O4`, `O5`, `O10`, `O50`; R17-BR3)."""
+    suffix = " FOR UPDATE" if for_update else ""
+    case = conn.execute(f"SELECT * FROM collection_case WHERE id = %s{suffix}", (case_id,)).fetchone()
+    if case is None:
+        raise ApiError(404, "NOT_FOUND", "No such case.")
+    if case["lender_id"] != p.lender_id or not case_in_scope(conn, p, case["branch_id"]):
+        raise ApiError(403, "FORBIDDEN", "You do not have access to this case.")
+    return case

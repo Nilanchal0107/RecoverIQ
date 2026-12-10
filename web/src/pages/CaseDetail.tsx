@@ -2,8 +2,10 @@ import { FormEvent, Fragment, useCallback, useEffect, useRef, useState } from 'r
 import { Link, useOutletContext, useParams } from 'react-router-dom'
 import { Eye, EyeOff, Radio, ShieldAlert, XCircle } from 'lucide-react'
 import {
+  clearCaseTrackOverride,
   closeCase,
   getCaseDetail,
+  overrideCaseTrack,
   subscribeCaseEvents,
   unmaskCaseField,
   type CaseDetail as CaseDetailType,
@@ -12,7 +14,12 @@ import {
   type ScoreLanguage,
   type UnmaskField,
 } from '../api'
-import { CloseCaseModal, UnmaskModal } from '../components/cases/CaseModals'
+import {
+  CloseCaseModal,
+  TrackOverrideModal,
+  UnmaskModal,
+  type TrackOverrideDraft,
+} from '../components/cases/CaseModals'
 import {
   BucketBadge,
   DefaultFlagBadge,
@@ -45,6 +52,16 @@ export default function CaseDetail() {
   const [closeNote, setCloseNote] = useState('')
   const [closeError, setCloseError] = useState('')
   const [closeBusy, setCloseBusy] = useState(false)
+
+  const [overrideModal, setOverrideModal] = useState(false)
+  const [overrideDraft, setOverrideDraft] = useState<TrackOverrideDraft>({
+    track: 'DIGITAL',
+    reasonCode: 'HARDSHIP',
+    reasonText: '',
+  })
+  const [overrideError, setOverrideError] = useState('')
+  const [overrideBusy, setOverrideBusy] = useState(false)
+  const [pinClearError, setPinClearError] = useState('')
 
   const load = useCallback(
     async (silent = false) => {
@@ -127,6 +144,49 @@ export default function CaseDetail() {
     }
   }
 
+  async function submitOverride(e: FormEvent) {
+    e.preventDefault()
+    if (!id || !detail) return
+    setOverrideError('')
+    setOverrideBusy(true)
+    try {
+      const updated = await overrideCaseTrack(
+        id,
+        {
+          version: detail.version,
+          track: overrideDraft.track,
+          reason_code: overrideDraft.reasonCode,
+          reason_text: overrideDraft.reasonText.trim() || undefined,
+        },
+        language,
+      )
+      setDetail(updated)
+      setOverrideModal(false)
+      setOverrideDraft((prev) => ({ ...prev, reasonText: '' }))
+      setPinClearError('')
+    } catch (err) {
+      setOverrideError(formatErrorMessage(err, 'Could not override track.'))
+      await load(true)
+    } finally {
+      setOverrideBusy(false)
+    }
+  }
+
+  async function handleClearPin() {
+    if (!id || !detail) return
+    setPinClearError('')
+    setOverrideBusy(true)
+    try {
+      const updated = await clearCaseTrackOverride(id, detail.version, language)
+      setDetail(updated)
+    } catch (err) {
+      setPinClearError(formatErrorMessage(err, 'Could not clear track pin.'))
+      await load(true)
+    } finally {
+      setOverrideBusy(false)
+    }
+  }
+
   if (loading && !detail) {
     return (
       <div className="page">
@@ -156,6 +216,8 @@ export default function CaseDetail() {
   const canUnmask = !!me?.permissions.includes('O9')
   const isOpen = detail.status !== 'PAID' && detail.status !== 'CLOSED'
   const canClose = !!me?.permissions.includes('O51') && isOpen
+  const canOverrideTrack = !!me?.permissions.includes('O5') && isOpen
+  const canClearTrack = !!me?.permissions.includes('O50') && isOpen && !!detail.track_pinned_until
   const timelineItems =
     timelineFilter === 'ALL'
       ? detail.timeline
@@ -323,9 +385,22 @@ export default function CaseDetail() {
               <dd>{detail.allocation?.agent_name ?? 'Unassigned'}</dd>
               <dt>Pinned</dt>
               <dd>
-                {detail.track_pinned_until
-                  ? `Until ${formatIstDateTime(detail.track_pinned_until)}`
-                  : 'Not pinned'}
+                {detail.track_pinned_until ? (
+                  <div>
+                    <div>
+                      Pinned by {detail.track_pinned_by ?? 'manager'} until{' '}
+                      {formatIstDateTime(detail.track_pinned_until)}
+                    </div>
+                    {detail.track_pin_reason && (
+                      <div className="cell-sub">
+                        {detail.track_pin_reason}
+                        {detail.track_pin_text ? ` — ${detail.track_pin_text}` : ''}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  'Not pinned'
+                )}
               </dd>
               <dt>Open promise</dt>
               <dd>
@@ -336,6 +411,41 @@ export default function CaseDetail() {
               <dt>Open disputes</dt>
               <dd className="num">{detail.open_disputes.length}</dd>
             </dl>
+            {(canOverrideTrack || canClearTrack) && (
+              <div className="btn-row" style={{ marginTop: 12 }}>
+                {canOverrideTrack && (
+                  <button
+                    type="button"
+                    className="btn sm"
+                    onClick={() => {
+                      setOverrideError('')
+                      setOverrideDraft((prev) => ({
+                        ...prev,
+                        track: detail.track === 'FIELD' ? 'DIGITAL' : 'FIELD',
+                      }))
+                      setOverrideModal(true)
+                    }}
+                  >
+                    Override…
+                  </button>
+                )}
+                {canClearTrack && (
+                  <button
+                    type="button"
+                    className="btn sm"
+                    disabled={overrideBusy}
+                    onClick={() => void handleClearPin()}
+                  >
+                    Clear pin
+                  </button>
+                )}
+              </div>
+            )}
+            {pinClearError && (
+              <div role="alert" style={{ color: 'var(--bad)', marginTop: 8, fontSize: 12 }}>
+                {pinClearError}
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -352,6 +462,7 @@ export default function CaseDetail() {
             >
               <option value="ALL">All events</option>
               <option value="STATUS">Status</option>
+              <option value="TRACK">Track</option>
               <option value="PAYMENT">Payments</option>
               <option value="PROMISE">Promises</option>
               <option value="DISPUTE">Disputes</option>
@@ -486,6 +597,17 @@ export default function CaseDetail() {
           onNoteChange={setCloseNote}
           onSubmit={submitClose}
           onClose={() => setCloseModal(false)}
+        />
+      )}
+
+      {overrideModal && (
+        <TrackOverrideModal
+          draft={overrideDraft}
+          error={overrideError}
+          busy={overrideBusy}
+          onDraftChange={setOverrideDraft}
+          onSubmit={submitOverride}
+          onClose={() => setOverrideModal(false)}
         />
       )}
     </div>

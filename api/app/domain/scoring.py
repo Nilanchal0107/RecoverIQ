@@ -6,7 +6,7 @@ import json
 from uuid import UUID
 
 from ..core.errors import ApiError
-from . import classification, outbox
+from . import classification, outbox, routing
 
 SUPPORTED_LANGUAGES = ("en", "hi", "mr")
 
@@ -391,5 +391,13 @@ def score_case(
             "source": source,
             "trigger": trigger,
         },
+    )
+    routing.evaluate_track(
+        conn,
+        lender_id=lender_id,
+        case_id=case_id,
+        actor_id=actor_id,
+        actor_role=actor_role,
+        bump_version=False,
     )
     return score_row

@@ -114,7 +114,8 @@ def test_r21_ac5_reimporting_paid_or_closed_case_reopens_same_case(conn, client)
         assert reopened["paid_at"] is None
         assert reopened["closed_at"] is None
         assert reopened["reopened_at"] is not None
-        assert reopened["track"] == "UNROUTED"
+        assert reopened["track"] == "DIGITAL"
+        assert reopened["track_pinned_until"] is None
         assert reopened["dpd"] == 6
         assert reopened["asset_tag"] == "SMA_0"
         assert reopened["overdue_amount"] == expected_overdue
