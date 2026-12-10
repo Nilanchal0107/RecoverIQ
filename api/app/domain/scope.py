@@ -1,5 +1,6 @@
-"""The one place that decides which org units a user may see (R17-BR3, Permissions Matrix §4 "Query")."""
-from .security import Principal
+"""The one place that decides which org units, cases, and audit events a user may see (R17-BR3, R17-BR4)."""
+
+from .auth import Principal
 
 
 def visible_org_units(conn, p: Principal) -> list[dict]:
@@ -47,3 +48,13 @@ def case_in_scope(conn, p: Principal, branch_id) -> bool:
         unit = conn.execute("SELECT kind FROM org_unit WHERE id = %s", (p.org_unit_id,)).fetchone()
         return unit is not None and unit["kind"] == "REGION"
     return branch_id in managed_unit_ids(conn, p)
+
+
+def audit_scope_sql(conn, p: Principal) -> tuple[str, dict]:
+    """SQL predicate and bind parameters for `audit_event e` visibility (R17-BR4; Decision Log 2026-12-09)."""
+    if p.org_unit_id is None:
+        return "TRUE", {}
+    kind = conn.execute("SELECT kind FROM org_unit WHERE id = %s", (p.org_unit_id,)).fetchone()["kind"]
+    if kind == "REGION":
+        return "(e.region_id = %(unit)s OR (e.region_id IS NULL AND e.branch_id IS NULL))", {"unit": p.org_unit_id}
+    return "e.branch_id = %(unit)s", {"unit": p.org_unit_id}

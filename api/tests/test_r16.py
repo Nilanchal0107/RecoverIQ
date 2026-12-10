@@ -7,8 +7,10 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from app import crypto, main, pii
-from app.permissions import DEFAULT_RANKS
+from app import main
+from app.core import crypto
+from app.domain import pii
+from app.domain.permissions import DEFAULT_RANKS
 from app.seed import seed_lender
 from tests.conftest import PASSWORD, events, sign_in, token_for
 from tests.test_r17 import REQUESTS, add_user

@@ -3,10 +3,10 @@ Run: SEED_PASSWORD=... python -m app.seed [slug]. It logs in as MIGRATION_DATABA
 import os
 import sys
 
-from . import config
-from .db import connect
+from .core import config
+from .core.db import connect
+from .core.security import hasher
 from .migrate import run
-from .security import hasher
 
 REGIONS = {"North": ["Alpha", "Bravo"], "South": ["Charlie", "Delta"]}
 
