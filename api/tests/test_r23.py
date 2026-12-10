@@ -1,4 +1,4 @@
-"""R23 demo clock: AC3 API checks from Test Plan Â§2."""
+"""R23 demo clock: AC3 API checks from Test Plan §2."""
 
 from datetime import UTC, datetime, timedelta
 

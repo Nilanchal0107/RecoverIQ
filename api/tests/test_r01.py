@@ -1,7 +1,8 @@
-"""R01 Case Intake: TK-05 acceptance checks (Test Plan Â§2)."""
+"""R01 Case Intake: TK-05 acceptance checks (Test Plan §2)."""
 
 import csv
 import io
+import json
 
 from app.seed import seed_lender
 from tests.conftest import PASSWORD, sign_in
@@ -118,18 +119,8 @@ def test_r01_ac4_missing_headers_reject_file_and_bad_rows_are_listed(conn, clien
     conn.commit()
     headers = sign_in(client, lender["users"]["l1.north"][1])
 
-    csv_data = csv_bytes([make_row()], headers=HEADERS[:-1])
-
-# Debug: inspect the CSV being uploaded
-    print("GENERATED CSV:")
-    print(csv_data.decode("utf-8"))
-
+    csv_data = csv_bytes([make_row()], headers=[h for h in HEADERS if h != "phone"])
     missing = post_import(client, headers, csv_data)
-
-# Debug: inspect the API response
-    print("STATUS:", missing.status_code)
-    print("BODY:", missing.text)
-
     assert missing.status_code == 400
 
     rows = [
@@ -148,6 +139,23 @@ def test_r01_ac4_missing_headers_reject_file_and_bad_rows_are_listed(conn, clien
         {"row": 4, "error": "DUPLICATE_KEY_IN_FILE"},
     ]
     assert "not-a-phone" not in imported.text
+
+    # Optional bounce_count omitted (R01-BR3), and JSON per-row missing/null key rejects only that row (R01-BR8).
+    without_bounce = csv_bytes([make_row("LN-AC4-NOBOUNCE")], headers=[h for h in HEADERS if h != "bounce_count"])
+    assert post_import(client, headers, without_bounce).status_code == 202
+
+    json_rows = [
+        make_row("LN-AC4-JSON-OK"),
+        {k: v for k, v in make_row("LN-AC4-JSON-MISSING").items() if k != "phone"},
+        make_row(None),
+    ]
+    json_res = post_import(client, headers, json.dumps(json_rows).encode("utf-8"), filename="cases.json")
+    assert json_res.status_code == 202, json_res.text
+    assert json_res.json()["created_count"] == 1
+    assert json_res.json()["rejected"] == [
+        {"row": 2, "error": "INVALID_ROW"},
+        {"row": 3, "error": "INVALID_ROW"},
+    ]
 
 
 def test_r01_ac6_imported_rows_and_batch_are_synthetic(conn, client):
@@ -174,3 +182,13 @@ def test_r01_ac6_imported_rows_and_batch_are_synthetic(conn, client):
         "case_synthetic": True,
         "batch_synthetic": True,
     }
+
+
+def test_r01_ac6_import_succeeds_when_demo_mode_is_false(conn, client):
+    lender = seed_lender(conn, "r01-nondemo", PASSWORD)
+    conn.execute("UPDATE lender SET demo_mode=false,simulated_offset=NULL WHERE id=%s", (lender["lender"],))
+    conn.commit()
+    headers = sign_in(client, lender["users"]["l1.north"][1])
+    response = post_import(client, headers, csv_bytes([make_row("LN-AC6-NONDEMO")]))
+    assert response.status_code == 202, response.text
+    assert response.json()["created_count"] == 1

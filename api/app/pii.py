@@ -39,7 +39,8 @@ def how(field: str, rank: int | None) -> str:
     return POLICY[field].get(rank, HIDDEN) if rank is not None else HIDDEN
 
 
-def _plain(row: dict, column: str, lender_id) -> str | None:
+def plain(row: dict, column: str, lender_id) -> str | None:
+    """Decrypt one encrypted column from a borrower or loan_account row."""
     if row.get(f"{column}_enc") is None:
         return None
     return crypto.decrypt(row[f"{column}_enc"], row[f"{column}_key_id"], lender_id=lender_id, column=column)
@@ -63,18 +64,18 @@ def borrower_view(borrower: dict, loan: dict | None, rank: int | None) -> dict:
         if rule == HIDDEN:
             view[field] = None
         else:
-            plain = _plain(borrower, field, lender_id)
-            view[field] = plain if rule == FULL else mask(plain)
+            value = plain(borrower, field, lender_id)
+            view[field] = value if rule == FULL else mask(value)
 
     rule = how("address", rank)
     view["address"] = (
-        _plain(borrower, "address", lender_id) if rule == FULL else borrower["pincode"] if rule == PINCODE else None
+        plain(borrower, "address", lender_id) if rule == FULL else borrower["pincode"] if rule == PINCODE else None
     )
 
     if loan is not None:
         rule = how("loan_account_no", rank)
         view["loan_account_no"] = (
-            _plain(loan, "loan_account_no", lender_id) if rule == FULL
+            plain(loan, "loan_account_no", lender_id) if rule == FULL
             else mask_loan_account_no(loan["loan_account_last4"]) if rule == MASKED else None
         )
     return view
@@ -83,7 +84,7 @@ def borrower_view(borrower: dict, loan: dict | None, rank: int | None) -> dict:
 def unmask(borrower: dict, loan: dict, field: str) -> str | None:
     """The plain value of one O9 field. The caller checks the permission and scope, and audits it."""
     column = UNMASKABLE[field]
-    return _plain(loan if column == "loan_account_no" else borrower, column, borrower["lender_id"])
+    return plain(loan if column == "loan_account_no" else borrower, column, borrower["lender_id"])
 
 
 def _enc(value: str | None, lender_id, column: str) -> tuple[bytes | None, str | None]:

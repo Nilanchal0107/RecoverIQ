@@ -33,6 +33,7 @@ export default function Layout() {
   const can = (op: string) => !!me?.permissions.includes(op)
   const branches = tree?.regions.flatMap((r) => r.branches).length ?? 0
   const initials = me?.user.name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase() ?? ''
+  const outletMe = me?.lender ? { ...me, lender: { ...me.lender, simulated_now: simulatedNow } } : me
   return (
     <div className="shell">
       <aside className="side">
@@ -81,7 +82,7 @@ export default function Layout() {
             ? new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(new Date(simulatedNow))
             : 'following real time'} IST
         </div>}
-        <Outlet context={me} />
+        <Outlet context={outletMe} />
       </div>
     </div>
   )

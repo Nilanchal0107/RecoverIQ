@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { getImport, setSimulatedTime, uploadImport, type ImportResult, type Me } from '../api'
+import { setSimulatedTime, uploadImport, type ImportResult, type Me } from '../api'
 
 function localInputValue(value: string | null | undefined) {
   if (!value) return ''
@@ -43,9 +43,7 @@ export default function Imports() {
     setBatch(null)
     setBusy(true)
     try {
-      const accepted = await uploadImport(file, asOfDate)
-      const result: ImportResult = await getImport(accepted.id)
-      setBatch(result)
+      setBatch(await uploadImport(file, asOfDate))
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Import failed.')
     } finally {

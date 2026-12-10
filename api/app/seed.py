@@ -25,7 +25,7 @@ def seed_lender(conn, slug: str, password: str, *, with_exec: bool = True) -> di
     out = {"lender": lender, "regions": {}, "branches": {}, "users": {}}
 
     # The import template requires a portfolio_code. These are the two configured demo portfolios
-    # in Seed Data Spec Â§2; importing remains configuration-driven (R01-BR3, R22-BR1).
+    # in Seed Data Spec §2; importing remains configuration-driven (R01-BR3, R22-BR1).
     conn.execute(
         "INSERT INTO portfolio (lender_id, code, name, product) VALUES (%s, 'PL', 'Personal Loan', 'PL')",
         (lender,),

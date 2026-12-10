@@ -5,11 +5,10 @@ import hashlib
 import io
 import json
 import re
-from datetime import date, datetime, timezone
+from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any
 from uuid import UUID, uuid4
-from zoneinfo import ZoneInfo
 
 import psycopg
 from fastapi import APIRouter, Depends, File, Form, UploadFile
@@ -23,15 +22,14 @@ router = APIRouter(prefix="/api")
 
 REQUIRED = {
     "loan_account_no", "portfolio_code", "borrower_name", "phone", "pincode", "state",
-    "emi_amount", "overdue_principal", "overdue_interest", "oldest_unpaid_due_date","bounce_count"
+    "emi_amount", "overdue_principal", "overdue_interest", "oldest_unpaid_due_date",
 }
 OPTIONAL = {
     "email", "address", "city", "preferred_language", "penal_charges", "penal_reason",
-    "outstanding_total", "missed_emis",
+    "outstanding_total", "missed_emis", "bounce_count",
 }
 MAX_BYTES = 10 * 1024 * 1024
 MAX_ROWS = 50_000
-INDIA = ZoneInfo("Asia/Kolkata")
 
 
 def _error(status: int, code: str, message: str, *, field: str | None = None) -> ApiError:
@@ -69,14 +67,6 @@ def parse_rows(filename: str, raw: bytes) -> tuple[str, list[dict[str, Any]]]:
             raise _error(400, "VALIDATION_FAILED", "The JSON file is invalid.") from None
         if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
             raise _error(400, "VALIDATION_FAILED", "JSON must be an array of row objects.")
-        # JSON has no header row; validate the columns present in every row.
-        for index, row in enumerate(rows, 1):
-            missing = sorted(REQUIRED - row.keys())
-            if missing:
-                raise ApiError(400, "MISSING_HEADER", "The file is missing required columns.", errors=[
-                    {"field": name, "code": "MISSING_HEADER", "message": f"Required column is missing in row {index}."}
-                    for name in missing
-                ])
         fmt = "JSON"
     else:
         raise _error(400, "VALIDATION_FAILED", "Upload a CSV or JSON file.")
@@ -124,7 +114,7 @@ def _count(row: dict, key: str) -> int | None:
     return int(raw)
 
 
-def _validated(row: dict, batch_date: date) -> dict:
+def _validated(row: dict, batch_date: date, default_language: str) -> dict:
     account_no = crypto.normalise_loan_account_no(_text(row, "loan_account_no", required=True))
     phone = crypto.normalise_phone(_text(row, "phone", required=True))
     pincode = _text(row, "pincode", required=True)
@@ -134,7 +124,7 @@ def _validated(row: dict, batch_date: date) -> dict:
     as_of = batch_date
     if due > as_of:
         raise ValueError("oldest_unpaid_due_date cannot be after as_of_date")
-    language = _text(row, "preferred_language") or "en"
+    language = _text(row, "preferred_language") or default_language
     if language not in {"en", "hi", "mr"}:
         raise ValueError("preferred_language must be en, hi or mr")
     penal = _money(row, "penal_charges", default=0)
@@ -177,33 +167,47 @@ def _bucket(dpd: int) -> str:
     return "NPA"
 
 
-def _borrower_values(b: dict, row: dict) -> bool:
-    """Update the lender's matched borrower with latest supplied contact details; return changed."""
+def _borrower_values(b: dict, row: dict) -> list | None:
+    """Return updated borrower column values if any supplied contact details changed, else None."""
     changed = any(b[key] != row[value] for key, value in (
         ("name", "borrower_name"), ("pincode", "pincode"), ("state", "state"),
         ("city", "city"), ("preferred_language", "preferred_language"),
     ))
+    email_enc, email_key_id = b["email_enc"], b["email_key_id"]
+    address_enc, address_key_id = b["address_enc"], b["address_key_id"]
     for column, value in (("email", row["email"]), ("address", row["address"])):
-        current = pii._plain(b, column, b["lender_id"])
-        if value is not None and current != (value.strip().lower() if column == "email" else value.strip()):
-            enc, key_id = crypto.encrypt(value.strip().lower() if column == "email" else value.strip(),
-                                         lender_id=b["lender_id"], column=column)
-            b[f"{column}_enc"], b[f"{column}_key_id"] = enc, key_id
+        current = pii.plain(b, column, b["lender_id"])
+        norm = value.strip().lower() if (value is not None and column == "email") else (value.strip() if value is not None else None)
+        if norm is not None and current != norm:
+            enc, key_id = crypto.encrypt(norm, lender_id=b["lender_id"], column=column)
+            if column == "email":
+                email_enc, email_key_id = enc, key_id
+            else:
+                address_enc, address_key_id = enc, key_id
             changed = True
-    if changed:
-        b["name"] = row["borrower_name"]
-        b["pincode"] = row["pincode"]
-        b["state"] = row["state"]
-        b["city"] = row["city"]
-        b["preferred_language"] = row["preferred_language"]
-        conn_values = [b["name"], b["email_enc"], b["email_key_id"], b["address_enc"], b["address_key_id"],
-                       b["pincode"], b["city"], b["state"], b["preferred_language"], b["id"]]
-        b["_update_values"] = conn_values
-    return changed
+    if not changed:
+        return None
+    return [row["borrower_name"], email_enc, email_key_id, address_enc, address_key_id,
+            row["pincode"], row["city"], row["state"], row["preferred_language"], b["id"]]
 
 
-def _process_row(conn, *, lender_id: UUID, batch_id: UUID, row: dict, batch_date: date) -> str:
-    data = _validated(row, batch_date)
+def _insert_case(conn, *, lender_id: UUID, loan_account_id: UUID, borrower_id: UUID,
+                 portfolio_id: UUID, due_date: date, as_of_date: date, amount: int) -> None:
+    dpd = max(0, (as_of_date - due_date).days + 1)
+    case_id = uuid4()
+    holdout = int.from_bytes(hashlib.sha256(case_id.bytes).digest()[:4], "big") % 100 < 5
+    conn.execute(
+        """INSERT INTO collection_case
+           (id,lender_id,loan_account_id,borrower_id,portfolio_id,branch_id,status,dpd,asset_tag,
+            default_flag,track,track_since,overdue_amount,pending_amount,holdout,is_synthetic)
+           VALUES (%s,%s,%s,%s,%s,NULL,'OPEN',%s,%s,false,'UNROUTED',now(),%s,0,%s,true)""",
+        (case_id, lender_id, loan_account_id, borrower_id, portfolio_id, dpd, _bucket(dpd), amount, holdout),
+    )
+
+
+def _process_row(conn, *, lender_id: UUID, batch_id: UUID, row: dict, batch_date: date,
+                 default_language: str) -> str:
+    data = _validated(row, batch_date, default_language)
     portfolio = conn.execute(
         "SELECT id FROM portfolio WHERE lender_id = %s AND code = %s",
         (lender_id, data["portfolio_code"]),
@@ -222,12 +226,13 @@ def _process_row(conn, *, lender_id: UUID, batch_id: UUID, row: dict, batch_date
     else:
         if not borrower["is_synthetic"]:
             raise ValueError("REAL_DATA_CONFLICT")
-        borrower_changed = _borrower_values(borrower, data)
-        if borrower_changed:
+        borrower_update = _borrower_values(borrower, data)
+        borrower_changed = borrower_update is not None
+        if borrower_update is not None:
             conn.execute(
                 """UPDATE borrower SET name=%s,email_enc=%s,email_key_id=%s,address_enc=%s,address_key_id=%s,
                    pincode=%s,city=%s,state=%s,preferred_language=%s WHERE id=%s""",
-                borrower["_update_values"],
+                borrower_update,
             )
 
     account = pii.find_loan_account(conn, lender_id, data["account_no"])
@@ -245,15 +250,9 @@ def _process_row(conn, *, lender_id: UUID, batch_id: UUID, row: dict, batch_date
             bounce_count=data["bounce_count"], as_of_date=data["as_of_date"],
             last_import_batch_id=batch_id, is_synthetic=True,
         )
-        dpd = max(0, (data["as_of_date"] - data["due_date"]).days + 1)
-        case_id = uuid4()
-        holdout = int.from_bytes(hashlib.sha256(case_id.bytes).digest()[:4], "big") % 100 < 5
-        conn.execute(
-            """INSERT INTO collection_case
-               (id,lender_id,loan_account_id,borrower_id,portfolio_id,branch_id,status,dpd,asset_tag,
-                default_flag,track,track_since,overdue_amount,pending_amount,holdout,is_synthetic)
-               VALUES (%s,%s,%s,%s,%s,NULL,'OPEN',%s,%s,false,'UNROUTED',now(),%s,0,%s,true)""",
-            (case_id, lender_id, loan["id"], borrower["id"], portfolio["id"], dpd, _bucket(dpd), amount, holdout),
+        _insert_case(
+            conn, lender_id=lender_id, loan_account_id=loan["id"], borrower_id=borrower["id"],
+            portfolio_id=portfolio["id"], due_date=data["due_date"], as_of_date=data["as_of_date"], amount=amount,
         )
         return "created"
 
@@ -294,16 +293,9 @@ def _process_row(conn, *, lender_id: UUID, batch_id: UUID, row: dict, batch_date
             (borrower["id"], portfolio["id"], dpd, _bucket(dpd), amount, case["id"]),
         )
     else:
-        dpd = max(0, (data["as_of_date"] - data["due_date"]).days + 1)
-        case_id = uuid4()
-        holdout = int.from_bytes(hashlib.sha256(case_id.bytes).digest()[:4], "big") % 100 < 5
-        conn.execute(
-            """INSERT INTO collection_case
-               (id,lender_id,loan_account_id,borrower_id,portfolio_id,branch_id,status,dpd,asset_tag,
-                default_flag,track,track_since,overdue_amount,pending_amount,holdout,is_synthetic)
-               VALUES (%s,%s,%s,%s,%s,NULL,'OPEN',%s,%s,false,'UNROUTED',now(),%s,0,%s,true)""",
-            (case_id, lender_id, account["id"], borrower["id"], portfolio["id"], dpd,
-             _bucket(dpd), amount, holdout),
+        _insert_case(
+            conn, lender_id=lender_id, loan_account_id=account["id"], borrower_id=borrower["id"],
+            portfolio_id=portfolio["id"], due_date=data["due_date"], as_of_date=data["as_of_date"], amount=amount,
         )
     return "updated"
 
@@ -316,19 +308,27 @@ async def create_import(
     p: Principal = Depends(require("O26")),
     conn=Depends(get_db),
 ):
-    lender = conn.execute("SELECT demo_mode FROM lender WHERE id=%s", (p.lender_id,)).fetchone()
-    if not is_synthetic or not lender or not lender["demo_mode"]:
+    if not is_synthetic:
         raise ApiError(422, "RULE_BLOCKED", "Prototype imports must be synthetic.", rule_ids=["R01-BR9"])
+    lender = conn.execute(
+        """SELECT default_language,
+                  ((now() + CASE WHEN demo_mode THEN coalesce(simulated_offset, '0') ELSE interval '0' END)
+                   AT TIME ZONE 'Asia/Kolkata')::date AS sim_date
+           FROM lender WHERE id=%s""",
+        (p.lender_id,),
+    ).fetchone()
+    if not lender:
+        raise ApiError(404, "NOT_FOUND", "Lender not found.")
     raw = await file.read(MAX_BYTES + 1)
     fmt, rows = parse_rows(file.filename or "upload", raw)
-    upload_date = as_of_date or datetime.now(INDIA).date()
+    upload_date = as_of_date or lender["sim_date"]
     digest = hashlib.sha256(raw).hexdigest()
 
     # Normalize account keys before duplicate detection; all copies of a repeated key are rejected.
     keys: list[str | None] = []
     for row in rows:
         try:
-            keys.append(crypto.normalise_loan_account_no(str(row.get("loan_account_no", ""))))
+            keys.append(crypto.normalise_loan_account_no(_text(row, "loan_account_no") or ""))
         except ValueError:
             keys.append(None)
     key_counts: dict[str, int] = {}
@@ -354,7 +354,7 @@ async def create_import(
             # A savepoint isolates row-level database errors so other valid rows still import.
             conn.execute("SAVEPOINT import_row")
             result = _process_row(conn, lender_id=p.lender_id, batch_id=batch_id,
-                                  row=row, batch_date=upload_date)
+                                  row=row, batch_date=upload_date, default_language=lender["default_language"])
             conn.execute("RELEASE SAVEPOINT import_row")
             counts[result] += 1
         except (ValueError, KeyError, TypeError, psycopg.Error) as exc:

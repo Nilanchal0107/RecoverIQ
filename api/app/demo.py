@@ -1,5 +1,6 @@
+"""Demo controls, including scoped simulated time (R23-AC3, O44)."""
+
 from datetime import datetime, timezone
-from uuid import UUID
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict
