@@ -1,6 +1,10 @@
 """R21 Shared Case Record: TK-06 acceptance checks (Test Plan §2)."""
 
 from datetime import UTC, date, datetime, timedelta
+import json
+import threading
+import time
+import uuid
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -599,5 +603,88 @@ def test_r21_ac6_stale_version_returns_409_including_after_system_transition(con
         json={"version": closed.json()["version"], "close_reason": "SETTLED", "reason": "Stale after reimport"},
     )
     assert stale_after_reopen.status_code == 409 and stale_after_reopen.json()["code"] == "STALE_VERSION"
+
+
+def _read_sse_events(resp, count: int, *, on_connected=None) -> list[dict]:
+    events_out: list[dict] = []
+    current: dict = {}
+    for line in resp.iter_lines():
+        if line == ": connected":
+            if on_connected is not None:
+                on_connected.set()
+            continue
+        if line.startswith(": "):
+            continue
+        if line == "":
+            if current.get("data"):
+                events_out.append(current)
+                if len(events_out) >= count:
+                    break
+            current = {}
+        elif line.startswith("event: "):
+            current["event"] = line[7:]
+        elif line.startswith("id: "):
+            current["id"] = line[4:]
+        elif line.startswith("data: "):
+            current["data"] = json.loads(line[6:])
+    return events_out
+
+
+def test_r21_ac1_sse_streams_committed_case_changes_and_resumes_from_last_event_id(conn, admin, client):
+    lender, _agent_id, l1_headers, by_last4 = _setup_r21_cases(
+        conn, client, "r21-ac1", [("LN-SSE-1", "+919800000951")],
+    )
+    case = by_last4["SE-1"]
+    case_id = case["id"]
+
+    # Scope & existence checks run before streaming starts (O10, R17-BR3).
+    l2_bravo = sign_in(client, lender["users"]["l2.bravo"][1])
+    assert client.get(f"/api/cases/{case_id}/events", headers=l2_bravo).status_code == 403
+    assert client.get(f"/api/cases/{uuid.uuid4()}/events", headers=l1_headers).status_code == 404
+
+    connected = threading.Event()
+    received: list[dict] = []
+
+    def consume():
+        with client.stream("GET", f"/api/cases/{case_id}/events", headers=l1_headers) as resp:
+            assert resp.status_code == 200
+            received.extend(_read_sse_events(resp, 3, on_connected=connected))
+
+    t = threading.Thread(target=consume, daemon=True)
+    t.start()
+    assert connected.wait(timeout=5), "SSE stream did not connect in time"
+
+    # Commit a full confirmed payment in a separate connection and measure delivery latency (< 2 s, R21-BR7).
+    started = time.monotonic()
+    case_state.apply_confirmed_payment(
+        admin,
+        lender_id=lender["lender"],
+        case_id=case_id,
+        amount=250000,
+        source="WEBHOOK",
+        gateway_payment_id="pay_r21_ac1_sse",
+    )
+    admin.commit()
+    t.join(timeout=5)
+    elapsed = time.monotonic() - started
+    assert elapsed < 2.0, f"SSE delivery took {elapsed:.2f}s"
+    assert [item["event"] for item in received] == [
+        "case.status_changed",
+        "payment.confirmed",
+        "score.calculated",
+    ]
+    assert received[0]["data"]["payload"]["to"] == "PAID"
+    assert received[0]["id"] == received[0]["data"]["event_id"]
+
+    # Last-Event-ID resume delivers missed events after the first event without re-sending the first.
+    with client.stream(
+        "GET",
+        f"/api/cases/{case_id}/events",
+        headers={**l1_headers, "Last-Event-ID": received[0]["id"]},
+    ) as resp:
+        assert resp.status_code == 200
+        resumed = _read_sse_events(resp, 2)
+    assert [item["event"] for item in resumed] == ["payment.confirmed", "score.calculated"]
+
 
 

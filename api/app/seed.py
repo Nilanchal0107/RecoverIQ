@@ -7,6 +7,7 @@ from .core import config
 from .core.db import connect
 from .core.security import hasher
 from .domain.classification import ensure_default_rule
+from .domain.scoring import ensure_scorecard_model
 from .migrate import run
 
 REGIONS = {"North": ["Alpha", "Bravo"], "South": ["Charlie", "Delta"]}
@@ -33,6 +34,7 @@ def seed_lender(conn, slug: str, password: str, *, with_exec: bool = True) -> di
             (lender, code, name, product),
         ).fetchone()
         ensure_default_rule(conn, lender_id=lender, portfolio_id=portfolio["id"])
+        ensure_scorecard_model(conn, lender_id=lender, portfolio_id=portfolio["id"])
 
     def user(key, role, unit=None):
         email = f"{key}@{slug}.example"
