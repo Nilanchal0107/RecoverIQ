@@ -41,15 +41,44 @@ def make_token(user_id, lender_id, role: str, sid: str) -> str:
     return jwt.encode(claims, config.JWT_SECRET, algorithm="HS256")
 
 
+def make_agent_token(user_id, lender_id, role: str, device_id: str) -> str:
+    """A 15-minute agent access token bound to one registered device (R17-BR6)."""
+    claims = {
+        "sub": str(user_id),
+        "device_id": str(device_id),
+        "lender_id": str(lender_id) if lender_id else None,
+        "role": role,
+        "exp": int(time.time()) + config.ACCESS_TOKEN_SECONDS,
+    }
+    return jwt.encode(claims, config.JWT_SECRET, algorithm="HS256")
+
+
 def decode_token(token: str) -> tuple[UUID, UUID]:
     """Verify a bearer JWT and return (user_id, session_id)."""
+    user_id, sid, device_id = decode_any_token(token)
+    if sid is None or device_id is not None:
+        raise ApiError(401, "UNAUTHENTICATED", "Sign in to continue.")
+    return user_id, sid
+
+
+def decode_any_token(token: str) -> tuple[UUID, UUID | None, UUID | None]:
+    """Verify a web (`sid`) or agent device (`device_id`) JWT and return `(user_id, sid, device_id)`."""
     try:
         claims = jwt.decode(
             token,
             config.JWT_SECRET,
             algorithms=["HS256"],
-            options={"require": ["exp", "sub", "sid"]},
+            options={"require": ["exp", "sub"]},
         )
-        return UUID(claims["sub"]), UUID(claims["sid"])
+        user_id = UUID(claims["sub"])
+        has_device_id = "device_id" in claims
+        has_session_id = "sid" in claims
+        if has_device_id == has_session_id:
+            raise ValueError("Token must carry exactly one of sid or device_id")
+        if has_device_id:
+            return user_id, None, UUID(claims["device_id"])
+        if not claims.get("sid"):
+            raise ValueError("Missing sid")
+        return user_id, UUID(claims["sid"]), None
     except (jwt.PyJWTError, ValueError, TypeError):
         raise ApiError(401, "UNAUTHENTICATED", "Sign in to continue.") from None

@@ -6,7 +6,7 @@ from ..core import config
 from ..core.errors import ApiError
 from ..core.masking import mask_email
 from ..core.security import make_token, verify_password
-from . import audit, sessions
+from . import agent_auth_service, audit, sessions
 from .auth import Principal, principal_of
 from .permissions import roles_managed
 from .scope import visible_org_units
@@ -87,14 +87,22 @@ def refresh_session(conn, *, refresh_token: str) -> dict:
     # A refresh changes only the session token. R15-BR1 does not list it, so it is not audited.
     rotated = sessions.rotate(conn, refresh_token)
     if rotated is None:
-        raise ApiError(401, "UNAUTHENTICATED", "Sign in to continue.")
+        return agent_auth_service.rotate_device_refresh(conn, refresh_token=refresh_token)
     user, sid, new_refresh_token = rotated
     return _tokens_payload(user, sid, new_refresh_token)
 
 
 def logout_session(conn, p: Principal) -> None:
-    sessions.revoke(conn, p.session_id, "LOGOUT")
+    if p.device_id:
+        agent_auth_service.revoke_device(conn, device_id=p.device_id, reason="LOGOUT")
+    else:
+        sessions.revoke(conn, p.session_id, "LOGOUT")
     if p.lender_id:
+        payload = {"user_id": p.user_id}
+        if p.session_id:
+            payload["session_id"] = p.session_id
+        if p.device_id:
+            payload["device_id"] = p.device_id
         audit.record(
             conn,
             lender_id=p.lender_id,
@@ -103,7 +111,8 @@ def logout_session(conn, p: Principal) -> None:
             action="LOGOUT",
             entity="app_user",
             entity_id=p.user_id,
-            payload={"user_id": p.user_id, "session_id": p.session_id},
+            payload=payload,
+            device_id=p.device_id,
             org_unit_id=p.org_unit_id,
         )
 

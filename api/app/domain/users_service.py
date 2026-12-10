@@ -233,8 +233,12 @@ def update_user(conn, p: Principal, user_id: UUID, *, changes: dict) -> dict:
         new["state"] = "DEACTIVATED"
         # Sign the user out everywhere at once (Permissions Matrix §4, Sessions).
         sessions.revoke_all(conn, target["id"], "DEACTIVATED")
-        # shortcut: R4-BR11 (an agent's cases return to unassigned) waits for allocations (TK-11), and the
-        # device revoke (E32) waits for the agent app (TK-13). TK-02 does not create agents.
+        conn.execute(
+            "UPDATE agent_device SET revoked_at = now(), revoke_reason = 'DEACTIVATED' "
+            "WHERE user_id = %s AND revoked_at IS NULL",
+            (target["id"],),
+        )
+        # R4-BR11 (an agent's cases return to unassigned) waits for allocations (TK-11).
     try:
         conn.execute(
             "UPDATE app_user SET name = %s, email = %s, phone = %s, org_unit_id = %s, state = %s WHERE id = %s",

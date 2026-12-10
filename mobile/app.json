@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "RecoverIQ",
+    "slug": "recoveriq-agent",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "android": {
+      "package": "in.recoveriq.agent",
+      "versionCode": 1,
+      "permissions": []
+    },
+    "extra": {}
+  }
+}

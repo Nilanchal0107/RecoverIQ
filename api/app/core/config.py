@@ -19,7 +19,7 @@ MIGRATION_DATABASE_URL = os.environ.get("MIGRATION_DATABASE_URL") or DATABASE_UR
 JWT_SECRET = os.environ.get("JWT_SECRET", "")
 # Allowed browser origins: Vercel web origin on the VM, localhost in local dev (CR-09, AD-16, API Contracts §1).
 CORS_ALLOWED_ORIGINS = parse_origins(os.environ.get("CORS_ALLOWED_ORIGINS") or "http://localhost:5173")
-ACCESS_TOKEN_SECONDS = 15 * 60  # R17-BR6: web access token, 15 minutes
+ACCESS_TOKEN_SECONDS = 15 * 60  # R17-BR6: web and agent access tokens, 15 minutes
 REFRESH_SESSION_SECONDS = 12 * 60 * 60  # R17-BR6: web refresh, 12 hours from sign-in
 MIGRATIONS_DIR = os.environ.get(
     "MIGRATIONS_DIR",
