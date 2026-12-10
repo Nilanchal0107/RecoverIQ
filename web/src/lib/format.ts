@@ -41,3 +41,15 @@ export function istLocalInputToIso(localInput: string): string {
 export function istDayBoundary(dateInput: string, endOfDay: boolean): string {
   return dateInput ? `${dateInput}T${endOfDay ? '23:59:59' : '00:00:00'}+05:30` : ''
 }
+
+export function formatInrFromPaise(paise: number | null | undefined): string {
+  if (paise === null || paise === undefined) return '—'
+  const rupees = paise / 100
+  const hasDecimals = paise % 100 !== 0
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    minimumFractionDigits: hasDecimals ? 2 : 0,
+    maximumFractionDigits: hasDecimals ? 2 : 0,
+  }).format(rupees)
+}

@@ -9,7 +9,7 @@ import psycopg
 
 from ..core import crypto
 from ..core.errors import ApiError
-from . import audit, case_state, classification, pii
+from . import audit, case_state, classification, outbox, pii, scoring
 from .auth import Principal
 from .imports_parser import normalize_account_keys, parse_rows, validate_row
 
@@ -112,31 +112,47 @@ def _insert_case(
     )
     case_id = uuid4()
     holdout = int.from_bytes(hashlib.sha256(case_id.bytes).digest()[:4], "big") % 100 < 5
-    if amount <= 0:
-        conn.execute(
-            """
-            INSERT INTO collection_case
-               (id, lender_id, loan_account_id, borrower_id, portfolio_id, branch_id, status, close_reason,
-                dpd, asset_tag, default_flag, default_rule_version_id, track, track_since, overdue_amount,
-                pending_amount, holdout, opened_at, closed_at, is_synthetic)
-            VALUES (%s, %s, %s, %s, %s, NULL, 'CLOSED', 'CURED_PER_LENDER_FILE', %s, %s, false, %s,
-                    'UNROUTED', %s, 0, 0, %s, %s, %s, true)
-            """,
-            (case_id, lender_id, loan_account_id, borrower_id, portfolio_id, dpd, asset_tag,
-             rule["id"], now, holdout, now, now),
-        )
-        return "closed"
+    cured_at_intake = amount <= 0
     conn.execute(
         """
         INSERT INTO collection_case
-           (id, lender_id, loan_account_id, borrower_id, portfolio_id, branch_id, status, dpd, asset_tag,
-            default_flag, default_rule_version_id, track, track_since, overdue_amount, pending_amount,
-            holdout, opened_at, is_synthetic)
-        VALUES (%s, %s, %s, %s, %s, NULL, 'OPEN', %s, %s, %s, %s, 'UNROUTED', %s, %s, 0, %s, %s, true)
+           (id, lender_id, loan_account_id, borrower_id, portfolio_id, branch_id, status, close_reason,
+            dpd, asset_tag, default_flag, default_rule_version_id, track, track_since, overdue_amount,
+            pending_amount, holdout, opened_at, closed_at, is_synthetic)
+        VALUES (%s, %s, %s, %s, %s, NULL, %s, %s, %s, %s, %s, %s, 'UNROUTED', %s, %s, 0, %s, %s, %s, true)
         """,
-        (case_id, lender_id, loan_account_id, borrower_id, portfolio_id, dpd, asset_tag,
-         default_flag, rule["id"], now, amount, holdout, now),
+        (
+            case_id,
+            lender_id,
+            loan_account_id,
+            borrower_id,
+            portfolio_id,
+            "CLOSED" if cured_at_intake else "OPEN",
+            "CURED_PER_LENDER_FILE" if cured_at_intake else None,
+            dpd,
+            asset_tag,
+            False if cured_at_intake else default_flag,
+            rule["id"],
+            now,
+            0 if cured_at_intake else amount,
+            holdout,
+            now,
+            now if cured_at_intake else None,
+        ),
     )
+    outbox.emit(
+        conn,
+        lender_id=lender_id,
+        event_type="case.created",
+        entity="collection_case",
+        entity_id=case_id,
+        case_id=case_id,
+        case_version=1,
+        payload={"bucket": asset_tag, "dpd": dpd},
+    )
+    if cured_at_intake:
+        return "closed"
+    scoring.score_case(conn, lender_id=lender_id, case_id=case_id, trigger="INTAKE")
     return "created"
 
 
@@ -346,6 +362,7 @@ def _sync_existing_case(
             classification.record_default_flag_change(
                 conn, lender_id=lender_id, case=case, new_flag=default_flag, rule=rule, new_version=reopened["version"],
             )
+            scoring.score_case(conn, lender_id=lender_id, case_id=case["id"], trigger="INTAKE")
         else:
             conn.execute(
                 """
@@ -392,6 +409,7 @@ def _sync_existing_case(
                 conn, lender_id=lender_id, case=case, new_flag=False, rule=rule, new_version=updated_case["version"],
             )
             case_state.open_cure_held_escalation(conn, case=case)
+            scoring.score_case(conn, lender_id=lender_id, case_id=case["id"], trigger="INTAKE")
             return "updated"
         cured = case_state.transition_case(
             conn,
@@ -435,6 +453,7 @@ def _sync_existing_case(
                 "is_synthetic": True,
             },
         )
+        scoring.score_case(conn, lender_id=lender_id, case_id=case["id"], trigger="PAYMENT_CONFIRMED")
         return "updated"
 
     flag_changed = default_flag != case["default_flag"]
@@ -452,6 +471,7 @@ def _sync_existing_case(
     classification.record_default_flag_change(
         conn, lender_id=lender_id, case=case, new_flag=default_flag, rule=rule, new_version=updated_case["version"],
     )
+    scoring.score_case(conn, lender_id=lender_id, case_id=case["id"], trigger="INTAKE")
     return "updated"
 
 

@@ -6,7 +6,7 @@ import json
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from . import audit
+from . import audit, outbox
 from ..core.errors import ApiError
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -156,7 +156,7 @@ def record_default_flag_change(
     """Write CASE_DEFAULT_FLAG_CHANGED audit event when a case's default_flag changes (R18-BR4)."""
     if new_flag == case["default_flag"]:
         return
-    audit.record(
+    seq = audit.record(
         conn,
         lender_id=lender_id,
         actor_id=SYSTEM_ACTOR_ID,
@@ -173,6 +173,20 @@ def record_default_flag_change(
             "version": new_version,
         },
         org_unit_id=case["branch_id"],
+    )
+    outbox.emit(
+        conn,
+        lender_id=lender_id,
+        event_type="case.default_flag_changed",
+        entity="collection_case",
+        entity_id=case["id"],
+        case_id=case["id"],
+        case_version=new_version,
+        audit_seq=seq,
+        payload={
+            "rule_version": rule["version"],
+            "default_flag": new_flag,
+        },
     )
 
 
@@ -236,7 +250,7 @@ def age_open_cases(conn, *, lender_id: UUID, as_of_date: date | None = None) -> 
             """,
             (new_dpd, new_tag, new_flag, target_rule_id, row["id"], lender_id),
         ).fetchone()
-        audit.record(
+        seq = audit.record(
             conn,
             lender_id=lender_id,
             actor_id=SYSTEM_ACTOR_ID,
@@ -255,9 +269,24 @@ def age_open_cases(conn, *, lender_id: UUID, as_of_date: date | None = None) -> 
             },
             org_unit_id=row["branch_id"],
         )
+        if new_tag != row["asset_tag"]:
+            outbox.emit(
+                conn,
+                lender_id=lender_id,
+                event_type="case.asset_tag_changed",
+                entity="collection_case",
+                entity_id=row["id"],
+                case_id=row["id"],
+                case_version=updated["version"],
+                audit_seq=seq,
+                payload={"from": row["asset_tag"], "to": new_tag},
+            )
         record_default_flag_change(
             conn, lender_id=lender_id, case=row, new_flag=new_flag, rule=rule, new_version=updated["version"],
         )
+        from . import scoring
+
+        scoring.score_case(conn, lender_id=lender_id, case_id=row["id"], trigger="NIGHTLY_AGEING")
         changed += 1
     return changed
 

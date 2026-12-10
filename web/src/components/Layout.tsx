@@ -14,7 +14,6 @@ import {
   Upload,
   Users as UsersIcon,
 } from 'lucide-react'
-import { CASES } from '../data/mock'
 import { getMe, getOrgUnits, getToken, signOut, type Me, type OrgTree } from '../api'
 import { formatIstDateTime } from '../lib/format'
 import FirstExec from '../pages/FirstExec'
@@ -78,7 +77,6 @@ export default function Layout() {
           <NavLink to="/queue">
             <ClipboardList size={16} />
             Case queue
-            <span className="count num">{CASES.length}</span>
           </NavLink>
           <NavLink to="/field">
             <MapPinned size={16} />

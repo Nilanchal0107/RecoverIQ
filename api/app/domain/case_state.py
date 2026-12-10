@@ -7,7 +7,7 @@ from uuid import UUID
 import psycopg
 
 from ..core.errors import ApiError
-from . import audit, classification
+from . import audit, classification, outbox, scoring
 
 SYSTEM_ACTOR_ID = classification.SYSTEM_ACTOR_ID
 OPEN_STATUSES = frozenset({"OPEN", "IN_PROGRESS", "PTP", "DISPUTED"})
@@ -263,7 +263,7 @@ def transition_case(
     }
     if updated["close_reason"]:
         payload["close_reason"] = updated["close_reason"]
-    audit.record(
+    seq = audit.record(
         conn,
         lender_id=case["lender_id"],
         actor_id=actor_id,
@@ -275,7 +275,79 @@ def transition_case(
         payload=payload,
         org_unit_id=case["branch_id"],
     )
+    outbox.emit(
+        conn,
+        lender_id=case["lender_id"],
+        event_type="case.reopened" if cause == "REIMPORT_OVERDUE" else "case.status_changed",
+        entity="collection_case",
+        entity_id=case_id,
+        case_id=case_id,
+        case_version=updated["version"],
+        actor_id=actor_id,
+        actor_role=actor_role,
+        audit_seq=seq,
+        payload={
+            "from": case["status"],
+            "to": updated["status"],
+            "cause": cause,
+            **({"close_reason": updated["close_reason"]} if updated["close_reason"] else {}),
+        },
+    )
+    promise_trigger = {
+        "PROMISE_RECORDED": "PROMISE_CREATED",
+        "PROMISE_KEPT": "PROMISE_KEPT",
+        "PROMISE_BROKEN": "PROMISE_BROKEN",
+    }.get(cause)
+    if promise_trigger is not None:
+        score_row = scoring.score_case(
+            conn,
+            lender_id=case["lender_id"],
+            case_id=case_id,
+            trigger=promise_trigger,
+            actor_id=actor_id,
+            actor_role=actor_role,
+        )
+        updated["latest_score_id"] = score_row["id"]
+        updated["latest_score_value"] = score_row["value"]
     return updated
+
+
+def _emit_and_score_payment(
+    conn,
+    *,
+    lender_id: UUID,
+    case_id: UUID,
+    payment: dict,
+    updated_case: dict,
+    audit_seq: int,
+    effective_amount: int,
+    source: str,
+    partial: bool,
+    post_terminal: bool = False,
+) -> dict:
+    """Emit `payment.confirmed` and rescore the case in the same transaction (R02-BR6, R21-BR7)."""
+    payload = {"amount": effective_amount, "source": source, "partial": partial}
+    if post_terminal:
+        payload["post_terminal"] = True
+    else:
+        payload["remaining_overdue"] = updated_case["overdue_amount"]
+    outbox.emit(
+        conn,
+        lender_id=lender_id,
+        event_type="payment.confirmed",
+        entity="payment",
+        entity_id=payment["id"],
+        case_id=case_id,
+        case_version=updated_case["version"],
+        audit_seq=audit_seq,
+        payload=payload,
+    )
+    score_row = scoring.score_case(
+        conn, lender_id=lender_id, case_id=case_id, trigger="PAYMENT_CONFIRMED",
+    )
+    updated_case["latest_score_id"] = score_row["id"]
+    updated_case["latest_score_value"] = score_row["value"]
+    return {"payment": payment, "case": updated_case}
 
 
 def apply_confirmed_payment(
@@ -374,7 +446,7 @@ def apply_confirmed_payment(
             "UPDATE collection_case SET pending_amount = %s, version = version + 1 WHERE id = %s AND lender_id = %s RETURNING *",
             (new_pending, case_id, lender_id),
         ).fetchone()
-        audit.record(
+        seq = audit.record(
             conn,
             lender_id=lender_id,
             actor_id=SYSTEM_ACTOR_ID,
@@ -395,7 +467,18 @@ def apply_confirmed_payment(
             },
             org_unit_id=case["branch_id"],
         )
-        return {"payment": payment, "case": updated}
+        return _emit_and_score_payment(
+            conn,
+            lender_id=lender_id,
+            case_id=case_id,
+            payment=payment,
+            updated_case=updated,
+            audit_seq=seq,
+            effective_amount=effective_amount,
+            source=source,
+            partial=False,
+            post_terminal=True,
+        )
 
     new_overdue = max(0, case["overdue_amount"] - effective_amount)
     overpaid = effective_amount > case["overdue_amount"]
@@ -439,7 +522,7 @@ def apply_confirmed_payment(
             conn, lender_id=lender_id, case=case, new_flag=new_flag, rule=rule, new_version=updated_case["version"],
         )
 
-    audit.record(
+    seq = audit.record(
         conn,
         lender_id=lender_id,
         actor_id=SYSTEM_ACTOR_ID,
@@ -460,7 +543,17 @@ def apply_confirmed_payment(
         },
         org_unit_id=case["branch_id"],
     )
-    return {"payment": payment, "case": updated_case}
+    return _emit_and_score_payment(
+        conn,
+        lender_id=lender_id,
+        case_id=case_id,
+        payment=payment,
+        updated_case=updated_case,
+        audit_seq=seq,
+        effective_amount=effective_amount,
+        source=source,
+        partial=new_overdue > 0,
+    )
 
 
 def open_cure_held_escalation(conn, *, case: dict) -> dict:

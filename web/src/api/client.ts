@@ -58,6 +58,7 @@ export async function send(path: string, init: RequestInit, retry = true): Promi
     ...init,
     headers: {
       ...(!isForm && { 'Content-Type': 'application/json' }),
+      ...(init.headers as Record<string, string> | undefined),
       ...(token && { Authorization: `Bearer ${token}` }),
     },
   })
