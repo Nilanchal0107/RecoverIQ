@@ -25,6 +25,16 @@ RAW = {
 
 def make_case(conn, lender_id, branch_id, *, phone=RAW["phone"], number=RAW["loan_account_no"]) -> dict:
     """A synthetic portfolio, borrower, loan account and case. The case import (TK-05) does this later."""
+    uploader_id = conn.execute(
+        "SELECT id FROM app_user WHERE lender_id=%s LIMIT 1", (lender_id,)
+    ).fetchone()["id"]
+    batch_id = conn.execute(
+        """INSERT INTO import_batch
+           (lender_id,uploaded_by,source,file_name,file_sha256,format,as_of_date,state,is_synthetic)
+           VALUES (%s,%s,'FILE','fixture.csv','test-fixture','CSV',DATE '2026-12-01','COMPLETED',true)
+           RETURNING id""",
+        (lender_id, uploader_id),
+    ).fetchone()["id"]
     portfolio = conn.execute(
         "INSERT INTO portfolio (lender_id, code, name, product) VALUES (%s, %s, 'Personal loans (synthetic)', 'PL')"
         " RETURNING id", (lender_id, f"PL-{uuid.uuid4().hex[:6]}"),
@@ -36,7 +46,7 @@ def make_case(conn, lender_id, branch_id, *, phone=RAW["phone"], number=RAW["loa
     loan = pii.insert_loan_account(
         conn, lender_id=lender_id, portfolio_id=portfolio, borrower_id=borrower["id"], loan_account_no=number,
         emi_amount=500000, overdue_principal=900000, overdue_interest=100000, oldest_unpaid_due_date=date(2026, 10, 5),
-        as_of_date=date(2026, 12, 1), last_import_batch_id=uuid.uuid4(), is_synthetic=True,
+        as_of_date=date(2026, 12, 1), last_import_batch_id=batch_id, is_synthetic=True,
     )
     case = conn.execute(
         """
@@ -105,7 +115,11 @@ def test_r16_ac1_no_response_of_any_route_carries_raw_personal_data(conn, client
     for role, user_id in users.items():
         headers = token_for(conn, user_id)
         for op, (method, path, body) in requests.items():
-            r = client.request(method, path, headers=headers, json=body)
+            if op == "O26":
+                r = client.post(path, headers=headers, files={"file": ("bad.csv", b"bad", "text/csv")},
+                                data={"is_synthetic": "true"})
+            else:
+                r = client.request(method, path, headers=headers, json=body)
             assert raw_values_in(r.text) == [], (role, op)
 
 
@@ -270,11 +284,18 @@ def test_r16_ac3_a_row_cannot_point_to_a_row_of_another_lender(conn):
     a = seed_lender(conn, "alpha", PASSWORD)
     b = seed_lender(conn, "beta", PASSWORD)
     made = make_case(conn, a["lender"], a["branches"]["Alpha"])
+    foreign_batch = conn.execute(
+        """INSERT INTO import_batch
+           (lender_id,uploaded_by,source,file_name,file_sha256,format,as_of_date,state,is_synthetic)
+           VALUES (%s,%s,'FILE','fixture.csv','test-fixture','CSV',DATE '2026-12-01','COMPLETED',true)
+           RETURNING id""",
+        (b["lender"], b["users"]["exec"][0]),
+    ).fetchone()["id"]
     with pytest.raises(psycopg.errors.ForeignKeyViolation):
         pii.insert_loan_account(
             conn, lender_id=b["lender"], portfolio_id=made["case"]["portfolio_id"], borrower_id=made["borrower"]["id"],
             loan_account_no="LN77", emi_amount=1, overdue_principal=0, overdue_interest=0,
-            oldest_unpaid_due_date=date(2026, 1, 1), as_of_date=date(2026, 1, 1), last_import_batch_id=uuid.uuid4(),
+            oldest_unpaid_due_date=date(2026, 1, 1), as_of_date=date(2026, 1, 1), last_import_batch_id=foreign_batch,
             is_synthetic=True,
         )
     conn.rollback()
