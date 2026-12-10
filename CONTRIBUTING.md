@@ -38,7 +38,9 @@ Run the web app against it with `VITE_API_BASE_URL=http://localhost:8000` (the d
 
 ```
 cd api && python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
-MIGRATION_DATABASE_URL=postgresql://postgres:<POSTGRES_PASSWORD>@localhost:<db port>/postgres .venv/bin/python -m pytest
+MIGRATION_DATABASE_URL=postgresql://postgres:<POSTGRES_PASSWORD>@localhost:<db port>/postgres \
+  DATABASE_URL=postgresql://postgres:<POSTGRES_PASSWORD>@localhost:<db port>/postgres \
+  .venv/bin/python -m pytest
 ```
 
 The tests use the owner login to make a new database for each test. The API under test logs in as a restricted test login, as in production.
