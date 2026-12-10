@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from . import audit, audit_routes, config, errors, sessions, users
+from . import agent_auth
 from .db import connect, get_db
 from .errors import ApiError
 from .masking import mask_email
@@ -55,6 +56,7 @@ def create_app(cors_origins: list[str] | None = None) -> FastAPI:
     )
     application.include_router(router)
     application.include_router(users.router)
+    application.include_router(agent_auth.router)
     application.include_router(audit_routes.router)
     return application
 
@@ -120,18 +122,30 @@ def refresh(body: Refresh, conn=Depends(get_db)):
     # A refresh changes only the session token. R15-BR1 does not list it, so it is not audited.
     rotated = sessions.rotate(conn, body.refresh_token)
     if rotated is None:
-        raise ApiError(401, "UNAUTHENTICATED", "Sign in to continue.")
+        return agent_auth.rotate_device_refresh(body.refresh_token, conn)
     u, sid, refresh_token = rotated
     return _tokens(u, sid, refresh_token)
 
 
 @router.post("/api/auth/logout", operation_id="O46", status_code=204)  # W01
 def logout(p: Principal = Depends(require("O46")), conn=Depends(get_db)):
-    sessions.revoke(conn, p.session_id, "LOGOUT")
+    if p.device_id:
+        conn.execute(
+            "UPDATE agent_device SET revoked_at = now(), revoke_reason = 'LOGOUT' "
+            "WHERE id = %s AND revoked_at IS NULL",
+            (p.device_id,),
+        )
+    else:
+        sessions.revoke(conn, p.session_id, "LOGOUT")
     if p.lender_id:
+        payload = {"user_id": p.user_id}
+        if p.session_id:
+            payload["session_id"] = p.session_id
+        if p.device_id:
+            payload["device_id"] = p.device_id
         audit.record(
             conn, lender_id=p.lender_id, actor_id=p.user_id, actor_role=p.role, action="LOGOUT",
-            entity="app_user", entity_id=p.user_id, payload={"user_id": p.user_id, "session_id": p.session_id},
+            entity="app_user", entity_id=p.user_id, payload=payload, device_id=p.device_id,
             org_unit_id=p.org_unit_id,
         )
     return Response(status_code=204)

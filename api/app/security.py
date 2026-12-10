@@ -36,6 +36,7 @@ class Principal:
     permissions: frozenset[str] = field(default_factory=frozenset)
     ranks: dict[str, int] = field(default_factory=dict)
     session_id: UUID | None = None
+    device_id: UUID | None = None
 
 
 def verify_password(password: str, password_hash: str | None) -> bool:
@@ -62,6 +63,18 @@ def make_token(user_id, lender_id, role: str, sid: str) -> str:
     return jwt.encode(claims, config.JWT_SECRET, algorithm="HS256")
 
 
+def make_agent_token(user_id, lender_id, role: str, device_id: str) -> str:
+    """A 15-minute agent access token bound to one registered device (R17-BR6)."""
+    claims = {
+        "sub": str(user_id),
+        "device_id": str(device_id),
+        "lender_id": str(lender_id) if lender_id else None,
+        "role": role,
+        "exp": int(time.time()) + config.ACCESS_TOKEN_SECONDS,
+    }
+    return jwt.encode(claims, config.JWT_SECRET, algorithm="HS256")
+
+
 def principal_of(conn, user: dict) -> Principal:
     ranks = role_ranks(conn, user["lender_id"])
     rank = ranks.get(user["role"])
@@ -74,6 +87,7 @@ def principal_of(conn, user: dict) -> Principal:
         permissions=permissions_of(user["role"], rank),
         ranks=ranks,
         session_id=user.get("sid"),
+        device_id=user.get("device_id"),
     )
 
 
@@ -84,10 +98,39 @@ def current_principal(
         raise ApiError(401, "UNAUTHENTICATED", "Sign in to continue.")
     try:
         claims = jwt.decode(
-            authorization[7:], config.JWT_SECRET, algorithms=["HS256"], options={"require": ["exp", "sub", "sid"]}
+            authorization[7:],
+            config.JWT_SECRET,
+            algorithms=["HS256"],
+            options={"require": ["exp", "sub"]},
         )
-        user_id, sid = UUID(claims["sub"]), UUID(claims["sid"])
+        user_id = UUID(claims["sub"])
     except (jwt.PyJWTError, ValueError, TypeError):
+        raise ApiError(401, "UNAUTHENTICATED", "Sign in to continue.") from None
+    has_device_id = "device_id" in claims
+    has_session_id = "sid" in claims
+    if has_device_id == has_session_id:
+        raise ApiError(401, "UNAUTHENTICATED", "Sign in to continue.")
+    if has_device_id:
+        try:
+            device_id = UUID(claims["device_id"])
+        except (ValueError, TypeError):
+            raise ApiError(401, "UNAUTHENTICATED", "Sign in to continue.") from None
+        user = conn.execute(
+            """
+            SELECT u.*, d.id AS device_id FROM app_user u JOIN agent_device d ON d.user_id = u.id
+            WHERE u.id = %s AND d.id = %s AND u.state = 'ACTIVE' AND u.role = 'AGENT'
+              AND d.revoked_at IS NULL AND d.expires_at > now()
+            """,
+            (user_id, device_id),
+        ).fetchone()
+        if not user:
+            raise ApiError(401, "DEVICE_REVOKED", "This device session is no longer valid.")
+        return principal_of(conn, user)
+    if not claims.get("sid"):
+        raise ApiError(401, "UNAUTHENTICATED", "Sign in to continue.")
+    try:
+        sid = UUID(claims["sid"])
+    except (ValueError, TypeError):
         raise ApiError(401, "UNAUTHENTICATED", "Sign in to continue.") from None
     user = conn.execute(
         """

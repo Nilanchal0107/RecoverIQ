@@ -4,7 +4,7 @@ import uuid
 import pytest
 from fastapi.routing import APIRoute
 
-from app import main
+from app import agent_auth, main
 from app.permissions import DEFAULT_RANKS, NON_USER_OPERATIONS, RANK_PERMISSIONS, permissions_of
 from app.seed import seed_lender
 from tests import matrix_doc
@@ -349,3 +349,37 @@ def test_r17_br6_logout_ends_the_session_at_once(conn, client):
     assert client.post("/api/auth/logout", headers=headers).status_code == 204
     assert client.get("/api/me", headers=headers).status_code == 401
     assert client.post("/api/auth/refresh", json={"refresh_token": pair["refresh_token"]}).status_code == 401
+
+
+def test_tk13_agent_otp_register_second_device_revokes_first(conn, client, monkeypatch):
+    lender = seed_lender(conn, "mobile", PASSWORD)
+    branch = conn.execute(
+        "SELECT id FROM org_unit WHERE lender_id = %s AND kind = 'BRANCH' LIMIT 1",
+        (lender["lender"],),
+    ).fetchone()["id"]
+    agent = conn.execute(
+        """
+        INSERT INTO app_user (lender_id, role, org_unit_id, name, phone)
+        VALUES (%s, 'AGENT', %s, 'Mobile Agent (synthetic)', '+919800000099')
+        RETURNING *
+        """,
+        (lender["lender"], branch),
+    ).fetchone()
+    conn.commit()
+
+    monkeypatch.setattr(agent_auth.secrets, "randbelow", lambda _n: 123456)
+    assert client.post("/api/auth/device/otp", json={"phone": "+919800000099"}).status_code == 202
+    first = client.post(
+        "/api/auth/device/register",
+        json={"phone": "+919800000099", "otp": "123456", "device_uid": "phone-one"},
+    )
+    assert first.status_code == 201, first.text
+
+    assert client.post("/api/auth/device/otp", json={"phone": "+919800000099"}).status_code == 202
+    second = client.post(
+        "/api/auth/device/register",
+        json={"phone": "+919800000099", "otp": "123456", "device_uid": "phone-two"},
+    )
+    assert second.status_code == 201, second.text
+    old_headers = {"Authorization": "Bearer " + first.json()["access_token"]}
+    assert client.get("/api/me", headers=old_headers).status_code == 401
