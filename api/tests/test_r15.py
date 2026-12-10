@@ -6,7 +6,8 @@ import uuid
 import psycopg
 import pytest
 
-from app import audit, db
+from app.core import db
+from app.domain import audit
 from app.main import least_privilege_problem
 from app.seed import seed_lender
 from tests.conftest import PASSWORD, events, sign_in

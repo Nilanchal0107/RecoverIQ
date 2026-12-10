@@ -5,8 +5,8 @@ Migrations log in as the owner of the tables: MIGRATION_DATABASE_URL (Decision L
 import os
 import sys
 
-from . import config
-from .db import connect
+from .core import config
+from .core.db import connect
 
 
 def run(conn, directory: str = config.MIGRATIONS_DIR) -> list[str]:

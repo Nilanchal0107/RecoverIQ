@@ -6,7 +6,7 @@ How the hashes are made (Decision Log 2026-12-09):
 - `canonical(x)`: x as JSON, keys in sorted order, no spaces, UTF-8.
 - `payload_hash = SHA-256(canonical(record))`. The record is all the fields of the event, the payload
   included, but not the three hash fields. Thus a change to any field (for example `action`) breaks the chain.
-- `hash = SHA-256(prev_hash ‖ payload_hash ‖ seq)`. `seq` is 8 bytes, big-endian (R15-BR3).
+- `hash = SHA-256(prev_hash || payload_hash || seq)`. `seq` is 8 bytes, big-endian (R15-BR3).
 - The first event of a chain has `prev_hash` = 32 zero bytes.
 
 Rules for the code that calls `record`:
@@ -26,9 +26,24 @@ RESULTS = ("OK", "BLOCKED", "FLAGGED", "REJECTED")
 
 # The fields that the record hash covers, in the sequence that the table stores them.
 RECORD_FIELDS = (
-    "lender_id", "seq", "real_time", "device_time", "gps_time", "simulated_time",
-    "actor_id", "actor_role", "device_id", "action", "entity", "entity_id",
-    "result", "rule_ids", "reason", "payload", "branch_id", "region_id",
+    "lender_id",
+    "seq",
+    "real_time",
+    "device_time",
+    "gps_time",
+    "simulated_time",
+    "actor_id",
+    "actor_role",
+    "device_id",
+    "action",
+    "entity",
+    "entity_id",
+    "result",
+    "rule_ids",
+    "reason",
+    "payload",
+    "branch_id",
+    "region_id",
 )
 
 
@@ -92,11 +107,22 @@ def record(
     # when the transaction ends (R15-BR3).
     conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"audit_event:{lender_id}",))
     last = conn.execute(
-        "SELECT seq, hash FROM audit_event WHERE lender_id = %s ORDER BY seq DESC LIMIT 1", (lender_id,)
+        "SELECT seq, hash FROM audit_event WHERE lender_id = %s ORDER BY seq DESC LIMIT 1",
+        (lender_id,),
     ).fetchone()
-    lender = conn.execute("SELECT demo_mode, simulated_offset FROM lender WHERE id = %s", (lender_id,)).fetchone()
+    lender = conn.execute(
+        "SELECT demo_mode, simulated_offset FROM lender WHERE id = %s",
+        (lender_id,),
+    ).fetchone()
     now = datetime.now(UTC)
     branch_id, region_id = unit_scope(conn, org_unit_id)
+    simulated_time = (
+        now + lender["simulated_offset"]
+        if lender["demo_mode"] and lender["simulated_offset"]
+        else now
+        if lender["demo_mode"]
+        else None
+    )
     row = {
         "lender_id": lender_id,
         "seq": (last["seq"] + 1) if last else 1,
@@ -104,8 +130,7 @@ def record(
         "device_time": device_time,
         "gps_time": gps_time,
         # Demo mode only: the simulated clock of the lender (R23-AC3).
-        "simulated_time": now + lender["simulated_offset"] if lender["demo_mode"] and lender["simulated_offset"]
-        else now if lender["demo_mode"] else None,
+        "simulated_time": simulated_time,
         "actor_id": actor_id,
         "actor_role": actor_role,
         "device_id": device_id,
@@ -125,7 +150,8 @@ def record(
     columns = (*RECORD_FIELDS, "payload_hash", "prev_hash", "hash")
     values = [row[c] if c != "payload" else json.dumps(row[c], default=_plain) for c in columns]
     conn.execute(
-        f"INSERT INTO audit_event ({', '.join(columns)}) VALUES ({', '.join(['%s'] * len(columns))})", values
+        f"INSERT INTO audit_event ({', '.join(columns)}) VALUES ({', '.join(['%s'] * len(columns))})",
+        values,
     )
     return row["seq"]
 
@@ -143,7 +169,8 @@ def verify(conn, lender_id, from_seq: int | None = None, to_seq: int | None = No
     expected_prev = GENESIS
     if start > 1:
         before = conn.execute(
-            "SELECT hash FROM audit_event WHERE lender_id = %s AND seq = %s", (lender_id, start - 1)
+            "SELECT hash FROM audit_event WHERE lender_id = %s AND seq = %s",
+            (lender_id, start - 1),
         ).fetchone()
         if before is None:
             return {"ok": False, "checked": 0, "first_broken_seq": start}

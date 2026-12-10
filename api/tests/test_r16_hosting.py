@@ -4,7 +4,8 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from app import config, db, main
+from app import main
+from app.core import config, db
 from app.seed import seed_lender
 from tests.conftest import PASSWORD
 

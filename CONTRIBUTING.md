@@ -45,6 +45,21 @@ The tests use the owner login to make a new database for each test. The API unde
 
 `openapi.json` is regenerated with `python -c "import json; from app.main import app; json.dump(app.openapi(), open('../openapi.json','w'), indent=2)"` from `api/`. **Agent app:** setup is added by `TK-13`.
 
+## Code structure
+
+Keep top-level directories (`api/`, `web/`, `docs/`) and root entry files (`openapi.json`, `.env.example`, `docker-compose.yml`) in place (`T-13`). New code follows these layers:
+
+- **Backend (`api/app/`):**
+  - `core/` — config, DB connections, error bodies, field crypto/masking, password/JWT primitives. No domain imports.
+  - `domain/` — business rules, permissions, scope checks, audit chain, PII views, parsers, and DB services.
+  - `routes/` — thin FastAPI routers (request schema → `Depends(require("O.."))` → domain call → response).
+  - Top-level entrypoints stay at `app.main` (`uvicorn app.main:app`), `app.migrate`, and `app.seed`.
+- **Frontend (`web/src/`):**
+  - `api/` — `client.ts` (auth/refresh/fetch), `types.ts`, and domain endpoint modules (`auth.ts`, `users.ts`, `audit.ts`, `imports.ts`).
+  - `lib/` — shared IST date/time and error-message helpers (`format.ts`).
+  - `components/` — shared shell (`Layout.tsx`), badges (`ui.tsx`), and extracted feature modals/panels.
+  - `pages/` — screen composition and state wiring.
+
 ## Pick a ticket
 
 - The tickets are `TK-01` … `TK-30`, listed in [Build Plan](docs/technical-docs/06-quality-and-delivery/Build%20Plan.md) §3.2 and as GitHub Issues whose titles start with the ID.

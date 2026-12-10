@@ -9,7 +9,7 @@ import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
 
-from . import config
+from ..core import config
 
 
 def _hash(token: str) -> str:
