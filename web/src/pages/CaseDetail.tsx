@@ -1,136 +1,615 @@
-import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { CheckCircle2, CircleSlash, FileDown, Link2, MessageSquareText, Phone, ShieldAlert, ShieldCheck } from 'lucide-react'
-import { CASES, inr } from '../data/mock'
-import { BucketBadge, StatusBadge } from '../components/ui'
+import { FormEvent, Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useOutletContext, useParams } from 'react-router-dom'
+import { Eye, EyeOff, Radio, ShieldAlert, XCircle } from 'lucide-react'
+import {
+  clearCaseTrackOverride,
+  closeCase,
+  getCaseDetail,
+  overrideCaseTrack,
+  subscribeCaseEvents,
+  unmaskCaseField,
+  type CaseDetail as CaseDetailType,
+  type CaseStatus,
+  type Me,
+  type ScoreLanguage,
+  type UnmaskField,
+} from '../api'
+import {
+  CloseCaseModal,
+  TrackOverrideModal,
+  UnmaskModal,
+  type TrackOverrideDraft,
+} from '../components/cases/CaseModals'
+import {
+  BucketBadge,
+  DefaultFlagBadge,
+  ScoreBadge,
+  StatusBadge,
+  TrackBadge,
+} from '../components/ui'
+import { formatErrorMessage, formatInrFromPaise, formatIstDateTime } from '../lib/format'
 
 export default function CaseDetail() {
-  const { id } = useParams()
-  const c = CASES.find((x) => x.id === id) ?? CASES[0]
-  const [sent, setSent] = useState(2)
-  const [blocked, setBlocked] = useState(false)
-  const who = c.agent ?? 'Nudge engine'
-  const amt = '₹' + c.emi.toLocaleString('en-IN')
-  const events: { k: string; t: string; title: string; note: string }[] = []
-  if (c.status === 'Paid') events.push({ k: 'ok', t: 'Today, 10:38 · Gateway webhook', title: `Payment confirmed: ${amt}`, note: 'Signature verified, posted once. Receipt sent by SMS. Pending reminders cancelled.' })
-  events.push({ k: 'brand', t: 'Today, 09:12 · System', title: `Score recomputed: ${c.score}`, note: 'Triggered by the overnight repayment file.' })
-  if (c.channel === 'Field') events.push({ k: 'ok', t: `4 Dec, 16:48 · ${who}`, title: 'Visit logged, GPS verified', note: `Check-in 120 m from registered address (accuracy ±14 m). Voice note in ${c.lang}, transcribed.` })
-  else events.push({ k: '', t: '4 Dec, 12:20 · Nudge engine', title: 'Payment link opened', note: 'Opened on mobile; no payment yet.' })
-  if (c.status === 'PTP') events.push({ k: '', t: `3 Dec, 13:30 · ${c.agent ?? 'Tele-calling'}`, title: `Promise to pay: ${amt} by 12 Dec`, note: 'Borrower cited delayed salary. Call recorded with consent.' })
-  events.push({ k: '', t: '2 Dec, 11:05 · Nudge engine', title: 'SMS reminder with payment link', note: `Sent in ${c.lang}. Grievance officer details included.` })
-  if (c.status === 'Broken PTP') events.push({ k: 'bad', t: '28 Nov · System', title: 'Promise to pay broken', note: `${amt} promised for 28 Nov; no confirmed payment. Escalated to L2 queue.` })
-  if (c.status === 'Dispute') events.push({ k: 'bad', t: '27 Nov · Borrower', title: 'Dispute raised', note: 'Borrower says EMI was paid by NEFT on 5 Nov. Routed to dispute desk; contact paused.' })
-  if (c.channel === 'Field') events.push({ k: '', t: '19 Nov, 10:02 · System', title: 'Pre-visit notice sent', note: 'Agency name and agent ID sent by SMS, one day before the first visit.' })
-  events.push({ k: '', t: '18 Nov, 06:00 · Import', title: 'Case opened', note: `Created from the lender file. ${c.bucket}, ${c.dpd - 17} days past due at intake.` })
-  const remind = () => (sent < 3 ? setSent(sent + 1) : setBlocked(true))
+  const { id } = useParams<{ id: string }>()
+  const me = useOutletContext<Me | undefined>()
+  const [detail, setDetail] = useState<CaseDetailType | null>(null)
+  const [language, setLanguage] = useState<ScoreLanguage>('en')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [liveConnected, setLiveConnected] = useState(false)
+  const [statusFlash, setStatusFlash] = useState(false)
+  const prevStatusRef = useRef<CaseStatus | null>(null)
+
+  const [timelineFilter, setTimelineFilter] = useState<string>('ALL')
+  const [unmasked, setUnmasked] = useState<Partial<Record<UnmaskField, string>>>({})
+  const [unmaskModal, setUnmaskModal] = useState<UnmaskField | null>(null)
+  const [unmaskReason, setUnmaskReason] = useState('')
+  const [unmaskError, setUnmaskError] = useState('')
+  const [unmaskBusy, setUnmaskBusy] = useState(false)
+
+  const [closeModal, setCloseModal] = useState(false)
+  const [closeReasonCode, setCloseReasonCode] = useState<'SETTLED' | 'WRITTEN_OFF'>('SETTLED')
+  const [closeNote, setCloseNote] = useState('')
+  const [closeError, setCloseError] = useState('')
+  const [closeBusy, setCloseBusy] = useState(false)
+
+  const [overrideModal, setOverrideModal] = useState(false)
+  const [overrideDraft, setOverrideDraft] = useState<TrackOverrideDraft>({
+    track: 'DIGITAL',
+    reasonCode: 'HARDSHIP',
+    reasonText: '',
+  })
+  const [overrideError, setOverrideError] = useState('')
+  const [overrideBusy, setOverrideBusy] = useState(false)
+  const [pinClearError, setPinClearError] = useState('')
+
+  const load = useCallback(
+    async (silent = false) => {
+      if (!id) return
+      if (!silent) setLoading(true)
+      setError('')
+      try {
+        const next = await getCaseDetail(id, language)
+        if (prevStatusRef.current && prevStatusRef.current !== next.status) {
+          setStatusFlash(true)
+        }
+        prevStatusRef.current = next.status
+        setDetail(next)
+      } catch (err) {
+        setError(formatErrorMessage(err, 'Could not load case details.'))
+      } finally {
+        setLoading(false)
+      }
+    },
+    [id, language],
+  )
+
+  useEffect(() => {
+    void load(false)
+  }, [load])
+
+  useEffect(() => {
+    if (!statusFlash) return
+    const timer = window.setTimeout(() => setStatusFlash(false), 1100)
+    return () => window.clearTimeout(timer)
+  }, [statusFlash])
+
+  useEffect(() => {
+    if (!id) return
+    return subscribeCaseEvents(
+      id,
+      () => {
+        void load(true)
+      },
+      setLiveConnected,
+    )
+  }, [id, load])
+
+  async function submitUnmask(e: FormEvent) {
+    e.preventDefault()
+    if (!id || !unmaskModal) return
+    setUnmaskError('')
+    setUnmaskBusy(true)
+    try {
+      const res = await unmaskCaseField(id, unmaskModal, unmaskReason.trim())
+      setUnmasked((prev) => ({ ...prev, [unmaskModal]: res.value ?? '—' }))
+      setUnmaskModal(null)
+      setUnmaskReason('')
+    } catch (err) {
+      setUnmaskError(formatErrorMessage(err, 'Could not unmask field.'))
+    } finally {
+      setUnmaskBusy(false)
+    }
+  }
+
+  async function submitClose(e: FormEvent) {
+    e.preventDefault()
+    if (!id || !detail) return
+    setCloseError('')
+    setCloseBusy(true)
+    try {
+      await closeCase(id, {
+        version: detail.version,
+        close_reason: closeReasonCode,
+        reason: closeNote.trim(),
+      })
+      setCloseModal(false)
+      setCloseNote('')
+      await load(true)
+    } catch (err) {
+      setCloseError(formatErrorMessage(err, 'Could not close case.'))
+      await load(true)
+    } finally {
+      setCloseBusy(false)
+    }
+  }
+
+  async function submitOverride(e: FormEvent) {
+    e.preventDefault()
+    if (!id || !detail) return
+    setOverrideError('')
+    setOverrideBusy(true)
+    try {
+      const updated = await overrideCaseTrack(
+        id,
+        {
+          version: detail.version,
+          track: overrideDraft.track,
+          reason_code: overrideDraft.reasonCode,
+          reason_text: overrideDraft.reasonText.trim() || undefined,
+        },
+        language,
+      )
+      setDetail(updated)
+      setOverrideModal(false)
+      setOverrideDraft((prev) => ({ ...prev, reasonText: '' }))
+      setPinClearError('')
+    } catch (err) {
+      setOverrideError(formatErrorMessage(err, 'Could not override track.'))
+      await load(true)
+    } finally {
+      setOverrideBusy(false)
+    }
+  }
+
+  async function handleClearPin() {
+    if (!id || !detail) return
+    setPinClearError('')
+    setOverrideBusy(true)
+    try {
+      const updated = await clearCaseTrackOverride(id, detail.version, language)
+      setDetail(updated)
+    } catch (err) {
+      setPinClearError(formatErrorMessage(err, 'Could not clear track pin.'))
+      await load(true)
+    } finally {
+      setOverrideBusy(false)
+    }
+  }
+
+  if (loading && !detail) {
+    return (
+      <div className="page">
+        <div className="crumb">
+          <Link to="/queue">Case queue</Link>
+        </div>
+        <div className="card card-body muted">Loading case…</div>
+      </div>
+    )
+  }
+
+  if (error && !detail) {
+    return (
+      <div className="page">
+        <div className="crumb">
+          <Link to="/queue">Case queue</Link>
+        </div>
+        <div className="callout bad" role="alert">
+          <div>{error}</div>
+        </div>
+      </div>
+    )
+  }
+
+  if (!detail) return null
+
+  const canUnmask = !!me?.permissions.includes('O9')
+  const isOpen = detail.status !== 'PAID' && detail.status !== 'CLOSED'
+  const canClose = !!me?.permissions.includes('O51') && isOpen
+  const canOverrideTrack = !!me?.permissions.includes('O5') && isOpen
+  const canClearTrack = !!me?.permissions.includes('O50') && isOpen && !!detail.track_pinned_until
+  const timelineItems =
+    timelineFilter === 'ALL'
+      ? detail.timeline
+      : detail.timeline.filter((item) => item.kind === timelineFilter)
+
+  const unmaskRows: { field: UnmaskField; label: string; masked: string | null }[] = [
+    { field: 'PHONE', label: 'Phone', masked: detail.borrower.phone },
+    { field: 'EMAIL', label: 'Email', masked: detail.borrower.email },
+    {
+      field: 'LOAN_ACCOUNT_NO',
+      label: 'Loan account',
+      masked: detail.borrower.loan_account_no ?? `XXXX${detail.loan_account_last4}`,
+    },
+  ]
 
   return (
     <div className="page">
-      <div className="crumb"><Link to="/queue">Case queue</Link> / {c.id}</div>
+      <div className="crumb">
+        <Link to="/queue">Case queue</Link> / <span className="mono">{detail.id.slice(0, 8)}</span>
+      </div>
+
       <div className="page-head">
         <div>
-          <h1 style={{ display: 'flex', alignItems: 'center', gap: 10 }}>{c.borrower} <StatusBadge s={c.status} /></h1>
-          <p className="mono">{c.loanNo} · {c.product} · {c.city} {c.pin}</p>
+          <h1 style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <span>{detail.borrower.name ?? '—'}</span>
+            <StatusBadge s={detail.status} flash={statusFlash} />
+            {detail.default_flag && <DefaultFlagBadge />}
+            {detail.is_synthetic && <span className="demo-tag">Synthetic data</span>}
+          </h1>
+          <p className="mono">
+            Loan {detail.borrower.loan_account_no ?? `••••${detail.loan_account_last4}`} · {detail.portfolio.name} ·{' '}
+            {detail.branch?.name ?? `Unmapped (${detail.borrower.pincode})`} · v{detail.version}
+          </p>
         </div>
-        <div className="btn-row">
-          <button className="btn"><Phone size={15} />Call via bridge</button>
-          <button className="btn" onClick={remind}><MessageSquareText size={15} />Send reminder</button>
-          <button className="btn primary"><FileDown size={15} />Evidence pack</button>
+        <div className="btn-row" style={{ alignItems: 'center' }}>
+          <span className={`badge ${liveConnected ? 'b-ok' : 'b-neutral'}`} title="Live case stream">
+            <Radio size={12} />
+            {liveConnected ? 'Live' : 'Connecting'}
+          </span>
+          <select
+            className="select"
+            aria-label="Reason language"
+            value={language}
+            onChange={(e) => setLanguage(e.target.value as ScoreLanguage)}
+          >
+            <option value="en">English</option>
+            <option value="hi">हिन्दी</option>
+            <option value="mr">मराठी</option>
+          </select>
+          {canClose && (
+            <button
+              className="btn"
+              onClick={() => {
+                setCloseError('')
+                setCloseModal(true)
+              }}
+            >
+              <XCircle size={15} />
+              Close case…
+            </button>
+          )}
         </div>
       </div>
 
-      {sent === 3 && !blocked && (
-        <div className="callout" style={{ marginBottom: 16, background: 'var(--ok-soft)', borderColor: '#cfe5d6', color: '#245c3c' }}>
-          <CheckCircle2 size={17} style={{ flex: 'none' }} />
-          <div><b>Reminder sent</b> by SMS in {c.lang}, with payment link and grievance officer details. 3 of 3 reminders used this week.</div>
+      {error && (
+        <div className="callout bad" role="alert" style={{ marginBottom: 16 }}>
+          <div>{error}</div>
         </div>
       )}
-      {blocked && (
-        <div className="callout bad" style={{ marginBottom: 16 }}>
+
+      {detail.state_warning && (
+        <div className="callout" role="status" style={{ marginBottom: 16 }}>
           <ShieldAlert size={17} style={{ flex: 'none' }} />
-          <div><b>Blocked by Compliance Guard.</b> Frequency cap reached: 3 of 3 reminders sent to this borrower in the last 7 days (CR-06, RBI para 100Z). Next allowed: 8 Dec, 08:00. This attempt is recorded in the audit log.</div>
+          <div>
+            <b>{detail.state_warning.rule_id}:</b> {detail.state_warning.message}
+          </div>
         </div>
       )}
+
+      <div className="grid g-3-summary" style={{ marginBottom: 16 }}>
+        <div className="card">
+          <div className="card-head">
+            <h3>Score</h3>
+            {detail.score && (
+              <span className="sub">{detail.score.source === 'AI' ? 'AI model' : 'Scored by rules'}</span>
+            )}
+          </div>
+          <div className="card-body">
+            {detail.score ? (
+              <>
+                <div style={{ marginBottom: 12 }}>
+                  <ScoreBadge
+                    value={detail.score.value}
+                    band={detail.score.band}
+                    source={detail.score.source}
+                    modelVersion={detail.score.model_version}
+                  />
+                </div>
+                {detail.score.reasons.length > 0 ? (
+                  <ol style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {detail.score.reasons.map((r) => (
+                      <li key={r.code}>{r.text}</li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p className="muted" style={{ margin: 0 }}>
+                    No risk factors contributing points.
+                  </p>
+                )}
+                <div className="cell-sub" style={{ marginTop: 10 }}>
+                  Location and identity fields are never inputs (R02-BR3).
+                </div>
+              </>
+            ) : (
+              <p className="muted" style={{ margin: 0 }}>
+                Not yet scored.
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="card">
+          <div className="card-head">
+            <h3>Money</h3>
+            <BucketBadge b={detail.asset_tag} />
+          </div>
+          <div className="card-body">
+            <div className="num" style={{ fontSize: 26, fontWeight: 600, marginBottom: 10 }}>
+              {formatInrFromPaise(detail.overdue_amount)}
+            </div>
+            <dl className="kv">
+              <dt>Principal</dt>
+              <dd className="num">{formatInrFromPaise(detail.overdue_principal)}</dd>
+              <dt>Interest</dt>
+              <dd className="num">{formatInrFromPaise(detail.overdue_interest)}</dd>
+              <dt>Penal</dt>
+              <dd className="num">
+                {formatInrFromPaise(detail.penal_charges)}
+                {detail.penal_reason ? ` (${detail.penal_reason})` : ''}
+              </dd>
+              {detail.pending_amount > 0 && (
+                <>
+                  <dt>Pending cash</dt>
+                  <dd className="num">{formatInrFromPaise(detail.pending_amount)}</dd>
+                </>
+              )}
+              <dt>Days past due</dt>
+              <dd className="num">{detail.dpd} days</dd>
+              <dt>EMI</dt>
+              <dd className="num">{formatInrFromPaise(detail.emi_amount)}</dd>
+            </dl>
+          </div>
+        </div>
+
+        <div className="card">
+          <div className="card-head">
+            <h3>Assignment</h3>
+            <TrackBadge track={detail.track} />
+          </div>
+          <div className="card-body">
+            <dl className="kv">
+              <dt>Branch</dt>
+              <dd>{detail.branch?.name ?? 'Unmapped pin code'}</dd>
+              <dt>Agent</dt>
+              <dd>{detail.allocation?.agent_name ?? 'Unassigned'}</dd>
+              <dt>Pinned</dt>
+              <dd>
+                {detail.track_pinned_until ? (
+                  <div>
+                    <div>
+                      Pinned by {detail.track_pinned_by ?? 'manager'} until{' '}
+                      {formatIstDateTime(detail.track_pinned_until)}
+                    </div>
+                    {detail.track_pin_reason && (
+                      <div className="cell-sub">
+                        {detail.track_pin_reason}
+                        {detail.track_pin_text ? ` — ${detail.track_pin_text}` : ''}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  'Not pinned'
+                )}
+              </dd>
+              <dt>Open promise</dt>
+              <dd>
+                {detail.open_promise
+                  ? `${formatInrFromPaise(detail.open_promise.amount)} due ${detail.open_promise.due_date}`
+                  : 'None'}
+              </dd>
+              <dt>Open disputes</dt>
+              <dd className="num">{detail.open_disputes.length}</dd>
+            </dl>
+            {(canOverrideTrack || canClearTrack) && (
+              <div className="btn-row" style={{ marginTop: 12 }}>
+                {canOverrideTrack && (
+                  <button
+                    type="button"
+                    className="btn sm"
+                    onClick={() => {
+                      setOverrideError('')
+                      setOverrideDraft((prev) => ({
+                        ...prev,
+                        track: detail.track === 'FIELD' ? 'DIGITAL' : 'FIELD',
+                      }))
+                      setOverrideModal(true)
+                    }}
+                  >
+                    Override…
+                  </button>
+                )}
+                {canClearTrack && (
+                  <button
+                    type="button"
+                    className="btn sm"
+                    disabled={overrideBusy}
+                    onClick={() => void handleClearPin()}
+                  >
+                    Clear pin
+                  </button>
+                )}
+              </div>
+            )}
+            {pinClearError && (
+              <div role="alert" style={{ color: 'var(--bad)', marginTop: 8, fontSize: 12 }}>
+                {pinClearError}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
 
       <div className="grid g-2-1">
-        <div className="stack">
-          <div className="card">
-            <div className="card-head"><h3>Risk score</h3><span className="sub">Scorecard v1 · updated 09:12 today</span></div>
-            <div className="card-body" style={{ display: 'flex', gap: 28, alignItems: 'flex-start' }}>
-              <div>
-                <div style={{ fontSize: 34, fontWeight: 600, letterSpacing: '-0.02em' }} className="num">{c.score}</div>
-                <div className="score-bar" style={{ width: 96, height: 6 }}><i style={{ width: `${c.score}%`, background: c.score >= 70 ? 'var(--bad)' : c.score >= 55 ? 'var(--accent)' : c.score >= 35 ? 'var(--warn)' : 'var(--ok)' }} /></div>
-                <div style={{ marginTop: 12 }}><span className={`badge ${c.channel === 'Field' ? 'b-brand' : 'b-info'}`}>Routed to {c.channel}</span></div>
-              </div>
-              <div style={{ flex: 1 }}>
-                <div className="muted" style={{ fontSize: 12.5, marginBottom: 6 }}>Why this score</div>
-                <ol style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {c.reasons.map((r) => <li key={r}>{r}</li>)}
-                </ol>
-                <div className="cell-sub" style={{ marginTop: 10 }}>Location is not used as a scoring input.</div>
-              </div>
-            </div>
+        <div className="card">
+          <div className="card-head">
+            <h3>Timeline</h3>
+            <select
+              className="select"
+              aria-label="Timeline filter"
+              value={timelineFilter}
+              onChange={(e) => setTimelineFilter(e.target.value)}
+            >
+              <option value="ALL">All events</option>
+              <option value="STATUS">Status</option>
+              <option value="TRACK">Track</option>
+              <option value="PAYMENT">Payments</option>
+              <option value="PROMISE">Promises</option>
+              <option value="DISPUTE">Disputes</option>
+              <option value="ESCALATION">Escalations</option>
+              <option value="OUTCOME">Outcomes</option>
+            </select>
           </div>
-
-          <div className="card">
-            <div className="card-head"><h3>Activity</h3><span className="sub">Every action, in order</span></div>
-            <div className="card-body">
+          <div className="card-body">
+            {timelineItems.length > 0 ? (
               <div className="tl">
-                {events.map((e, i) => (
-                  <div key={i} className={`tl-item ${e.k}`}><div className="tl-time">{e.t}</div><div className="tl-title">{e.title}</div><div className="tl-note">{e.note}</div></div>
+                {timelineItems.map((item) => (
+                  <div
+                    key={item.id}
+                    className={`tl-item ${item.kind === 'PAYMENT' ? 'ok' : item.kind === 'DISPUTE' || item.kind === 'ESCALATION' ? 'bad' : ''}`}
+                  >
+                    <div className="tl-time" style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                      <span>
+                        {formatIstDateTime(item.at, 'medium')} · {item.actor}
+                      </span>
+                      {item.seq && <span className="mono">seq {item.seq}</span>}
+                    </div>
+                    <div className="tl-title">{item.summary}</div>
+                    {item.rule_ids && item.rule_ids.length > 0 && (
+                      <div className="tl-note mono">Rules: {item.rule_ids.join(', ')}</div>
+                    )}
+                  </div>
                 ))}
               </div>
-            </div>
+            ) : (
+              <p className="muted" style={{ margin: 0 }}>
+                No timeline events recorded yet.
+              </p>
+            )}
           </div>
         </div>
 
         <div className="stack">
           <div className="card">
-            <div className="card-head"><h3>Loan</h3><BucketBadge b={c.bucket} /></div>
+            <div className="card-head">
+              <h3>Borrower</h3>
+              <span className="sub">{detail.preferred_language.toUpperCase()}</span>
+            </div>
             <div className="card-body">
               <dl className="kv">
-                <dt>Overdue</dt><dd className="num"><b>{inr(c.overdue)}</b></dd>
-                <dt>EMI</dt><dd className="num">{inr(c.emi)}</dd>
-                <dt>Days past due</dt><dd className="num">{c.dpd}</dd>
-                <dt>Bounced EMIs</dt><dd className="num">{c.bounces}</dd>
-                <dt>Phone</dt><dd className="mono">{c.phoneMasked}</dd>
-                <dt>Language</dt><dd>{c.lang}</dd>
-                <dt>Agent</dt><dd>{c.agent ?? '—'}</dd>
+                {unmaskRows.map(({ field, label, masked }) => {
+                  const revealed = unmasked[field]
+                  return (
+                    <Fragment key={field}>
+                      <dt>{label}</dt>
+                      <dd style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <span className="mono">{revealed ?? masked ?? '—'}</span>
+                        {canUnmask && masked && (
+                          <button
+                            className="btn sm"
+                            onClick={() => {
+                              if (revealed) {
+                                setUnmasked((prev) => ({ ...prev, [field]: undefined }))
+                              } else {
+                                setUnmaskError('')
+                                setUnmaskModal(field)
+                              }
+                            }}
+                          >
+                            {revealed ? <EyeOff size={13} /> : <Eye size={13} />}
+                            {revealed ? 'Hide' : 'Unmask…'}
+                          </button>
+                        )}
+                      </dd>
+                    </Fragment>
+                  )
+                })}
+
+                <dt>Address</dt>
+                <dd>{detail.borrower.address ?? detail.borrower.pincode}</dd>
+
+                <dt>State</dt>
+                <dd>
+                  {detail.borrower.city ? `${detail.borrower.city}, ` : ''}
+                  {detail.borrower.state} · {detail.borrower.pincode}
+                </dd>
               </dl>
             </div>
           </div>
 
           <div className="card">
-            <div className="card-head"><h3>Payment</h3><span className="sub">Gateway confirmed only</span></div>
-            <div className="card-body">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
-                <Link2 size={15} className="muted" />
-                <span className="mono">rzp.io/l/{c.id.toLowerCase()}</span>
-                <span className="badge b-neutral" style={{ marginLeft: 'auto' }}>Test mode</span>
-              </div>
-              <div className="cell-sub" style={{ marginTop: 8 }}>Status changes to Paid only when a signed gateway webhook arrives. An agent cannot mark a case paid.</div>
+            <div className="card-head">
+              <h3>Account history</h3>
+              <span className="sub">As of {detail.as_of_date}</span>
             </div>
-          </div>
-
-          <div className="card">
-            <div className="card-head"><h3>Compliance checks</h3><ShieldCheck size={16} color="var(--ok)" /></div>
-            <div className="card-body" style={{ paddingTop: 6 }}>
-              {[
-                { ok: true, t: 'Contact within 08:00–19:00', r: '100Y(4)' },
-                { ok: true, t: 'Pre-visit notice sent 19 Nov', r: '100L' },
-                { ok: true, t: 'Agent IIBF certified', r: '100I' },
-                { ok: true, t: 'Calls recorded, retained to May 2027', r: '100P' },
-                { ok: !blocked, t: sent === 3 ? 'Reminder cap reached (3 of 3)' : 'Reminders this week: 2 of 3', r: '100Z' },
-              ].map((x) => (
-                <div className="check" key={x.t}>
-                  {x.ok ? <CheckCircle2 size={16} className="ic" color="var(--ok)" /> : <CircleSlash size={16} className="ic" color="var(--bad)" />}
-                  <span>{x.t}</span><span className="ref">RBI {x.r}</span>
-                </div>
-              ))}
+            <div className="card-body">
+              <dl className="kv">
+                <dt>Oldest due</dt>
+                <dd className="num">{detail.oldest_unpaid_due_date}</dd>
+                <dt>Missed EMIs</dt>
+                <dd className="num">{detail.missed_emis ?? '—'}</dd>
+                <dt>Bounces (6m)</dt>
+                <dd className="num">{detail.bounce_count ?? '—'}</dd>
+                {detail.close_reason && (
+                  <>
+                    <dt>Close reason</dt>
+                    <dd>{detail.close_reason}</dd>
+                  </>
+                )}
+              </dl>
             </div>
           </div>
         </div>
       </div>
+
+      {unmaskModal && (
+        <UnmaskModal
+          field={unmaskModal}
+          reason={unmaskReason}
+          error={unmaskError}
+          busy={unmaskBusy}
+          onReasonChange={setUnmaskReason}
+          onSubmit={submitUnmask}
+          onClose={() => {
+            setUnmaskModal(null)
+            setUnmaskReason('')
+          }}
+        />
+      )}
+
+      {closeModal && (
+        <CloseCaseModal
+          closeReason={closeReasonCode}
+          note={closeNote}
+          error={closeError}
+          busy={closeBusy}
+          onCloseReasonChange={setCloseReasonCode}
+          onNoteChange={setCloseNote}
+          onSubmit={submitClose}
+          onClose={() => setCloseModal(false)}
+        />
+      )}
+
+      {overrideModal && (
+        <TrackOverrideModal
+          draft={overrideDraft}
+          error={overrideError}
+          busy={overrideBusy}
+          onDraftChange={setOverrideDraft}
+          onSubmit={submitOverride}
+          onClose={() => setOverrideModal(false)}
+        />
+      )}
     </div>
   )
 }

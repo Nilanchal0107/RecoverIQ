@@ -4,8 +4,9 @@ import uuid
 import pytest
 from fastapi.routing import APIRoute
 
-from app import agent_auth, main
-from app.permissions import DEFAULT_RANKS, NON_USER_OPERATIONS, RANK_PERMISSIONS, permissions_of
+from app import main
+from app.domain import agent_auth_service
+from app.domain.permissions import DEFAULT_RANKS, NON_USER_OPERATIONS, RANK_PERMISSIONS, permissions_of
 from app.seed import seed_lender
 from tests import matrix_doc
 from tests.conftest import PASSWORD, events, sign_in, token_for
@@ -75,7 +76,7 @@ def test_r17_ac1_each_route_declares_the_permission_of_its_operation():
     assert routes
     for route in routes:
         assert route.operation_id in DOC_ROWS, f"{route.path} has no operation ID from API Contracts"
-        expected = None if route.operation_id in ("O1", "O45") else route.operation_id  # sign-in and refresh: no token yet
+        expected = None if route.operation_id in ("O1", "O45", "O48", "O27") else route.operation_id
         assert _permission_of(route) == expected, route.path
 
 
@@ -91,12 +92,41 @@ REQUESTS = {
     "O81": ("POST", "/api/users", {}),
     "O82": ("PATCH", f"/api/users/{uuid.uuid4()}", {"name": "x"}),
     "O89": ("POST", "/api/setup/first-exec", {}),
+    "O3": ("GET", "/api/cases", None),
+    "O4": ("GET", f"/api/cases/{uuid.uuid4()}", None),
+    "O10": ("GET", f"/api/cases/{uuid.uuid4()}/events", None),
+    "O9": ("POST", f"/api/cases/{uuid.uuid4()}/unmask", {"field": "PHONE", "reason": "R17-AC1 check"}),
+    "O5": (
+        "POST",
+        f"/api/cases/{uuid.uuid4()}/track-override",
+        {"version": 1, "track": "DIGITAL", "reason_code": "HARDSHIP"},
+    ),
+    "O50": ("POST", f"/api/cases/{uuid.uuid4()}/track-override/clear", {"version": 1}),
+    "O51": ("POST", f"/api/cases/{uuid.uuid4()}/close", {"version": 1, "close_reason": "SETTLED", "reason": "R17-AC1 check"}),
+    "O94": ("GET", f"/api/portfolios/{uuid.uuid4()}/rules", None),
+    "O17": ("PUT", f"/api/portfolios/{uuid.uuid4()}/rules/TRACK_THRESHOLD", {"params": {"threshold": 70}}),
+    "O73": (
+        "POST",
+        f"/api/portfolios/{uuid.uuid4()}/default-rule/preview",
+        {"params": {"missed_emis_gte": {"on": True, "value": 3}, "dpd_gt": {"on": True, "value": 90}, "overdue_amount_gte": {"on": False, "value": None}}},
+    ),
+    "O21": (
+        "PUT",
+        f"/api/portfolios/{uuid.uuid4()}/default-rule",
+        {
+            "params": {"missed_emis_gte": {"on": True, "value": 3}, "dpd_gt": {"on": True, "value": 90}, "overdue_amount_gte": {"on": False, "value": None}},
+            "preview_id": str(uuid.uuid4()),
+        },
+    ),
+    "O26": ("POST", "/api/imports", None),
+    "O90": ("GET", f"/api/imports/{uuid.uuid4()}", None),
+    "O44": ("PUT", "/api/demo/simulated-time", {"simulated_now": None}),
 }
 HTTP_CELLS = [(role, op) for op in REQUESTS for role in matrix_doc.ROLES]
 
 
 def test_r17_ac1_every_built_route_with_a_token_has_a_request_here():
-    built = {r.operation_id for r in api_routes()} - {"O1", "O45"}
+    built = {r.operation_id for r in api_routes()} - {"O1", "O45", "O48", "O27"}
     assert built == set(REQUESTS), "Add one request for each new route to REQUESTS, so that R17-AC1 tests it"
 
 
@@ -108,7 +138,12 @@ def test_r17_ac1_the_server_allows_or_refuses_each_built_route_as_the_matrix_say
     user = add_user(conn, a["lender"], role, unit)
     headers = token_for(conn, user)
     method, path, body = REQUESTS[op]
-    r = client.request(method, path, headers=headers, json=body)
+    if op == "O26":
+        # A malformed CSV makes an allowed request return MISSING_HEADER without inserting rows.
+        r = client.post(path, headers=headers, files={"file": ("bad.csv", b"bad", "text/csv")},
+                        data={"is_synthetic": "true"})
+    else:
+        r = client.request(method, path, headers=headers, json=body)
     if role in matrix_doc.roles_of(op, DOC_ROWS):
         assert r.status_code != 403, r.text
     else:
@@ -367,7 +402,8 @@ def test_tk13_agent_otp_register_second_device_revokes_first(conn, client, monke
     ).fetchone()
     conn.commit()
 
-    monkeypatch.setattr(agent_auth.secrets, "randbelow", lambda _n: 123456)
+    monkeypatch.setattr(agent_auth_service.secrets, "randbelow", lambda _n: 123456)
+    monkeypatch.setattr(agent_auth_service, "_send_otp", lambda _phone, _otp: None)
     assert client.post("/api/auth/device/otp", json={"phone": "+919800000099"}).status_code == 202
     first = client.post(
         "/api/auth/device/register",

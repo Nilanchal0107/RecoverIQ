@@ -3,10 +3,13 @@ Run: SEED_PASSWORD=... python -m app.seed [slug]. It logs in as MIGRATION_DATABA
 import os
 import sys
 
-from . import config
-from .db import connect
+from .core import config
+from .core.db import connect
+from .core.security import hasher
+from .domain.classification import ensure_default_rule
+from .domain.rules_service import ensure_portfolio_rules
+from .domain.scoring import ensure_scorecard_model
 from .migrate import run
-from .security import hasher
 
 REGIONS = {"North": ["Alpha", "Bravo"], "South": ["Charlie", "Delta"]}
 
@@ -23,6 +26,17 @@ def seed_lender(conn, slug: str, password: str, *, with_exec: bool = True) -> di
         (f"{slug.title()} NBFC (synthetic)", f"gro@{slug}.example"),
     ).fetchone()["id"]
     out = {"lender": lender, "regions": {}, "branches": {}, "users": {}}
+
+    # The import template requires a portfolio_code. These are the two configured demo portfolios
+    # in Seed Data Spec §2; importing remains configuration-driven (R01-BR3, R22-BR1).
+    for code, name, product in (("PL", "Personal Loan", "PL"), ("MFI", "Microfinance", "MFI")):
+        portfolio = conn.execute(
+            "INSERT INTO portfolio (lender_id, code, name, product) VALUES (%s, %s, %s, %s) RETURNING id",
+            (lender, code, name, product),
+        ).fetchone()
+        ensure_default_rule(conn, lender_id=lender, portfolio_id=portfolio["id"])
+        ensure_scorecard_model(conn, lender_id=lender, portfolio_id=portfolio["id"])
+        ensure_portfolio_rules(conn, lender_id=lender, portfolio_id=portfolio["id"])
 
     def user(key, role, unit=None):
         email = f"{key}@{slug}.example"

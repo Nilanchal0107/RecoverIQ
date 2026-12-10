@@ -1,6 +1,6 @@
 # RecoverIQ
 
-A debt-collections platform for banks and NBFCs, built for the Quasar 5.0 hackathon (fintech track). The repository currently holds only the documentation vault in `docs/`; application code will sit beside it.
+A debt-collections platform for banks and NBFCs, built for the Quasar 5.0 hackathon (fintech track). The repository holds the documentation vault in `docs/`, the FastAPI + PostgreSQL/PostGIS backend in `api/`, and the React/Vite web app in `web/` (the mobile agent app is added in `TK-13`).
 
 ## How to read the vault
 
@@ -20,6 +20,14 @@ A debt-collections platform for banks and NBFCs, built for the Quasar 5.0 hackat
 - **Never rename or move notes with shell commands** unless every link to them is updated in the same change. Note names must stay unique across the vault.
 - **No links to notes outside `docs/`**, and no secrets or real customer data in the vault.
 - After changing notes, run `python3 tools/check_vault_links.py` and fix what it reports.
+
+## Code structure
+
+Follow `CONTRIBUTING.md` ("Code structure") when adding or modifying application code:
+
+- `api/app/`: `core/` (config, DB, errors, crypto, masking, password/JWT primitives), `domain/` (business rules, permissions, scope, PII view, audit, parsers, services), `routes/` (thin FastAPI routers), plus top-level `main.py`, `migrate.py`, and `seed.py`.
+- `api/tests/`: pytest integration suite (`test_r01` … `test_r23`) run against PostgreSQL + PostGIS.
+- `web/src/`: `api/` (client, types, domain modules), `lib/` (shared formatting/error helpers), `components/`, and `pages/`.
 
 ## Fixed constraints
 

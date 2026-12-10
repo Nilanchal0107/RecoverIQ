@@ -268,7 +268,8 @@ Environment variable **names only** (**proposed**). Values live in the env file 
 | `DATABASE_URL` | PostgreSQL connection of the API. Its login (`recoveriq_api`) is a member of `recoveriq_app`, which can only insert and read audit rows ([[R15 Audit and Compliance\|R15]]-BR4). The API refuses to start with a login that can change them |
 | `MIGRATION_DATABASE_URL` | PostgreSQL connection of the table owner. Only the migrations and the seed use it ([[Decision Log]] 2026-12-09) |
 | `APP_DB_PASSWORD` | Password of the `recoveriq_api` login. The database container uses it when the volume is new |
-| `PII_ENC_KEY`, `PII_ENC_KEY_ID` | AES-256-GCM key for personal fields and the key ID stored with each value ([[R16 Security and Privacy\|R16]]-BR3) |
+| `PII_ENC_KEY`, `PII_ENC_KEY_ID` | AES-256-GCM key for personal fields and the key ID stored with each value ([[R16 Security and Privacy\|R16]]-BR3). Each key is 32 random bytes in base64. The API refuses to start if a key is missing or wrong |
+| `PII_ENC_KEY_PREVIOUS`, `PII_ENC_KEY_PREVIOUS_ID` | Optional. The key before a rotation, and its ID. The API uses it only to decrypt older values; new values always use `PII_ENC_KEY` ([[Decision Log]] 2026-12-09) |
 | `PII_BIDX_KEY` | HMAC-SHA-256 blind-index key, separate from the encryption key |
 | `TOKEN_SIGNING_KEY` | Signs access tokens ([[API Contracts#1. Conventions]]) |
 | `WORKER_TOKEN` | The AI worker's service token (API and *worker*) |

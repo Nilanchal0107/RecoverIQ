@@ -32,16 +32,35 @@ docker compose run --rm -e SEED_PASSWORD=<pick one> migrate python -m app.seed  
 
 The API and the migrations use two different database logins (R15-BR4). The API logs in as `recoveriq_api`, which cannot change or delete audit rows. The `migrate` service logs in as the owner, applies the migrations, and stops. The seed also runs in the `migrate` service, because it needs the owner login. The `recoveriq_api` login is made only when the database volume is new. If your volume is older than TK-02, run `docker compose down -v` one time. This deletes your local data.
 
+The API encrypts borrower phone, email, address and loan account number before it stores them (R16-BR3). It needs two keys in `.env`: `PII_ENC_KEY` and `PII_BIDX_KEY`. `.env.example` shows the command that makes a key. The API does not start without them. The tests use their own fixed test keys, so you do not need keys to run the tests.
+
 Run the web app against it with `VITE_API_BASE_URL=http://localhost:8000` (the default). Tests need a PostgreSQL + PostGIS server, never SQLite (Test Plan §1):
 
 ```
 cd api && python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
-MIGRATION_DATABASE_URL=postgresql://postgres:<POSTGRES_PASSWORD>@localhost:<db port>/postgres .venv/bin/python -m pytest
+MIGRATION_DATABASE_URL=postgresql://postgres:<POSTGRES_PASSWORD>@localhost:<db port>/postgres \
+  DATABASE_URL=postgresql://postgres:<POSTGRES_PASSWORD>@localhost:<db port>/postgres \
+  .venv/bin/python -m pytest
 ```
 
 The tests use the owner login to make a new database for each test. The API under test logs in as a restricted test login, as in production.
 
 `openapi.json` is regenerated with `python -c "import json; from app.main import app; json.dump(app.openapi(), open('../openapi.json','w'), indent=2)"` from `api/`. **Agent app:** setup is added by `TK-13`.
+
+## Code structure
+
+Keep top-level directories (`api/`, `web/`, `docs/`) and root entry files (`openapi.json`, `.env.example`, `docker-compose.yml`) in place (`T-13`). New code follows these layers:
+
+- **Backend (`api/app/`):**
+  - `core/` — config, DB connections, error bodies, field crypto/masking, password/JWT primitives. No domain imports.
+  - `domain/` — business rules, permissions, scope checks, audit chain, PII views, parsers, and DB services.
+  - `routes/` — thin FastAPI routers (request schema → `Depends(require("O.."))` → domain call → response).
+  - Top-level entrypoints stay at `app.main` (`uvicorn app.main:app`), `app.migrate`, and `app.seed`.
+- **Frontend (`web/src/`):**
+  - `api/` — `client.ts` (auth/refresh/fetch), `types.ts`, and domain endpoint modules (`auth.ts`, `users.ts`, `audit.ts`, `imports.ts`).
+  - `lib/` — shared IST date/time and error-message helpers (`format.ts`).
+  - `components/` — shared shell (`Layout.tsx`), badges (`ui.tsx`), and extracted feature modals/panels.
+  - `pages/` — screen composition and state wiring.
 
 ## Pick a ticket
 
