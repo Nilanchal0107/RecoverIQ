@@ -4,12 +4,12 @@ from datetime import datetime, timedelta
 from uuid import UUID
 
 from ..core.errors import ApiError
-from . import audit, classification, outbox, rules_service
+from . import audit, classification, outbox
 from .auth import Principal
 from .scope import load_scoped_case
 
 SYSTEM_ACTOR_ID = classification.SYSTEM_ACTOR_ID
-DEFAULT_TRACK_THRESHOLD = rules_service.DEFAULT_TRACK_THRESHOLD
+DEFAULT_TRACK_THRESHOLD = 70
 OVERRIDE_PIN_DAYS = 30
 DIGITAL_SELF_CURE_DAYS = 14
 BROKEN_PROMISE_WINDOW_DAYS = 60
@@ -27,6 +27,8 @@ def get_track_threshold(conn, *, lender_id: UUID, portfolio_id: UUID) -> int:
         (lender_id, portfolio_id),
     ).fetchone()
     if row is None:
+        from . import rules_service
+
         row = rules_service.ensure_portfolio_rules(conn, lender_id=lender_id, portfolio_id=portfolio_id)[
             "TRACK_THRESHOLD"
         ]
