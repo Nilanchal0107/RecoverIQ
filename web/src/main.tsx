@@ -13,6 +13,7 @@ import SignIn from './pages/SignIn'
 import AuditLog from './pages/AuditLog'
 import UsersRoute from './pages/UsersRoute'
 import Imports from './pages/Imports'
+import Rules from './pages/Rules'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
@@ -29,6 +30,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="audit" element={<AuditLog />} />
           <Route path="users" element={<UsersRoute />} />
           <Route path="imports" element={<Imports />} />
+          <Route path="rules" element={<Rules />} />
         </Route>
       </Routes>
     </BrowserRouter>

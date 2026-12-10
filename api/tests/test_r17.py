@@ -95,7 +95,28 @@ REQUESTS = {
     "O4": ("GET", f"/api/cases/{uuid.uuid4()}", None),
     "O10": ("GET", f"/api/cases/{uuid.uuid4()}/events", None),
     "O9": ("POST", f"/api/cases/{uuid.uuid4()}/unmask", {"field": "PHONE", "reason": "R17-AC1 check"}),
+    "O5": (
+        "POST",
+        f"/api/cases/{uuid.uuid4()}/track-override",
+        {"version": 1, "track": "DIGITAL", "reason_code": "HARDSHIP"},
+    ),
+    "O50": ("POST", f"/api/cases/{uuid.uuid4()}/track-override/clear", {"version": 1}),
     "O51": ("POST", f"/api/cases/{uuid.uuid4()}/close", {"version": 1, "close_reason": "SETTLED", "reason": "R17-AC1 check"}),
+    "O94": ("GET", f"/api/portfolios/{uuid.uuid4()}/rules", None),
+    "O17": ("PUT", f"/api/portfolios/{uuid.uuid4()}/rules/TRACK_THRESHOLD", {"params": {"threshold": 70}}),
+    "O73": (
+        "POST",
+        f"/api/portfolios/{uuid.uuid4()}/default-rule/preview",
+        {"params": {"missed_emis_gte": {"on": True, "value": 3}, "dpd_gt": {"on": True, "value": 90}, "overdue_amount_gte": {"on": False, "value": None}}},
+    ),
+    "O21": (
+        "PUT",
+        f"/api/portfolios/{uuid.uuid4()}/default-rule",
+        {
+            "params": {"missed_emis_gte": {"on": True, "value": 3}, "dpd_gt": {"on": True, "value": 90}, "overdue_amount_gte": {"on": False, "value": None}},
+            "preview_id": str(uuid.uuid4()),
+        },
+    ),
     "O26": ("POST", "/api/imports", None),
     "O90": ("GET", f"/api/imports/{uuid.uuid4()}", None),
     "O44": ("PUT", "/api/demo/simulated-time", {"simulated_now": None}),

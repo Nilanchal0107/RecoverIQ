@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .core import config, crypto, errors
 from .core.db import connect
-from .routes import audit, auth, cases, demo, imports, users
+from .routes import audit, auth, cases, demo, imports, rules, users
 
 
 def least_privilege_problem(conn) -> str | None:
@@ -51,6 +51,7 @@ def create_app(cors_origins: list[str] | None = None) -> FastAPI:
     application.include_router(cases.router)
     application.include_router(demo.router)
     application.include_router(imports.router)
+    application.include_router(rules.router)
     return application
 
 

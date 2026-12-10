@@ -16,8 +16,100 @@ export type Me = {
   } | null
 }
 
+export type OrgPortfolio = {
+  id: string
+  code: string
+  name: string
+  product: string
+}
+
 export type OrgTree = {
   regions: { id: string; name: string; branches: { id: string; name: string }[] }[]
+  portfolios?: OrgPortfolio[]
+}
+
+export type OverrideReasonCode = 'HARDSHIP' | 'RELATIONSHIP' | 'WRONG_SCORE' | 'OTHER'
+
+export type PortfolioRuleKind =
+  | 'TRACK_THRESHOLD'
+  | 'CONTACT_WINDOW'
+  | 'CONTACT_CAPS'
+  | 'MFI_MEETING_GATE'
+
+export type PortfolioRule = {
+  id: string
+  portfolio_id: string
+  kind: PortfolioRuleKind
+  version: number
+  params: Record<string, unknown>
+  rule_ids: string[]
+  active: boolean
+  created_by: string | null
+  created_by_name: string | null
+  created_at: string
+}
+
+export type DefaultRuleCondition = {
+  on: boolean
+  value: number | null
+}
+
+export type DefaultRuleParams = {
+  missed_emis_gte: DefaultRuleCondition
+  dpd_gt: DefaultRuleCondition
+  overdue_amount_gte: DefaultRuleCondition
+}
+
+export type DefaultRulePreviewResult = {
+  preview_id: string
+  would_set: number
+  would_clear: number
+  would_move_to_field: number
+}
+
+export type DefaultRule = {
+  id: string
+  portfolio_id: string
+  version: number
+  params: DefaultRuleParams
+  preview: {
+    would_set: number
+    would_clear: number
+    would_move_to_field: number
+  }
+  changed?: number
+  rule_ids: string[]
+  active: boolean
+  created_by: string | null
+  created_by_name: string | null
+  created_at: string
+}
+
+export type ScorecardSummary = {
+  model_version_id: string
+  version: number
+  source: 'RULES' | 'AI'
+  v2_active: boolean
+  v2_version: number | null
+  params: {
+    dpd_tiers: { min: number; max: number | null; points: number }[]
+    bounce_per_item: number
+    bounce_max: number
+    missed_per_item: number
+    missed_max: number
+    broken_ptp_per_item: number
+    broken_ptp_max: number
+    kept_ptp_deduction: number
+    no_answer_14d_points: number
+  }
+  rule_ids: string[]
+}
+
+export type PortfolioRulesBundle = {
+  portfolio: OrgPortfolio
+  rules: PortfolioRule[]
+  default_rule: DefaultRule
+  scorecard: ScorecardSummary
 }
 
 export type User = {

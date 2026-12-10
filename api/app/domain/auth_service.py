@@ -153,5 +153,8 @@ def get_org_units_tree(conn, p: Principal) -> dict:
         for row in rows
         if row["kind"] == "REGION"
     ]
-    # shortcut: portfolios (E2) are not built yet, so the tree has none.
-    return {"lender": lender, "regions": regions}
+    portfolios = conn.execute(
+        "SELECT id, code, name, product FROM portfolio WHERE lender_id = %s ORDER BY code",
+        (p.lender_id,),
+    ).fetchall()
+    return {"lender": lender, "regions": regions, "portfolios": portfolios}

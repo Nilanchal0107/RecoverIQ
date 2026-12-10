@@ -325,3 +325,178 @@ def test_r18_ac2_partial_payment_keeps_npa_and_full_payment_lifts_it(conn, clien
     assert (aged_held["asset_tag"], aged_held["overdue_amount"]) == ("NPA", 0)
 
 
+def test_r18_ac3_default_rule_preview_and_confirm_reevaluates_portfolio_and_audits(conn, client):
+    lender = seed_lender(conn, "r18-ac3", PASSWORD)
+    conn.commit()
+    l1 = sign_in(client, lender["users"]["l1.north"][1])
+    client.put("/api/demo/simulated-time", headers=l1, json={"simulated_now": "2026-12-10T10:00:00Z"})
+
+    imported = post_import(
+        client,
+        l1,
+        csv_bytes([
+            # DPD 45, 1 missed -> low score, initially DIGITAL, default_flag=False
+            make_row("LN-R180HIT", phone="+919800003001", oldest_unpaid_due_date="2026-10-27",
+                     overdue_principal="500000", overdue_interest="0", missed_emis="1"),
+            # DPD 15, 1 missed -> stays False
+            make_row("LN-R18SAFE", phone="+919800003002", oldest_unpaid_due_date="2026-11-26",
+                     overdue_principal="50000", overdue_interest="0", missed_emis="1"),
+        ]),
+    )
+    assert imported.status_code == 202
+    tree = client.get("/api/org-units", headers=l1).json()
+    pl_id = next(p for p in tree["portfolios"] if p["code"] == "PL")["id"]
+
+    new_params = {
+        "missed_emis_gte": {"on": True, "value": 3},
+        "dpd_gt": {"on": True, "value": 30},
+        "overdue_amount_gte": {"on": False, "value": None},
+    }
+    prev = client.post(f"/api/portfolios/{pl_id}/default-rule/preview", headers=l1, json={"params": new_params})
+    assert prev.status_code == 200, prev.text
+    pbody = prev.json()
+    assert (pbody["would_set"], pbody["would_clear"], pbody["would_move_to_field"]) == (1, 0, 1)
+
+    # Preview does not mutate cases before confirmation.
+    hit_before = conn.execute(
+        "SELECT c.* FROM collection_case c JOIN loan_account l ON l.id = c.loan_account_id WHERE l.loan_account_last4 = '0HIT' AND c.lender_id = %s",
+        (lender["lender"],),
+    ).fetchone()
+    assert (hit_before["default_flag"], hit_before["track"]) == (False, "DIGITAL")
+
+    # Mismatched params rejected with 409 STALE_VERSION.
+    mismatch = client.put(
+        f"/api/portfolios/{pl_id}/default-rule",
+        headers=l1,
+        json={
+            "preview_id": pbody["preview_id"],
+            "params": {
+                "missed_emis_gte": {"on": True, "value": 3},
+                "dpd_gt": {"on": True, "value": 25},
+                "overdue_amount_gte": {"on": False, "value": None},
+            },
+        },
+    )
+    assert mismatch.status_code == 409
+
+    confirmed = client.put(
+        f"/api/portfolios/{pl_id}/default-rule",
+        headers=l1,
+        json={"preview_id": pbody["preview_id"], "params": new_params},
+    )
+    assert confirmed.status_code == 202, confirmed.text
+    rule_out = confirmed.json()
+    assert rule_out["version"] == 2
+    assert rule_out["changed"] == 1
+
+    hit_after = conn.execute("SELECT * FROM collection_case WHERE id = %s", (hit_before["id"],)).fetchone()
+    safe_after = conn.execute(
+        "SELECT c.* FROM collection_case c JOIN loan_account l ON l.id = c.loan_account_id WHERE l.loan_account_last4 = 'SAFE' AND c.lender_id = %s",
+        (lender["lender"],),
+    ).fetchone()
+    assert hit_after["default_flag"] is True
+    assert str(hit_after["default_rule_version_id"]) == rule_out["id"]
+    assert hit_after["track"] == "FIELD"
+    assert (safe_after["default_flag"], safe_after["track"]) == (False, "DIGITAL")
+
+    # Reusing preview built against v1 fails 409 against active v2.
+    stale_confirm = client.put(
+        f"/api/portfolios/{pl_id}/default-rule",
+        headers=l1,
+        json={"preview_id": pbody["preview_id"], "params": new_params},
+    )
+    assert stale_confirm.status_code == 409
+
+    rule_audit = [
+        ev for ev in events(conn, lender["lender"])
+        if ev["entity"] == "default_rule" and str(ev["entity_id"]) == rule_out["id"]
+    ]
+    assert any(ev["action"] == "DEFAULT_RULE_CHANGED" for ev in rule_audit)
+
+
+def test_r18_ac4_default_rule_validation_bounds_and_l1_only_permissions(conn, client):
+    lender = seed_lender(conn, "r18-ac4", PASSWORD)
+    conn.commit()
+    l1 = sign_in(client, lender["users"]["l1.north"][1])
+    l2 = sign_in(client, lender["users"]["l2.alpha"][1])
+    ex = sign_in(client, lender["users"]["exec"][1])
+    tree = client.get("/api/org-units", headers=l1).json()
+    pl_id = next(p for p in tree["portfolios"] if p["code"] == "PL")["id"]
+
+    invalid_payloads = [
+        {"missed_emis_gte": {"on": True, "value": 0}, "dpd_gt": {"on": False, "value": None}, "overdue_amount_gte": {"on": False, "value": None}},
+        {"missed_emis_gte": {"on": True, "value": 25}, "dpd_gt": {"on": False, "value": None}, "overdue_amount_gte": {"on": False, "value": None}},
+        {"missed_emis_gte": {"on": False, "value": None}, "dpd_gt": {"on": True, "value": 0}, "overdue_amount_gte": {"on": False, "value": None}},
+        {"missed_emis_gte": {"on": False, "value": None}, "dpd_gt": {"on": True, "value": 721}, "overdue_amount_gte": {"on": False, "value": None}},
+        {"missed_emis_gte": {"on": False, "value": None}, "dpd_gt": {"on": False, "value": None}, "overdue_amount_gte": {"on": True, "value": 99}},
+    ]
+    for bad in invalid_payloads:
+        res = client.post(f"/api/portfolios/{pl_id}/default-rule/preview", headers=l1, json={"params": bad})
+        assert res.status_code == 422, res.text
+        assert res.json()["code"] == "OUT_OF_RANGE"
+        assert "R18-BR4" in (res.json().get("rule_ids") or [])
+
+    valid_params = {
+        "missed_emis_gte": {"on": True, "value": 2},
+        "dpd_gt": {"on": True, "value": 60},
+        "overdue_amount_gte": {"on": False, "value": None},
+    }
+    for headers in (l2, ex):
+        assert client.post(f"/api/portfolios/{pl_id}/default-rule/preview", headers=headers, json={"params": valid_params}).status_code == 403
+        assert client.put(f"/api/portfolios/{pl_id}/default-rule", headers=headers, json={"params": valid_params, "preview_id": "00000000-0000-0000-0000-000000000000"}).status_code == 403
+
+
+def test_r18_ac5_default_flag_routes_to_field_without_changing_score_and_clears_when_unmatched(conn, client):
+    lender = seed_lender(conn, "r18-ac5", PASSWORD)
+    conn.commit()
+    l1 = sign_in(client, lender["users"]["l1.north"][1])
+    client.put("/api/demo/simulated-time", headers=l1, json={"simulated_now": "2026-12-10T10:00:00Z"})
+
+    imported = post_import(
+        client,
+        l1,
+        csv_bytes([
+            make_row("LN-R180FLG", phone="+919800003101", oldest_unpaid_due_date="2026-11-21",
+                     overdue_principal="200000", overdue_interest="0", missed_emis="1"),
+        ]),
+    )
+    assert imported.status_code == 202
+    case = conn.execute(
+        "SELECT c.* FROM collection_case c JOIN loan_account l ON l.id = c.loan_account_id WHERE l.loan_account_last4 = '0FLG' AND c.lender_id = %s",
+        (lender["lender"],),
+    ).fetchone()
+    assert (case["asset_tag"], case["default_flag"], case["track"]) == ("SMA_0", False, "DIGITAL")
+    initial_score_id = case["latest_score_id"]
+    initial_score_val = case["latest_score_value"]
+    tree = client.get("/api/org-units", headers=l1).json()
+    pl_id = next(p for p in tree["portfolios"] if p["code"] == "PL")["id"]
+
+    # Turn default flag ON via dpd_gt=15 -> moves to FIELD while keeping asset_tag='SMA_0' and exact same score.
+    p_set = {"missed_emis_gte": {"on": True, "value": 3}, "dpd_gt": {"on": True, "value": 15}, "overdue_amount_gte": {"on": False, "value": None}}
+    prev1 = client.post(f"/api/portfolios/{pl_id}/default-rule/preview", headers=l1, json={"params": p_set}).json()
+    c1 = client.put(f"/api/portfolios/{pl_id}/default-rule", headers=l1, json={"preview_id": prev1["preview_id"], "params": p_set})
+    assert c1.status_code == 202
+
+    detail = client.get(f"/api/cases/{case['id']}", headers=l1).json()
+    assert detail["default_flag"] is True
+    assert detail["asset_tag"] == "SMA_0"
+    assert detail["track"] == "FIELD"
+    assert detail["score"]["id"] == str(initial_score_id)
+    assert detail["score"]["value"] == initial_score_val
+
+    # Raise threshold back to 90 -> default_flag clears itself and logs audit event.
+    p_clr = {"missed_emis_gte": {"on": True, "value": 3}, "dpd_gt": {"on": True, "value": 90}, "overdue_amount_gte": {"on": False, "value": None}}
+    prev2 = client.post(f"/api/portfolios/{pl_id}/default-rule/preview", headers=l1, json={"params": p_clr}).json()
+    c2 = client.put(f"/api/portfolios/{pl_id}/default-rule", headers=l1, json={"preview_id": prev2["preview_id"], "params": p_clr})
+    assert c2.status_code == 202
+
+    after_clear = client.get(f"/api/cases/{case['id']}", headers=l1).json()
+    assert after_clear["default_flag"] is False
+    flag_events = [
+        ev for ev in events(conn, lender["lender"])
+        if ev["entity"] == "collection_case" and ev["entity_id"] == case["id"] and ev["action"] == "CASE_DEFAULT_FLAG_CHANGED"
+    ]
+    assert len(flag_events) == 2
+
+
+

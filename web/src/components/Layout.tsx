@@ -103,10 +103,12 @@ export default function Layout() {
             <FileBarChart size={16} />
             Reports
           </a>
-          <a href="#" onClick={(e) => e.preventDefault()}>
-            <Settings size={16} />
-            Rules & settings
-          </a>
+          {can('O94') && (
+            <NavLink to="/rules">
+              <Settings size={16} />
+              Rules &amp; settings
+            </NavLink>
+          )}
         </nav>
         {(can('O24') || can('O80')) && <div className="side-label">Governance</div>}
         <nav className="nav">

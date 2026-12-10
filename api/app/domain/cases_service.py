@@ -7,9 +7,9 @@ from uuid import UUID
 
 from ..core import db
 from ..core.errors import ApiError, field_error
-from . import audit, case_state, outbox, pii, scoring
+from . import audit, case_state, classification, outbox, pii, routing, scoring
 from .auth import Principal
-from .scope import case_in_scope, managed_unit_ids
+from .scope import case_in_scope, load_scoped_case, managed_unit_ids
 
 CASE_SUMMARY_FIELDS = (
     "id",
@@ -256,12 +256,7 @@ def list_cases(
 
 def ensure_case_in_scope(conn, p: Principal, case_id: UUID) -> dict:
     """Validate case existence, lender, and org-unit scope for O4 and O10 (R17-BR3)."""
-    case = conn.execute("SELECT * FROM collection_case WHERE id = %s", (case_id,)).fetchone()
-    if case is None:
-        raise ApiError(404, "NOT_FOUND", "No such case.")
-    if case["lender_id"] != p.lender_id or not case_in_scope(conn, p, case["branch_id"]):
-        raise ApiError(403, "FORBIDDEN", "You do not have access to this case.")
-    return case
+    return load_scoped_case(conn, p, case_id)
 
 
 def prepare_case_event_stream(
@@ -291,7 +286,11 @@ def _build_timeline(conn, *, lender_id: UUID, case: dict) -> list[dict]:
         WHERE e.lender_id = %s
           AND e.entity = 'collection_case'
           AND e.entity_id = %s
-          AND e.action IN ('CASE_STATUS_CHANGED', 'CASE_REOPENED', 'CASE_AGED', 'CASE_DEFAULT_FLAG_CHANGED')
+          AND e.action IN (
+            'CASE_STATUS_CHANGED', 'CASE_REOPENED', 'CASE_AGED',
+            'CASE_DEFAULT_FLAG_CHANGED', 'CASE_TRACK_CHANGED',
+            'TRACK_OVERRIDE_SET', 'TRACK_OVERRIDE_CLEARED'
+          )
         ORDER BY e.seq DESC
         """,
         (lender_id, case_id),
@@ -304,19 +303,31 @@ def _build_timeline(conn, *, lender_id: UUID, case: dict) -> list[dict]:
         action = row["action"]
         if action in ("CASE_STATUS_CHANGED", "CASE_REOPENED"):
             summary = f"Status {payload.get('from')} → {payload.get('to')} ({payload.get('cause')})"
+            kind = "STATUS"
         elif action == "CASE_AGED":
             summary = (
                 f"DPD aged {payload.get('from_dpd')} → {payload.get('to_dpd')}"
                 f" · {payload.get('to_asset_tag')}"
             )
+            kind = "STATUS"
+        elif action == "CASE_TRACK_CHANGED":
+            summary = f"Track {payload.get('from')} → {payload.get('to')} ({payload.get('cause')})"
+            kind = "TRACK"
+        elif action == "TRACK_OVERRIDE_SET":
+            summary = f"Track pinned to {payload.get('to')} ({payload.get('reason_code')})"
+            kind = "TRACK"
+        elif action == "TRACK_OVERRIDE_CLEARED":
+            summary = f"Track override cleared ({payload.get('track')})"
+            kind = "TRACK"
         else:
             state_word = "set" if payload.get("to") else "cleared"
             summary = f"Default flag {state_word} (rule v{payload.get('default_rule_version')})"
+            kind = "STATUS"
         if row["reason"]:
             summary += f" · {row['reason']}"
         items.append(
             {
-                "kind": "STATUS",
+                "kind": kind,
                 "id": f"audit-{row['seq']}",
                 "at": at,
                 "actor": actor,
@@ -527,6 +538,8 @@ def get_case_detail(conn, p: Principal, *, case_id: UUID, language: str = "en") 
         else None
     )
 
+    now = classification.effective_now(conn, lender_id)
+    active_pin = case["track_pinned_until"] is not None and case["track_pinned_until"] > now
     return {
         "id": case["id"],
         "version": case["version"],
@@ -534,10 +547,10 @@ def get_case_detail(conn, p: Principal, *, case_id: UUID, language: str = "en") 
         "close_reason": case["close_reason"],
         "track": case["track"],
         "track_since": case["track_since"],
-        "track_pinned_until": case["track_pinned_until"],
-        "track_pin_reason": case["track_pin_reason"],
-        "track_pin_text": case["track_pin_text"],
-        "track_pinned_by": pinned_by["name"] if pinned_by else None,
+        "track_pinned_until": case["track_pinned_until"] if active_pin else None,
+        "track_pin_reason": case["track_pin_reason"] if active_pin else None,
+        "track_pin_text": case["track_pin_text"] if active_pin else None,
+        "track_pinned_by": pinned_by["name"] if (active_pin and pinned_by) else None,
         "dpd": case["dpd"],
         "asset_tag": case["asset_tag"],
         "default_flag": case["default_flag"],
@@ -685,3 +698,40 @@ def close_case(
         verified_permission="O51",
     )
     return {field: updated[field] for field in CASE_SUMMARY_FIELDS}
+
+
+def override_case_track(
+    conn,
+    p: Principal,
+    *,
+    case_id: UUID,
+    version: int,
+    track: str,
+    reason_code: str,
+    reason_text: str | None = None,
+    language: str = "en",
+) -> dict:
+    """Override a case's track for 30 days and return full CaseDetail (O5, R03-BR4)."""
+    routing.override_track(
+        conn,
+        p,
+        case_id=case_id,
+        expected_version=version,
+        track=track,
+        reason_code=reason_code,
+        reason_text=reason_text,
+    )
+    return get_case_detail(conn, p, case_id=case_id, language=language)
+
+
+def clear_case_track_override(
+    conn,
+    p: Principal,
+    *,
+    case_id: UUID,
+    version: int,
+    language: str = "en",
+) -> dict:
+    """Clear a case's track pin, resume auto-moves, and return full CaseDetail (O50, R03-BR4)."""
+    routing.clear_track_override(conn, p, case_id=case_id, expected_version=version)
+    return get_case_detail(conn, p, case_id=case_id, language=language)
