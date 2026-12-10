@@ -13,7 +13,7 @@ from uuid import UUID, uuid4
 import psycopg
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 
-from . import audit, crypto, pii
+from . import audit, case_state, classification, crypto, pii
 from .db import get_db
 from .errors import ApiError
 from .security import Principal, require
@@ -155,18 +155,6 @@ def _validated(row: dict, batch_date: date, default_language: str) -> dict:
     }
 
 
-def _bucket(dpd: int) -> str:
-    if dpd == 0:
-        return "STANDARD"
-    if dpd <= 30:
-        return "SMA_0"
-    if dpd <= 60:
-        return "SMA_1"
-    if dpd <= 90:
-        return "SMA_2"
-    return "NPA"
-
-
 def _borrower_values(b: dict, row: dict) -> list | None:
     """Return updated borrower column values if any supplied contact details changed, else None."""
     changed = any(b[key] != row[value] for key, value in (
@@ -192,17 +180,39 @@ def _borrower_values(b: dict, row: dict) -> list | None:
 
 
 def _insert_case(conn, *, lender_id: UUID, loan_account_id: UUID, borrower_id: UUID,
-                 portfolio_id: UUID, due_date: date, as_of_date: date, amount: int) -> None:
-    dpd = max(0, (as_of_date - due_date).days + 1)
+                 portfolio_id: UUID, due_date: date, as_of_date: date, amount: int,
+                 missed_emis: int | None) -> str:
+    now = classification.effective_now(conn, lender_id)
+    rule = classification.ensure_default_rule(conn, lender_id=lender_id, portfolio_id=portfolio_id)
+    dpd = classification.calculate_dpd(due_date, as_of_date, amount)
+    asset_tag = classification.bucket_for_dpd(dpd, overdue_amount=amount)
+    default_flag = classification.evaluate_default_flag(
+        rule["params"], dpd=dpd, missed_emis=missed_emis, overdue_amount=amount,
+    )
     case_id = uuid4()
     holdout = int.from_bytes(hashlib.sha256(case_id.bytes).digest()[:4], "big") % 100 < 5
+    if amount <= 0:
+        conn.execute(
+            """INSERT INTO collection_case
+               (id,lender_id,loan_account_id,borrower_id,portfolio_id,branch_id,status,close_reason,
+                dpd,asset_tag,default_flag,default_rule_version_id,track,track_since,overdue_amount,
+                pending_amount,holdout,opened_at,closed_at,is_synthetic)
+               VALUES (%s,%s,%s,%s,%s,NULL,'CLOSED','CURED_PER_LENDER_FILE',%s,%s,false,%s,
+                       'UNROUTED',%s,0,0,%s,%s,%s,true)""",
+            (case_id, lender_id, loan_account_id, borrower_id, portfolio_id, dpd, asset_tag,
+             rule["id"], now, holdout, now, now),
+        )
+        return "closed"
     conn.execute(
         """INSERT INTO collection_case
            (id,lender_id,loan_account_id,borrower_id,portfolio_id,branch_id,status,dpd,asset_tag,
-            default_flag,track,track_since,overdue_amount,pending_amount,holdout,is_synthetic)
-           VALUES (%s,%s,%s,%s,%s,NULL,'OPEN',%s,%s,false,'UNROUTED',now(),%s,0,%s,true)""",
-        (case_id, lender_id, loan_account_id, borrower_id, portfolio_id, dpd, _bucket(dpd), amount, holdout),
+            default_flag,default_rule_version_id,track,track_since,overdue_amount,pending_amount,
+            holdout,opened_at,is_synthetic)
+           VALUES (%s,%s,%s,%s,%s,NULL,'OPEN',%s,%s,%s,%s,'UNROUTED',%s,%s,0,%s,%s,true)""",
+        (case_id, lender_id, loan_account_id, borrower_id, portfolio_id, dpd, asset_tag,
+         default_flag, rule["id"], now, amount, holdout, now),
     )
+    return "created"
 
 
 def _process_row(conn, *, lender_id: UUID, batch_id: UUID, row: dict, batch_date: date,
@@ -231,8 +241,8 @@ def _process_row(conn, *, lender_id: UUID, batch_id: UUID, row: dict, batch_date
         if borrower_update is not None:
             conn.execute(
                 """UPDATE borrower SET name=%s,email_enc=%s,email_key_id=%s,address_enc=%s,address_key_id=%s,
-                   pincode=%s,city=%s,state=%s,preferred_language=%s WHERE id=%s""",
-                borrower_update,
+                   pincode=%s,city=%s,state=%s,preferred_language=%s WHERE id=%s AND lender_id=%s""",
+                [*borrower_update, lender_id],
             )
 
     account = pii.find_loan_account(conn, lender_id, data["account_no"])
@@ -250,13 +260,17 @@ def _process_row(conn, *, lender_id: UUID, batch_id: UUID, row: dict, batch_date
             bounce_count=data["bounce_count"], as_of_date=data["as_of_date"],
             last_import_batch_id=batch_id, is_synthetic=True,
         )
-        _insert_case(
+        return _insert_case(
             conn, lender_id=lender_id, loan_account_id=loan["id"], borrower_id=borrower["id"],
-            portfolio_id=portfolio["id"], due_date=data["due_date"], as_of_date=data["as_of_date"], amount=amount,
+            portfolio_id=portfolio["id"], due_date=data["due_date"], as_of_date=data["as_of_date"],
+            amount=amount, missed_emis=data["missed_emis"],
         )
-        return "created"
 
-    case = conn.execute("SELECT * FROM collection_case WHERE loan_account_id = %s", (account["id"],)).fetchone()
+    # Lock the case row before checking post-cutoff payments, cures, or status transitions (R21-BR9, R21-BR10).
+    case = conn.execute(
+        "SELECT * FROM collection_case WHERE loan_account_id = %s AND lender_id = %s FOR UPDATE",
+        (account["id"], lender_id),
+    ).fetchone()
     current = {key: account[key] for key in (
         "portfolio_id", "borrower_id", "emi_amount", "overdue_principal", "overdue_interest", "penal_charges",
         "penal_reason", "outstanding_total", "oldest_unpaid_due_date", "missed_emis", "bounce_count", "as_of_date",
@@ -268,8 +282,7 @@ def _process_row(conn, *, lender_id: UUID, batch_id: UUID, row: dict, batch_date
         "outstanding_total": data["outstanding_total"], "oldest_unpaid_due_date": data["due_date"],
         "missed_emis": data["missed_emis"], "bounce_count": data["bounce_count"], "as_of_date": data["as_of_date"],
     }
-    changed = borrower_changed or current != wanted
-    if not changed:
+    if not (borrower_changed or current != wanted):
         return "unchanged"
 
     number = crypto.normalise_loan_account_no(data["account_no"])
@@ -279,24 +292,174 @@ def _process_row(conn, *, lender_id: UUID, batch_id: UUID, row: dict, batch_date
            loan_account_no_key_id=%s,loan_account_last4=%s,emi_amount=%s,overdue_principal=%s,
            overdue_interest=%s,penal_charges=%s,penal_reason=%s,outstanding_total=%s,
            oldest_unpaid_due_date=%s,missed_emis=%s,bounce_count=%s,as_of_date=%s,last_import_batch_id=%s
-           WHERE id=%s""",
+           WHERE id=%s AND lender_id=%s""",
         (portfolio["id"], borrower["id"], enc, key_id, number[-4:], data["emi_amount"],
          data["overdue_principal"], data["overdue_interest"], data["penal_charges"], data["penal_reason"],
          data["outstanding_total"], data["due_date"], data["missed_emis"], data["bounce_count"],
-         data["as_of_date"], batch_id, account["id"]),
+         data["as_of_date"], batch_id, account["id"], lender_id),
     )
-    if case:
-        dpd = max(0, (data["as_of_date"] - data["due_date"]).days + 1)
-        conn.execute(
-            """UPDATE collection_case SET borrower_id=%s,portfolio_id=%s,dpd=%s,asset_tag=%s,
-               overdue_amount=%s,is_synthetic=true,version=version+1 WHERE id=%s""",
-            (borrower["id"], portfolio["id"], dpd, _bucket(dpd), amount, case["id"]),
+    if case is not None:
+        return _sync_existing_case(
+            conn, lender_id=lender_id, case=case, borrower_id=borrower["id"],
+            portfolio_id=portfolio["id"], amount=amount, data=data,
         )
-    else:
-        _insert_case(
-            conn, lender_id=lender_id, loan_account_id=account["id"], borrower_id=borrower["id"],
-            portfolio_id=portfolio["id"], due_date=data["due_date"], as_of_date=data["as_of_date"], amount=amount,
+    return _insert_case(
+        conn, lender_id=lender_id, loan_account_id=account["id"], borrower_id=borrower["id"],
+        portfolio_id=portfolio["id"], due_date=data["due_date"], as_of_date=data["as_of_date"],
+        amount=amount, missed_emis=data["missed_emis"],
+    )
+
+
+def _sync_existing_case(conn, *, lender_id: UUID, case: dict, borrower_id: UUID,
+                        portfolio_id: UUID, amount: int, data: dict) -> str:
+    """Recompute DPD, bucket, default flag, cure, or reopen state for an existing case on re-import."""
+    rule = classification.ensure_default_rule(conn, lender_id=lender_id, portfolio_id=portfolio_id)
+    # Deduct confirmed payments posted on/after as_of_date end-of-day IST so stale snapshots never erase newer cash (Data Model §3 E8, R10-BR1).
+    cutoff = classification.end_of_ist_day(data["as_of_date"])
+    confirmed_after = conn.execute(
+        "SELECT coalesce(sum(amount), 0) AS total FROM payment"
+        " WHERE case_id = %s AND lender_id = %s AND state = 'CONFIRMED' AND confirmed_at >= %s",
+        (case["id"], lender_id, cutoff),
+    ).fetchone()["total"]
+    effective_amount = max(0, amount - confirmed_after)
+    dpd = classification.calculate_dpd(data["due_date"], data["as_of_date"], effective_amount)
+    reopening = case["status"] in case_state.TERMINAL_STATUSES and effective_amount > 0
+    # R18-BR3: sticky NPA persists on open cases, while reopened cases start a new default evaluation without carrying prior NPA.
+    asset_tag = classification.bucket_for_dpd(
+        dpd,
+        current_asset_tag=None if reopening else case["asset_tag"],
+        overdue_amount=effective_amount,
+    )
+    default_flag = classification.evaluate_default_flag(
+        rule["params"], dpd=dpd, missed_emis=data["missed_emis"], overdue_amount=effective_amount,
+    )
+
+    if case["status"] in case_state.TERMINAL_STATUSES:
+        if reopening:
+            # R21-BR6: reopening restores the same case row to OPEN / UNROUTED with history preserved.
+            reopened = case_state.transition_case(
+                conn,
+                lender_id=lender_id,
+                case_id=case["id"],
+                to_status="OPEN",
+                cause="REIMPORT_OVERDUE",
+                actor_id=case_state.SYSTEM_ACTOR_ID,
+                actor_role="SYSTEM",
+                expected_version=case["version"],
+                extra_updates={
+                    "borrower_id": borrower_id,
+                    "portfolio_id": portfolio_id,
+                    "dpd": dpd,
+                    "asset_tag": asset_tag,
+                    "default_flag": default_flag,
+                    "default_rule_version_id": rule["id"],
+                    "overdue_amount": effective_amount,
+                    "is_synthetic": True,
+                },
+            )
+            classification.record_default_flag_change(
+                conn, lender_id=lender_id, case=case, new_flag=default_flag, rule=rule, new_version=reopened["version"],
+            )
+        else:
+            conn.execute(
+                """UPDATE collection_case
+                   SET borrower_id=%s,portfolio_id=%s,overdue_amount=0,dpd=0,asset_tag='STANDARD',
+                       default_flag=false,is_synthetic=true,version=version+1
+                   WHERE id=%s AND lender_id=%s AND version=%s""",
+                (borrower_id, portfolio_id, case["id"], lender_id, case["version"]),
+            )
+        return "updated"
+
+    if amount == 0:
+        # R01-BR6: file-reported cure closes as CURED_PER_LENDER_FILE unless provisional cash or open dispute holds it open.
+        has_provisional_cash = conn.execute(
+            "SELECT 1 FROM payment WHERE case_id = %s AND lender_id = %s AND source = 'CASH' AND state = 'PROVISIONAL' LIMIT 1",
+            (case["id"], lender_id),
+        ).fetchone() is not None
+        has_open_dispute = conn.execute(
+            "SELECT 1 FROM dispute WHERE case_id = %s AND lender_id = %s AND state = 'OPEN' LIMIT 1",
+            (case["id"], lender_id),
+        ).fetchone() is not None
+        if has_provisional_cash or has_open_dispute:
+            target_rule_id = rule["id"] if case["default_flag"] else case["default_rule_version_id"]
+            updated_case = conn.execute(
+                """UPDATE collection_case
+                   SET borrower_id=%s,portfolio_id=%s,dpd=0,asset_tag=%s,default_flag=false,
+                       default_rule_version_id=%s,overdue_amount=0,is_synthetic=true,version=version+1
+                   WHERE id=%s AND lender_id=%s AND version=%s
+                   RETURNING version""",
+                (
+                    borrower_id,
+                    portfolio_id,
+                    "NPA" if case["asset_tag"] == "NPA" else "STANDARD",
+                    target_rule_id,
+                    case["id"],
+                    lender_id,
+                    case["version"],
+                ),
+            ).fetchone()
+            classification.record_default_flag_change(
+                conn, lender_id=lender_id, case=case, new_flag=False, rule=rule, new_version=updated_case["version"],
+            )
+            case_state.open_cure_held_escalation(conn, case=case)
+            return "updated"
+        cured = case_state.transition_case(
+            conn,
+            lender_id=lender_id,
+            case_id=case["id"],
+            to_status="CLOSED",
+            cause="CURED_PER_LENDER_FILE",
+            actor_id=case_state.SYSTEM_ACTOR_ID,
+            actor_role="SYSTEM",
+            expected_version=case["version"],
+            extra_updates={
+                "borrower_id": borrower_id,
+                "portfolio_id": portfolio_id,
+                **({"default_rule_version_id": rule["id"]} if case["default_flag"] else {}),
+                "is_synthetic": True,
+            },
         )
+        classification.record_default_flag_change(
+            conn, lender_id=lender_id, case=case, new_flag=False, rule=rule, new_version=cured["version"],
+        )
+        return "closed"
+
+    if effective_amount == 0:
+        # Post-cutoff confirmed payments covered this row's arrears -> PAID rather than CURED_PER_LENDER_FILE (R10-BR1, R18-BR3).
+        case_state.transition_case(
+            conn,
+            lender_id=lender_id,
+            case_id=case["id"],
+            to_status="PAID",
+            cause="PAYMENT_CONFIRMED",
+            actor_id=case_state.SYSTEM_ACTOR_ID,
+            actor_role="SYSTEM",
+            expected_version=case["version"],
+            extra_updates={
+                "borrower_id": borrower_id,
+                "portfolio_id": portfolio_id,
+                "dpd": 0,
+                "asset_tag": "STANDARD",
+                "overdue_amount": 0,
+                **({"default_rule_version_id": rule["id"]} if case["default_flag"] else {}),
+                "is_synthetic": True,
+            },
+        )
+        return "updated"
+
+    flag_changed = default_flag != case["default_flag"]
+    target_rule_id = rule["id"] if (flag_changed or case["default_rule_version_id"] is None) else case["default_rule_version_id"]
+    updated_case = conn.execute(
+        """UPDATE collection_case
+           SET borrower_id=%s,portfolio_id=%s,dpd=%s,asset_tag=%s,default_flag=%s,
+               default_rule_version_id=%s,overdue_amount=%s,is_synthetic=true,version=version+1
+           WHERE id=%s AND lender_id=%s AND version=%s
+           RETURNING version""",
+        (borrower_id, portfolio_id, dpd, asset_tag, default_flag, target_rule_id, effective_amount, case["id"], lender_id, case["version"]),
+    ).fetchone()
+    classification.record_default_flag_change(
+        conn, lender_id=lender_id, case=case, new_flag=default_flag, rule=rule, new_version=updated_case["version"],
+    )
     return "updated"
 
 
@@ -310,18 +473,12 @@ async def create_import(
 ):
     if not is_synthetic:
         raise ApiError(422, "RULE_BLOCKED", "Prototype imports must be synthetic.", rule_ids=["R01-BR9"])
-    lender = conn.execute(
-        """SELECT default_language,
-                  ((now() + CASE WHEN demo_mode THEN coalesce(simulated_offset, '0') ELSE interval '0' END)
-                   AT TIME ZONE 'Asia/Kolkata')::date AS sim_date
-           FROM lender WHERE id=%s""",
-        (p.lender_id,),
-    ).fetchone()
+    lender = conn.execute("SELECT default_language FROM lender WHERE id=%s", (p.lender_id,)).fetchone()
     if not lender:
         raise ApiError(404, "NOT_FOUND", "Lender not found.")
     raw = await file.read(MAX_BYTES + 1)
     fmt, rows = parse_rows(file.filename or "upload", raw)
-    upload_date = as_of_date or lender["sim_date"]
+    upload_date = as_of_date or classification.effective_today(conn, p.lender_id)
     digest = hashlib.sha256(raw).hexdigest()
 
     # Normalize account keys before duplicate detection; all copies of a repeated key are rejected.
@@ -367,9 +524,9 @@ async def create_import(
 
     conn.execute(
         """UPDATE import_batch SET state='COMPLETED',created_count=%s,updated_count=%s,
-           unchanged_count=%s,closed_count=%s,rejected=%s WHERE id=%s""",
+           unchanged_count=%s,closed_count=%s,rejected=%s WHERE id=%s AND lender_id=%s""",
         (counts["created"], counts["updated"], counts["unchanged"], counts["closed"],
-         json.dumps(rejected), batch_id),
+         json.dumps(rejected), batch_id, p.lender_id),
     )
     audit.record(
         conn, lender_id=p.lender_id, actor_id=p.user_id, actor_role=p.role,

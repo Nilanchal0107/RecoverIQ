@@ -92,6 +92,7 @@ REQUESTS = {
     "O82": ("PATCH", f"/api/users/{uuid.uuid4()}", {"name": "x"}),
     "O89": ("POST", "/api/setup/first-exec", {}),
     "O9": ("POST", f"/api/cases/{uuid.uuid4()}/unmask", {"field": "PHONE", "reason": "R17-AC1 check"}),
+    "O51": ("POST", f"/api/cases/{uuid.uuid4()}/close", {"version": 1, "close_reason": "SETTLED", "reason": "R17-AC1 check"}),
     "O26": ("POST", "/api/imports", None),
     "O90": ("GET", f"/api/imports/{uuid.uuid4()}", None),
     "O44": ("PUT", "/api/demo/simulated-time", {"simulated_now": None}),

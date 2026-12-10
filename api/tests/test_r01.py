@@ -1,11 +1,14 @@
-"""R01 Case Intake: TK-05 acceptance checks (Test Plan §2)."""
+"""R01 Case Intake: TK-05 and TK-06 acceptance checks (Test Plan §2)."""
 
 import csv
 import io
 import json
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
+from app import case_state
 from app.seed import seed_lender
-from tests.conftest import PASSWORD, sign_in
+from tests.conftest import PASSWORD, events, sign_in
 
 HEADERS = [
     "loan_account_no", "portfolio_code", "borrower_name", "phone", "pincode", "state",
@@ -192,3 +195,308 @@ def test_r01_ac6_import_succeeds_when_demo_mode_is_false(conn, client):
     response = post_import(client, headers, csv_bytes([make_row("LN-AC6-NONDEMO")]))
     assert response.status_code == 202, response.text
     assert response.json()["created_count"] == 1
+
+
+def test_r01_ac2_dpd_and_buckets_match_boundary_table(conn, client):
+    lender = seed_lender(conn, "r01-ac2", PASSWORD)
+    conn.commit()
+    headers = sign_in(client, lender["users"]["l1.north"][1])
+
+    # Fixture relative to AS_OF = 2026-12-10: covers 0 (cured), 1, 30/31, 60/61, and 90/91 edges.
+    fixtures = [
+        ("LN-AC2-0", "2026-12-01", "0", "0", 0, "STANDARD", False, "CLOSED"),
+        ("LN-AC2-1", "2026-12-10", "100000", "5000", 1, "SMA_0", False, "OPEN"),
+        ("LN-AC2-30", "2026-11-11", "100000", "5000", 30, "SMA_0", False, "OPEN"),
+        ("LN-AC2-31", "2026-11-10", "100000", "5000", 31, "SMA_1", False, "OPEN"),
+        ("LN-AC2-60", "2026-10-12", "100000", "5000", 60, "SMA_1", False, "OPEN"),
+        ("LN-AC2-61", "2026-10-11", "100000", "5000", 61, "SMA_2", False, "OPEN"),
+        ("LN-AC2-90", "2026-09-12", "100000", "5000", 90, "SMA_2", False, "OPEN"),
+        ("LN-AC2-91", "2026-09-11", "100000", "5000", 91, "NPA", True, "OPEN"),
+    ]
+    rows = [
+        make_row(
+            acct,
+            phone=f"+9198000001{idx:02d}",
+            oldest_unpaid_due_date=due,
+            overdue_principal=principal,
+            overdue_interest=interest,
+            missed_emis="1",
+        )
+        for idx, (acct, due, principal, interest, *_rest) in enumerate(fixtures, start=1)
+    ]
+    response = post_import(client, headers, csv_bytes(rows))
+    assert response.status_code == 202, response.text
+    body = response.json()
+    assert (body["created_count"], body["closed_count"], body["rejected"]) == (7, 1, [])
+
+    stored = conn.execute(
+        """SELECT l.loan_account_last4, c.dpd, c.asset_tag, c.default_flag, c.default_rule_version_id,
+                  c.status, c.close_reason, c.opened_at
+           FROM collection_case c
+           JOIN loan_account l ON l.id = c.loan_account_id
+           WHERE c.lender_id = %s""",
+        (lender["lender"],),
+    ).fetchall()
+    by_last4 = {row["loan_account_last4"]: row for row in stored}
+    for acct, _due, _p, _i, exp_dpd, exp_tag, exp_default, exp_status in fixtures:
+        row = by_last4[acct[-4:]]
+        assert row["dpd"] == exp_dpd, (acct, row)
+        assert row["asset_tag"] == exp_tag, (acct, row)
+        assert row["default_flag"] is exp_default, (acct, row)
+        assert row["default_rule_version_id"] is not None, (acct, row)
+        assert row["status"] == exp_status, (acct, row)
+        if exp_status == "OPEN":
+            assert row["opened_at"] is not None
+        else:
+            assert row["close_reason"] == "CURED_PER_LENDER_FILE"
+
+
+def test_r01_ac5_cured_row_closes_open_case_and_missing_account_is_unchanged(conn, client):
+    lender = seed_lender(conn, "r01-ac5a", PASSWORD)
+    conn.commit()
+    l1 = sign_in(client, lender["users"]["l1.north"][1])
+
+    first = post_import(
+        client,
+        l1,
+        csv_bytes([
+            make_row("LN-CURE-1", phone="+919800000501", oldest_unpaid_due_date="2026-09-01", missed_emis="4"),
+            make_row("LN-MISS-2", phone="+919800000502", oldest_unpaid_due_date="2026-11-15", missed_emis="1"),
+        ]),
+    )
+    assert first.status_code == 202, first.text
+    assert first.json()["created_count"] == 2
+
+    cases = conn.execute(
+        """SELECT l.loan_account_last4, c.*
+           FROM collection_case c JOIN loan_account l ON l.id = c.loan_account_id
+           WHERE c.lender_id = %s""",
+        (lender["lender"],),
+    ).fetchall()
+    by_last4 = {row["loan_account_last4"]: row for row in cases}
+    cured_before = by_last4["RE-1"]
+    missing_before = by_last4["SS-2"]
+    assert cured_before["asset_tag"] == "NPA"
+
+    # Put LN-CURE-1 into PTP with an open promise before the lender file reports it cured.
+    case_state.transition_case(
+        conn, lender_id=lender["lender"], case_id=cured_before["id"],
+        to_status="IN_PROGRESS", cause="FIRST_CONTACT",
+        actor_id=case_state.SYSTEM_ACTOR_ID, actor_role="SYSTEM",
+    )
+    case_state.transition_case(
+        conn, lender_id=lender["lender"], case_id=cured_before["id"],
+        to_status="PTP", cause="PROMISE_RECORDED",
+        actor_id=lender["users"]["l2.alpha"][0], actor_role="L2",
+    )
+    conn.execute(
+        """INSERT INTO promise_to_pay (lender_id, case_id, amount, due_date, deadline_at, state, created_by)
+           VALUES (%s, %s, 50000, '2026-12-15', '2026-12-16T18:29:00Z', 'CREATED', %s)""",
+        (lender["lender"], cured_before["id"], lender["users"]["l2.alpha"][0]),
+    )
+    conn.commit()
+    cured_before = conn.execute("SELECT * FROM collection_case WHERE id = %s", (cured_before["id"],)).fetchone()
+
+    # Second file reports LN-CURE-1 with nothing overdue and omits LN-MISS-2 completely.
+    second = post_import(
+        client,
+        l1,
+        csv_bytes([
+            make_row(
+                "LN-CURE-1",
+                phone="+919800000501",
+                oldest_unpaid_due_date="2026-09-01",
+                overdue_principal="0",
+                overdue_interest="0",
+                penal_charges="0",
+                missed_emis="0",
+            ),
+        ]),
+    )
+    assert second.status_code == 202, second.text
+    body = second.json()
+    assert (body["created_count"], body["updated_count"], body["closed_count"]) == (0, 0, 1)
+
+    cured_after = conn.execute("SELECT * FROM collection_case WHERE id = %s", (cured_before["id"],)).fetchone()
+    missing_after = conn.execute("SELECT * FROM collection_case WHERE id = %s", (missing_before["id"],)).fetchone()
+
+    assert cured_after["status"] == "CLOSED"
+    assert cured_after["status"] != "PAID"
+    assert cured_after["close_reason"] == "CURED_PER_LENDER_FILE"
+    assert cured_after["closed_at"] is not None
+    assert cured_after["paid_at"] is None
+    assert cured_after["dpd"] == 0
+    assert cured_after["asset_tag"] == "STANDARD"
+    assert cured_after["default_flag"] is False
+    assert cured_after["version"] == cured_before["version"] + 1
+    promise_state = conn.execute(
+        "SELECT state, judged_at FROM promise_to_pay WHERE case_id = %s",
+        (cured_before["id"],),
+    ).fetchone()
+    assert promise_state["state"] == "CANCELLED" and promise_state["judged_at"] is not None
+
+    # Account omitted from the file is left completely unchanged (R01-BR6).
+    assert missing_after["status"] == missing_before["status"]
+    assert missing_after["dpd"] == missing_before["dpd"]
+    assert missing_after["overdue_amount"] == missing_before["overdue_amount"]
+    assert missing_after["version"] == missing_before["version"]
+
+    assert any(
+        e["action"] == "CASE_STATUS_CHANGED"
+        and e["entity_id"] == cured_before["id"]
+        and e["payload"].get("to") == "CLOSED"
+        and e["payload"].get("close_reason") == "CURED_PER_LENDER_FILE"
+        for e in events(conn, lender["lender"])
+    )
+
+
+def test_r01_ac5_provisional_cash_or_open_dispute_holds_cure_and_escalates_to_l2(conn, client):
+    lender = seed_lender(conn, "r01-ac5b", PASSWORD)
+    conn.commit()
+    l1 = sign_in(client, lender["users"]["l1.north"][1])
+
+    first = post_import(
+        client,
+        l1,
+        csv_bytes([
+            make_row("LN-CASH-1", phone="+919800000511", overdue_principal="200000", overdue_interest="0"),
+            make_row("LN-DISP-2", phone="+919800000512", overdue_principal="200000", overdue_interest="0"),
+        ]),
+    )
+    assert first.status_code == 202, first.text
+    rows = conn.execute(
+        """SELECT l.loan_account_last4, c.*
+           FROM collection_case c JOIN loan_account l ON l.id = c.loan_account_id
+           WHERE c.lender_id = %s""",
+        (lender["lender"],),
+    ).fetchall()
+    by_last4 = {row["loan_account_last4"]: row for row in rows}
+    cash_case = by_last4["SH-1"]
+    disp_case = by_last4["SP-2"]
+
+    now = datetime.now(UTC)
+    conn.execute("UPDATE collection_case SET branch_id = %s WHERE id = %s",
+                 (lender["branches"]["Alpha"], cash_case["id"]))
+    conn.execute(
+        """INSERT INTO payment (lender_id, case_id, borrower_id, source, amount, state,
+                                collected_at, sync_result, deposit_due_at)
+           VALUES (%s, %s, %s, 'CASH', 200000, 'PROVISIONAL', %s, 'APPLIED', %s)""",
+        (lender["lender"], cash_case["id"], cash_case["borrower_id"], now, now + timedelta(days=1)),
+    )
+    conn.execute(
+        "UPDATE collection_case SET status = 'DISPUTED', status_before_dispute = 'OPEN', pending_amount = 0 WHERE id = %s",
+        (disp_case["id"],),
+    )
+    conn.execute(
+        """INSERT INTO dispute (lender_id, case_id, type, note, raised_by, owner_user_id, level, state, due_at)
+           VALUES (%s, %s, 'PAID_CLAIM', 'Borrower claims paid', %s, %s, 'L2', 'OPEN', %s)""",
+        (lender["lender"], disp_case["id"], lender["users"]["l2.alpha"][0], lender["users"]["l2.alpha"][0],
+         now + timedelta(days=7)),
+    )
+    conn.commit()
+
+    cured_rows = [
+        make_row("LN-CASH-1", phone="+919800000511", overdue_principal="0", overdue_interest="0", missed_emis="0"),
+        make_row("LN-DISP-2", phone="+919800000512", overdue_principal="0", overdue_interest="0", missed_emis="0"),
+    ]
+    second = post_import(client, l1, csv_bytes(cured_rows))
+    assert second.status_code == 202, second.text
+    assert (second.json()["closed_count"], second.json()["updated_count"]) == (0, 2)
+
+    cash_after = conn.execute("SELECT status FROM collection_case WHERE id = %s", (cash_case["id"],)).fetchone()
+    disp_after = conn.execute("SELECT status FROM collection_case WHERE id = %s", (disp_case["id"],)).fetchone()
+    assert cash_after["status"] == "OPEN"
+    assert disp_after["status"] == "DISPUTED"
+
+    escs = conn.execute(
+        "SELECT * FROM escalation WHERE lender_id = %s AND cause = 'CURE_HELD' ORDER BY case_id",
+        (lender["lender"],),
+    ).fetchall()
+    assert len(escs) == 2
+    by_case = {e["case_id"]: e for e in escs}
+    assert by_case[cash_case["id"]]["owner_user_id"] == lender["users"]["l2.alpha"][0]
+    assert by_case[cash_case["id"]]["level"] == "L2"
+    assert by_case[disp_case["id"]]["level"] == "L1"  # unmapped branch falls back to L1
+
+    # Re-importing the same cured rows with modified email must not stack duplicate CURE_HELD escalations.
+    third = post_import(
+        client,
+        l1,
+        csv_bytes([
+            make_row("LN-CASH-1", phone="+919800000511", overdue_principal="0", overdue_interest="0",
+                     missed_emis="0", email="updated@example.test"),
+        ]),
+    )
+    assert third.status_code == 202, third.text
+    assert conn.execute(
+        "SELECT count(*) AS n FROM escalation WHERE case_id = %s AND cause = 'CURE_HELD'",
+        (cash_case["id"],),
+    ).fetchone()["n"] == 1
+
+    # Mapped branch without an active L2 falls back to that branch's parent regional L1 (not another region's L1).
+    first_reg = post_import(
+        client,
+        l1,
+        csv_bytes([
+            make_row("LN-REG-3", phone="+919800000513", overdue_principal="200000", overdue_interest="0"),
+            make_row("LN-BACK-4", phone="+919800000514", oldest_unpaid_due_date="2026-12-01",
+                     overdue_principal="200000", overdue_interest="0"),
+        ]),
+    )
+    assert first_reg.status_code == 202, first_reg.text
+    reg_rows = {
+        r["loan_account_last4"]: r
+        for r in conn.execute(
+            """SELECT l.loan_account_last4, c.*
+               FROM collection_case c JOIN loan_account l ON l.id = c.loan_account_id
+               WHERE c.lender_id = %s AND l.loan_account_last4 IN ('EG-3', 'CK-4')""",
+            (lender["lender"],),
+        ).fetchall()
+    }
+    reg_case = reg_rows["EG-3"]
+    back_case = reg_rows["CK-4"]
+    echo_branch = conn.execute(
+        "INSERT INTO org_unit (lender_id, kind, parent_id, name) VALUES (%s, 'BRANCH', %s, 'South Echo') RETURNING id",
+        (lender["lender"], lender["regions"]["South"]),
+    ).fetchone()["id"]
+    conn.execute("UPDATE collection_case SET branch_id = %s WHERE id = %s", (echo_branch, reg_case["id"]))
+    conn.execute(
+        """INSERT INTO payment (lender_id, case_id, borrower_id, source, amount, state,
+                                collected_at, sync_result, deposit_due_at)
+           VALUES (%s, %s, %s, 'CASH', 200000, 'PROVISIONAL', %s, 'APPLIED', %s)""",
+        (lender["lender"], reg_case["id"], reg_case["borrower_id"], now, now + timedelta(days=1)),
+    )
+    # Post-cutoff confirmed payment covers LN-BACK-4 for an older snapshot (must close as PAID, not CURED_PER_LENDER_FILE).
+    case_state.apply_confirmed_payment(
+        conn, lender_id=lender["lender"], case_id=back_case["id"], amount=100000,
+        source="WEBHOOK", gateway_payment_id="pay_r01_ac5_postcutoff",
+        confirmed_at=datetime(2026, 12, 10, 15, 0, tzinfo=ZoneInfo("Asia/Kolkata")),
+    )
+    conn.commit()
+
+    # Trigger CURE_HELD on LN-REG-3 and re-import backdated LN-BACK-4 (as_of_date = 2026-12-09) with remaining 100,000.
+    held_reg = post_import(
+        client, l1,
+        csv_bytes([make_row("LN-REG-3", phone="+919800000513", overdue_principal="0", overdue_interest="0", missed_emis="0")]),
+    )
+    assert held_reg.status_code == 202 and held_reg.json()["updated_count"] == 1
+    reg_esc = conn.execute(
+        "SELECT owner_user_id, level FROM escalation WHERE case_id = %s AND cause = 'CURE_HELD'",
+        (reg_case["id"],),
+    ).fetchone()
+    assert reg_esc == {"owner_user_id": lender["users"]["l1.south"][0], "level": "L1"}
+
+    back_resp = client.post(
+        "/api/imports",
+        headers=l1,
+        files={"file": ("back.csv", csv_bytes([
+            make_row("LN-BACK-4", phone="+919800000514", oldest_unpaid_due_date="2026-12-01",
+                     overdue_principal="100000", overdue_interest="0", missed_emis="1"),
+        ]), "text/csv")},
+        data={"as_of_date": "2026-12-09", "is_synthetic": "true"},
+    )
+    assert back_resp.status_code == 202, back_resp.text
+    back_after = conn.execute("SELECT status, close_reason FROM collection_case WHERE id = %s", (back_case["id"],)).fetchone()
+    assert (back_after["status"], back_after["close_reason"]) == ("PAID", None)
+
+
