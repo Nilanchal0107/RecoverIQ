@@ -15,7 +15,7 @@ The test `test_r17_ac1_*` compares this table with API Contracts §3, cell by ce
 
 import uuid
 
-from .errors import ApiError
+from ..core.errors import ApiError
 
 BUSINESS_ROLES = ("AGENT", "L2", "L1", "EXEC")
 DEFAULT_RANKS = {"AGENT": 1, "L2": 2, "L1": 3, "EXEC": 4}  # AS2

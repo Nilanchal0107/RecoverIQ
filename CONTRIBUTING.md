@@ -38,12 +38,29 @@ Run the web app against it with `VITE_API_BASE_URL=http://localhost:8000` (the d
 
 ```
 cd api && python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
-MIGRATION_DATABASE_URL=postgresql://postgres:<POSTGRES_PASSWORD>@localhost:<db port>/postgres .venv/bin/python -m pytest
+MIGRATION_DATABASE_URL=postgresql://postgres:<POSTGRES_PASSWORD>@localhost:<db port>/postgres \
+  DATABASE_URL=postgresql://postgres:<POSTGRES_PASSWORD>@localhost:<db port>/postgres \
+  .venv/bin/python -m pytest
 ```
 
 The tests use the owner login to make a new database for each test. The API under test logs in as a restricted test login, as in production.
 
 `openapi.json` is regenerated with `python -c "import json; from app.main import app; json.dump(app.openapi(), open('../openapi.json','w'), indent=2)"` from `api/`. **Agent app:** setup is added by `TK-13`.
+
+## Code structure
+
+Keep top-level directories (`api/`, `web/`, `docs/`) and root entry files (`openapi.json`, `.env.example`, `docker-compose.yml`) in place (`T-13`). New code follows these layers:
+
+- **Backend (`api/app/`):**
+  - `core/` — config, DB connections, error bodies, field crypto/masking, password/JWT primitives. No domain imports.
+  - `domain/` — business rules, permissions, scope checks, audit chain, PII views, parsers, and DB services.
+  - `routes/` — thin FastAPI routers (request schema → `Depends(require("O.."))` → domain call → response).
+  - Top-level entrypoints stay at `app.main` (`uvicorn app.main:app`), `app.migrate`, and `app.seed`.
+- **Frontend (`web/src/`):**
+  - `api/` — `client.ts` (auth/refresh/fetch), `types.ts`, and domain endpoint modules (`auth.ts`, `users.ts`, `audit.ts`, `imports.ts`).
+  - `lib/` — shared IST date/time and error-message helpers (`format.ts`).
+  - `components/` — shared shell (`Layout.tsx`), badges (`ui.tsx`), and extracted feature modals/panels.
+  - `pages/` — screen composition and state wiring.
 
 ## Pick a ticket
 

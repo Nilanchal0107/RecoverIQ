@@ -5,8 +5,8 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app import case_state, classification
-from app.errors import ApiError
+from app.core.errors import ApiError
+from app.domain import case_state, classification
 from app.seed import seed_lender
 from tests.conftest import PASSWORD, events, sign_in
 from tests.test_r01 import csv_bytes, make_row, post_import

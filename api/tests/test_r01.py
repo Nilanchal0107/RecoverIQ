@@ -6,7 +6,7 @@ import json
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from app import case_state
+from app.domain import case_state
 from app.seed import seed_lender
 from tests.conftest import PASSWORD, events, sign_in
 

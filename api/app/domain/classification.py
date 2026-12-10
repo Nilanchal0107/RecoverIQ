@@ -7,7 +7,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from . import audit
-from .errors import ApiError
+from ..core.errors import ApiError
 
 IST = ZoneInfo("Asia/Kolkata")
 UTC = ZoneInfo("UTC")

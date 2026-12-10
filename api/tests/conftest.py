@@ -25,8 +25,10 @@ for _name, _value in TEST_KEYS.items():
     os.environ.setdefault(_name, _value)
 ADMIN_URL = os.environ.get("MIGRATION_DATABASE_URL") or os.environ["DATABASE_URL"]  # the owner login
 # These imports come after the environment is set, because app.config reads it at import.
-from app import db, main, migrate, sessions  # noqa: E402
-from app.security import make_token  # noqa: E402
+from app import main, migrate  # noqa: E402
+from app.core import db  # noqa: E402
+from app.core.security import make_token  # noqa: E402
+from app.domain import sessions  # noqa: E402
 
 PASSWORD = "test-pass-123"  # synthetic test account
 APP_LOGIN = "recoveriq_test_api"

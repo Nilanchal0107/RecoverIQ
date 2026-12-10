@@ -5,7 +5,7 @@ import pytest
 from fastapi.routing import APIRoute
 
 from app import main
-from app.permissions import DEFAULT_RANKS, NON_USER_OPERATIONS, RANK_PERMISSIONS, permissions_of
+from app.domain.permissions import DEFAULT_RANKS, NON_USER_OPERATIONS, RANK_PERMISSIONS, permissions_of
 from app.seed import seed_lender
 from tests import matrix_doc
 from tests.conftest import PASSWORD, events, sign_in, token_for

@@ -11,7 +11,7 @@ Rules:
 - The keys are in the environment only, never in the repository, the database or the vault (R16-BR5).
 
 Format (Decision Log 2026-12-09):
-- A stored value is: 12-byte random nonce ‖ ciphertext ‖ 16-byte tag.
+- A stored value is: 12-byte random nonce || ciphertext || 16-byte tag.
 - The associated data is "recoveriq:<lender_id>:<column>". Thus a value copied to another column or to
   another lender does not decrypt.
 - A blind index is HMAC-SHA-256(PII_BIDX_KEY, "<lender_id>:<kind>:<normalised value>"). The same phone
@@ -78,7 +78,8 @@ def encrypt(value: str, *, lender_id, column: str) -> tuple[bytes, str]:
     """Return (stored value, key ID) for one personal field."""
     key_id, keys, _ = _keys()
     nonce = secrets.token_bytes(12)
-    return nonce + AESGCM(keys[key_id]).encrypt(nonce, value.encode(), _aad(lender_id, column)), key_id
+    ciphertext = AESGCM(keys[key_id]).encrypt(nonce, value.encode(), _aad(lender_id, column))
+    return nonce + ciphertext, key_id
 
 
 def decrypt(stored: bytes, key_id: str, *, lender_id, column: str) -> str:

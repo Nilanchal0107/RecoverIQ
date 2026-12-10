@@ -10,8 +10,8 @@ rank of the reader, as the permission check does (R17-BR1).
 
 from uuid import UUID
 
-from . import crypto
-from .masking import mask_email, mask_loan_account_no, mask_name, mask_phone
+from ..core import crypto
+from ..core.masking import mask_email, mask_loan_account_no, mask_name, mask_phone
 from .permissions import DEFAULT_RANKS
 
 # How each role sees each borrower field (Permissions Matrix §3):
@@ -53,8 +53,13 @@ def borrower_view(borrower: dict, loan: dict | None, rank: int | None) -> dict:
     (phone and email). The loan account number uses the plain last 4.
     """
     lender_id = borrower["lender_id"]
-    view: dict = {"id": borrower["id"], "pincode": borrower["pincode"], "city": borrower["city"],
-                  "state": borrower["state"], "preferred_language": borrower["preferred_language"]}
+    view: dict = {
+        "id": borrower["id"],
+        "pincode": borrower["pincode"],
+        "city": borrower["city"],
+        "state": borrower["state"],
+        "preferred_language": borrower["preferred_language"],
+    }
 
     rule = how("name", rank)
     view["name"] = borrower["name"] if rule == FULL else mask_name(borrower["name"]) if rule == INITIALS else None
@@ -69,14 +74,21 @@ def borrower_view(borrower: dict, loan: dict | None, rank: int | None) -> dict:
 
     rule = how("address", rank)
     view["address"] = (
-        plain(borrower, "address", lender_id) if rule == FULL else borrower["pincode"] if rule == PINCODE else None
+        plain(borrower, "address", lender_id)
+        if rule == FULL
+        else borrower["pincode"]
+        if rule == PINCODE
+        else None
     )
 
     if loan is not None:
         rule = how("loan_account_no", rank)
         view["loan_account_no"] = (
-            plain(loan, "loan_account_no", lender_id) if rule == FULL
-            else mask_loan_account_no(loan["loan_account_last4"]) if rule == MASKED else None
+            plain(loan, "loan_account_no", lender_id)
+            if rule == FULL
+            else mask_loan_account_no(loan["loan_account_last4"])
+            if rule == MASKED
+            else None
         )
     return view
 
@@ -91,9 +103,20 @@ def _enc(value: str | None, lender_id, column: str) -> tuple[bytes | None, str |
     return crypto.encrypt(value, lender_id=lender_id, column=column) if value else (None, None)
 
 
-def insert_borrower(conn, *, lender_id: UUID, name: str, phone: str, pincode: str, state: str,
-                    preferred_language: str, is_synthetic: bool, email: str | None = None,
-                    address: str | None = None, city: str | None = None) -> dict:
+def insert_borrower(
+    conn,
+    *,
+    lender_id: UUID,
+    name: str,
+    phone: str,
+    pincode: str,
+    state: str,
+    preferred_language: str,
+    is_synthetic: bool,
+    email: str | None = None,
+    address: str | None = None,
+    city: str | None = None,
+) -> dict:
     """Insert one borrower with encrypted fields (R16-BR3). The case import (TK-05) uses it."""
     phone = crypto.normalise_phone(phone)
     phone_enc, phone_key = _enc(phone, lender_id, "phone")
@@ -101,24 +124,63 @@ def insert_borrower(conn, *, lender_id: UUID, name: str, phone: str, pincode: st
     address_enc, address_key = _enc(address.strip() if address else None, lender_id, "address")
     return conn.execute(
         """
-        INSERT INTO borrower (lender_id, name, phone_enc, phone_key_id, phone_bidx, email_enc, email_key_id,
-                              address_enc, address_key_id, pincode, city, state, preferred_language, is_synthetic)
+        INSERT INTO borrower (
+            lender_id, name, phone_enc, phone_key_id, phone_bidx, email_enc, email_key_id,
+            address_enc, address_key_id, pincode, city, state, preferred_language, is_synthetic
+        )
         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING *
         """,
-        (lender_id, name, phone_enc, phone_key, crypto.blind_index(phone, lender_id=lender_id, kind="phone"),
-         email_enc, email_key, address_enc, address_key, pincode, city, state, preferred_language, is_synthetic),
+        (
+            lender_id,
+            name,
+            phone_enc,
+            phone_key,
+            crypto.blind_index(phone, lender_id=lender_id, kind="phone"),
+            email_enc,
+            email_key,
+            address_enc,
+            address_key,
+            pincode,
+            city,
+            state,
+            preferred_language,
+            is_synthetic,
+        ),
     ).fetchone()
 
 
-def insert_loan_account(conn, *, lender_id: UUID, portfolio_id: UUID, borrower_id: UUID, loan_account_no: str,
-                        **amounts) -> dict:
+def insert_loan_account(
+    conn,
+    *,
+    lender_id: UUID,
+    portfolio_id: UUID,
+    borrower_id: UUID,
+    loan_account_no: str,
+    **amounts,
+) -> dict:
     """Insert one loan account with the encrypted number, its blind index and its plain last 4 (E7)."""
     number = crypto.normalise_loan_account_no(loan_account_no)
     enc, key_id = crypto.encrypt(number, lender_id=lender_id, column="loan_account_no")
-    columns = ["lender_id", "portfolio_id", "borrower_id", "loan_account_no_enc", "loan_account_no_key_id",
-               "loan_account_no_bidx", "loan_account_last4", *amounts]
-    values = [lender_id, portfolio_id, borrower_id, enc, key_id,
-              crypto.blind_index(number, lender_id=lender_id, kind="loan_account_no"), number[-4:], *amounts.values()]
+    columns = [
+        "lender_id",
+        "portfolio_id",
+        "borrower_id",
+        "loan_account_no_enc",
+        "loan_account_no_key_id",
+        "loan_account_no_bidx",
+        "loan_account_last4",
+        *amounts,
+    ]
+    values = [
+        lender_id,
+        portfolio_id,
+        borrower_id,
+        enc,
+        key_id,
+        crypto.blind_index(number, lender_id=lender_id, kind="loan_account_no"),
+        number[-4:],
+        *amounts.values(),
+    ]
     return conn.execute(
         f"INSERT INTO loan_account ({', '.join(columns)}) VALUES ({', '.join(['%s'] * len(columns))}) RETURNING *",
         values,
@@ -129,13 +191,18 @@ def find_borrower_by_phone(conn, lender_id: UUID, phone: str) -> dict | None:
     """Find a borrower by phone through the blind index, without the plain value in the database."""
     bidx = crypto.blind_index(crypto.normalise_phone(phone), lender_id=lender_id, kind="phone")
     return conn.execute(
-        "SELECT * FROM borrower WHERE lender_id = %s AND phone_bidx = %s", (lender_id, bidx)
+        "SELECT * FROM borrower WHERE lender_id = %s AND phone_bidx = %s",
+        (lender_id, bidx),
     ).fetchone()
 
 
 def find_loan_account(conn, lender_id: UUID, loan_account_no: str) -> dict | None:
-    bidx = crypto.blind_index(crypto.normalise_loan_account_no(loan_account_no), lender_id=lender_id,
-                              kind="loan_account_no")
+    bidx = crypto.blind_index(
+        crypto.normalise_loan_account_no(loan_account_no),
+        lender_id=lender_id,
+        kind="loan_account_no",
+    )
     return conn.execute(
-        "SELECT * FROM loan_account WHERE lender_id = %s AND loan_account_no_bidx = %s", (lender_id, bidx)
+        "SELECT * FROM loan_account WHERE lender_id = %s AND loan_account_no_bidx = %s",
+        (lender_id, bidx),
     ).fetchone()

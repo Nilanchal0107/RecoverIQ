@@ -6,8 +6,8 @@ from uuid import UUID
 
 import psycopg
 
+from ..core.errors import ApiError
 from . import audit, classification
-from .errors import ApiError
 
 SYSTEM_ACTOR_ID = classification.SYSTEM_ACTOR_ID
 OPEN_STATUSES = frozenset({"OPEN", "IN_PROGRESS", "PTP", "DISPUTED"})

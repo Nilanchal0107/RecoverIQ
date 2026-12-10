@@ -1,29 +1,19 @@
-"""Passwords, tokens and the shared permission check (R17-BR1, R17-BR4, R17-BR6).
+"""Principal resolution and FastAPI permission dependencies (R17-BR1, R17-BR4, R17-BR6).
 
 The shared check runs on each request, in this sequence (Permissions Matrix §4):
-token is valid → its session is live → user is ACTIVE → rank holds the permission → the command
+token is valid -> its session is live -> user is ACTIVE -> rank holds the permission -> the command
 checks the scope.
 """
 
-import secrets
-import time
 from dataclasses import dataclass, field
 from uuid import UUID
 
-import jwt
-from argon2 import PasswordHasher
-from argon2.exceptions import InvalidHashError, VerificationError
 from fastapi import Depends, Header
 
-from . import config
-from .db import get_db
-from .errors import ApiError
+from ..core.db import get_db
+from ..core.errors import ApiError
+from ..core.security import decode_token
 from .permissions import permissions_of, role_ranks
-
-hasher = PasswordHasher()
-# The login uses this hash when the email is unknown. Thus the time of the answer does not
-# show which emails have an account.
-DUMMY_HASH = hasher.hash("not-a-real-password")
 
 
 @dataclass
@@ -36,30 +26,6 @@ class Principal:
     permissions: frozenset[str] = field(default_factory=frozenset)
     ranks: dict[str, int] = field(default_factory=dict)
     session_id: UUID | None = None
-
-
-def verify_password(password: str, password_hash: str | None) -> bool:
-    try:
-        return hasher.verify(password_hash or DUMMY_HASH, password) and password_hash is not None
-    except (VerificationError, InvalidHashError):
-        return False
-
-
-def new_password() -> str:
-    """A one-time initial password: 16 random URL-safe characters (Decision Log 2026-12-09)."""
-    return secrets.token_urlsafe(12)
-
-
-def make_token(user_id, lender_id, role: str, sid: str) -> str:
-    """A web access token for 15 minutes. `sid` names the session (E43)."""
-    claims = {
-        "sub": str(user_id),
-        "sid": str(sid),
-        "lender_id": str(lender_id) if lender_id else None,
-        "role": role,
-        "exp": int(time.time()) + config.ACCESS_TOKEN_SECONDS,
-    }
-    return jwt.encode(claims, config.JWT_SECRET, algorithm="HS256")
 
 
 def principal_of(conn, user: dict) -> Principal:
@@ -78,17 +44,12 @@ def principal_of(conn, user: dict) -> Principal:
 
 
 def current_principal(
-    authorization: str | None = Header(default=None), conn=Depends(get_db)
+    authorization: str | None = Header(default=None),
+    conn=Depends(get_db),
 ) -> Principal:
     if not authorization or not authorization.startswith("Bearer "):
         raise ApiError(401, "UNAUTHENTICATED", "Sign in to continue.")
-    try:
-        claims = jwt.decode(
-            authorization[7:], config.JWT_SECRET, algorithms=["HS256"], options={"require": ["exp", "sub", "sid"]}
-        )
-        user_id, sid = UUID(claims["sub"]), UUID(claims["sid"])
-    except (jwt.PyJWTError, ValueError, TypeError):
-        raise ApiError(401, "UNAUTHENTICATED", "Sign in to continue.") from None
+    user_id, sid = decode_token(authorization[7:])
     user = conn.execute(
         """
         SELECT u.*, s.id AS sid FROM app_user u JOIN web_session s ON s.user_id = u.id
