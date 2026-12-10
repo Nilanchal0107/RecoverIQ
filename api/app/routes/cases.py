@@ -1,4 +1,4 @@
-"""Case routes. TK-03 has only the unmask (O9; R16-BR1, R15-BR1). TK-07 adds the case reads (O3, O4)."""
+"""Case routes. TK-03 adds unmask (O9); TK-06 adds close (O51). TK-07 adds case reads (O3, O4)."""
 
 from typing import Annotated, Literal
 from uuid import UUID
@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from ..core.db import get_db
 from ..domain import cases_service
-from ..domain.auth import Principal, current_principal
+from ..domain.auth import Principal, current_principal, require
 
 router = APIRouter(prefix="/api")
 
@@ -16,6 +16,13 @@ router = APIRouter(prefix="/api")
 class UnmaskRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     field: Literal["PHONE", "EMAIL", "LOAN_ACCOUNT_NO"]
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+
+
+class CloseCaseRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    version: int
+    close_reason: Literal["SETTLED", "WRITTEN_OFF"]
     reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 
 
@@ -50,3 +57,20 @@ def unmask(
     )
     response.headers["Cache-Control"] = "no-store"
     return result
+
+
+@router.post("/cases/{case_id}/close", operation_id="O51")  # W04 (R21-BR2 C13, R21-BR5, R21-BR9)
+def close_case(
+    case_id: UUID,
+    body: CloseCaseRequest,
+    p: Principal = Depends(require("O51")),
+    conn=Depends(get_db),
+):
+    return cases_service.close_case(
+        conn,
+        p,
+        case_id=case_id,
+        version=body.version,
+        close_reason=body.close_reason,
+        reason=body.reason,
+    )

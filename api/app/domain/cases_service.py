@@ -1,11 +1,30 @@
-"""Case operations and audited PII unmasking (O9; R16-BR1, R15-BR1, R17-BR3)."""
+"""Case operations, audited PII unmasking (O9), and manager close (O51; R21-BR2 C13, R21-BR5, R21-BR9)."""
 
 from uuid import UUID
 
 from ..core.errors import ApiError
-from . import audit, pii
+from . import audit, case_state, pii
 from .auth import Principal
 from .scope import case_in_scope
+
+CASE_SUMMARY_FIELDS = (
+    "id",
+    "version",
+    "status",
+    "close_reason",
+    "dpd",
+    "asset_tag",
+    "default_flag",
+    "default_rule_version_id",
+    "track",
+    "overdue_amount",
+    "pending_amount",
+    "opened_at",
+    "paid_at",
+    "closed_at",
+    "reopened_at",
+    "is_synthetic",
+)
 
 
 def record_refused_unmask(
@@ -62,3 +81,36 @@ def unmask_case_field(
         org_unit_id=case["branch_id"],
     )
     return {"field": field, "value": value}
+
+
+def close_case(
+    conn,
+    p: Principal,
+    *,
+    case_id: UUID,
+    version: int,
+    close_reason: str,
+    reason: str,
+) -> dict:
+    """Close an in-scope case as SETTLED or WRITTEN_OFF via the Case State Machine (O51, R21-BR2 C13)."""
+    case = conn.execute(
+        "SELECT * FROM collection_case WHERE id = %s AND lender_id = %s FOR UPDATE",
+        (case_id, p.lender_id),
+    ).fetchone()
+    if case is None:
+        raise ApiError(404, "NOT_FOUND", "No such case.")
+    if not case_in_scope(conn, p, case["branch_id"]):
+        raise ApiError(403, "FORBIDDEN", "You do not have access to this.")
+    updated = case_state.transition_case(
+        conn,
+        lender_id=p.lender_id,
+        case_id=case_id,
+        to_status="CLOSED",
+        cause=close_reason,
+        actor_id=p.user_id,
+        actor_role=p.role,
+        expected_version=version,
+        reason=reason,
+        verified_permission="O51",
+    )
+    return {field: updated[field] for field in CASE_SUMMARY_FIELDS}
