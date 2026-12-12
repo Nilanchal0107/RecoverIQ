@@ -88,7 +88,27 @@ def _sync_borrower(conn, *, lender_id: UUID, data: dict) -> tuple[dict, bool]:
             """,
             [*borrower_update, lender_id],
         )
+        if borrower["pincode"] != data["pincode"]:  # the borrower moved: their cases follow the new pin code (R04-BR2)
+            branch = _branch_of_pincode(conn, lender_id, borrower["id"])
+            conn.execute(
+                "UPDATE collection_case SET branch_id = %s, version = version + 1"
+                " WHERE borrower_id = %s AND lender_id = %s AND branch_id IS DISTINCT FROM %s",
+                (branch, borrower["id"], lender_id, branch),
+            )
     return borrower, borrower_update is not None
+
+
+def _branch_of_pincode(conn, lender_id: UUID, borrower_id: UUID) -> UUID | None:
+    """The branch that owns the borrower's pin code, or None: the case is then "Unmapped pin code" (R04-BR2)."""
+    row = conn.execute(
+        """
+        SELECT bp.branch_id FROM borrower b
+        JOIN branch_pincode bp ON bp.lender_id = b.lender_id AND bp.pincode = b.pincode
+        WHERE b.id = %s AND b.lender_id = %s
+        """,
+        (borrower_id, lender_id),
+    ).fetchone()
+    return row["branch_id"] if row else None
 
 
 def _insert_case(
@@ -119,7 +139,7 @@ def _insert_case(
            (id, lender_id, loan_account_id, borrower_id, portfolio_id, branch_id, status, close_reason,
             dpd, asset_tag, default_flag, default_rule_version_id, track, track_since, overdue_amount,
             pending_amount, holdout, opened_at, closed_at, is_synthetic)
-        VALUES (%s, %s, %s, %s, %s, NULL, %s, %s, %s, %s, %s, %s, 'UNROUTED', %s, %s, 0, %s, %s, %s, true)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'UNROUTED', %s, %s, 0, %s, %s, %s, true)
         """,
         (
             case_id,
@@ -127,6 +147,7 @@ def _insert_case(
             loan_account_id,
             borrower_id,
             portfolio_id,
+            _branch_of_pincode(conn, lender_id, borrower_id),
             "CLOSED" if cured_at_intake else "OPEN",
             "CURED_PER_LENDER_FILE" if cured_at_intake else None,
             dpd,

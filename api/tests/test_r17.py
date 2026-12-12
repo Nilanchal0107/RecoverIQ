@@ -121,6 +121,13 @@ REQUESTS = {
     "O26": ("POST", "/api/imports", None),
     "O90": ("GET", f"/api/imports/{uuid.uuid4()}", None),
     "O44": ("PUT", "/api/demo/simulated-time", {"simulated_now": None}),
+    "O65": ("PUT", f"/api/org-units/{uuid.uuid4()}/pincodes", None),
+    "O85": ("GET", "/api/agencies", None),
+    "O86": ("POST", "/api/agencies", {}),
+    "O87": ("PATCH", f"/api/agencies/{uuid.uuid4()}", {}),
+    "O88": ("GET", "/api/agencies/export.csv", None),
+    "O93": ("GET", "/api/settings", None),
+    "O18": ("PUT", "/api/settings/unit_costs", {"value": {}}),
 }
 HTTP_CELLS = [(role, op) for op in REQUESTS for role in matrix_doc.ROLES]
 
