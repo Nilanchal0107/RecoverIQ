@@ -4,8 +4,11 @@ import {
   Bell,
   ClipboardList,
   FileBarChart,
+  Building2,
   LayoutGrid,
+  MapPin,
   MapPinned,
+  SlidersHorizontal,
   ScrollText,
   Search,
   Settings,
@@ -107,6 +110,24 @@ export default function Layout() {
             <NavLink to="/rules">
               <Settings size={16} />
               Rules &amp; settings
+            </NavLink>
+          )}
+          {can('O65') && (
+            <NavLink to="/pincodes">
+              <MapPin size={16} />
+              Branch pin codes
+            </NavLink>
+          )}
+          {can('O85') && (
+            <NavLink to="/agencies">
+              <Building2 size={16} />
+              Agencies
+            </NavLink>
+          )}
+          {can('O93') && (
+            <NavLink to="/settings">
+              <SlidersHorizontal size={16} />
+              Lender settings
             </NavLink>
           )}
         </nav>
