@@ -1,6 +1,5 @@
 """Synthetic demo lender: regions, branches and one Executive, L1 and L2 users.
 Run: SEED_PASSWORD=... python -m app.seed [slug]. It logs in as MIGRATION_DATABASE_URL."""
-import json
 import os
 import sys
 
@@ -71,12 +70,4 @@ if __name__ == "__main__":
     with connect(config.MIGRATION_DATABASE_URL) as c:
         run(c)
         seeded = seed_lender(c, slug, os.environ["SEED_PASSWORD"])
-        # Demo unit costs, "demo value" until OQ-09 closes (Decision Log 2026-12-06; R12-BR1).
-        c.execute(
-            "INSERT INTO lender_setting (lender_id, key, version, value) VALUES (%s, 'unit_costs', 1, %s::jsonb)",
-            (seeded["lender"], json.dumps({"sms": 0.25, "email": 0, "whatsapp": 0.115, "call_per_minute": 1, "visit": 150})),
-        )
         print("seeded", slug, "users:", [e for _, e in seeded["users"].values()])
-        # The second lender stays empty, to show that lenders are isolated (SC-21, R22-AC3).
-        empty = seed_lender(c, f"{slug}-empty", os.environ["SEED_PASSWORD"])
-        print("seeded", f"{slug}-empty", "users:", [e for _, e in empty["users"].values()])

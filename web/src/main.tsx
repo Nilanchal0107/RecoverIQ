@@ -14,9 +14,6 @@ import AuditLog from './pages/AuditLog'
 import UsersRoute from './pages/UsersRoute'
 import Imports from './pages/Imports'
 import Rules from './pages/Rules'
-import PinCodes from './pages/PinCodes'
-import Agencies from './pages/Agencies'
-import Settings from './pages/Settings'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
@@ -34,9 +31,6 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="users" element={<UsersRoute />} />
           <Route path="imports" element={<Imports />} />
           <Route path="rules" element={<Rules />} />
-          <Route path="pincodes" element={<PinCodes />} />
-          <Route path="agencies" element={<Agencies />} />
-          <Route path="settings" element={<Settings />} />
         </Route>
       </Routes>
     </BrowserRouter>
