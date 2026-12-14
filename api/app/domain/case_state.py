@@ -253,6 +253,14 @@ def transition_case(
     if updated is None:
         raise ApiError(409, "STALE_VERSION", "This case changed concurrently. Reload and try again.")
 
+    if updated["status"] in TERMINAL_STATUSES:
+        from . import allocation_service  # local: allocation_service imports the message modules
+
+        allocation_service.end_for_case(
+            conn, lender_id=lender_id, case_id=case_id, reason=updated["status"], now=now,
+            actor_id=actor_id, actor_role=actor_role,
+        )
+
     action = "CASE_REOPENED" if cause == "REIMPORT_OVERDUE" else "CASE_STATUS_CHANGED"
     payload = {
         "case_id": case_id,

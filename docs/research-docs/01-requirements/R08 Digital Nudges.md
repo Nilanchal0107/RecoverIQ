@@ -4,7 +4,7 @@ id: R08
 priority: must
 status: locked
 owner: AI
-updated: 2026-12-07
+updated: 2026-12-14
 tags: [requirement]
 ---
 
@@ -41,7 +41,7 @@ _Number each rule `R08-BR1`, `R08-BR2`, … One rule per line, with exact values
 2. **R08-BR2 Caps.** The per-borrower caps of [[R15 Audit and Compliance|R15]]-BR5 (counted across all loans and channels), not a second set. A `BLOCKED` attempt does not count toward the cap.
 3. **R08-BR3 Contact window.** The portfolio's window rule from [[Compliance Rules Register#CR-01 Contact window|CR-01]] (08:00–19:00; microfinance 09:00–18:00 pending `OQ-07`), in India time. A **scheduled** step that falls outside waits for the next opening (`DEFERRED`); a **manual** send outside the window is blocked with the rule ID.
 4. **R08-BR4 Cadence on the `DIGITAL` track.** Day 0 (routed): `OVERDUE_NOTICE`. Days 3, 7 and 14: `REMINDER`. The day before a promise is due: `PTP_DUE`. Day 14 with no payment and no promise hands the case to `FIELD` ([[R03 Channel Decision|R3]]-BR3). Days are a starting point, not sourced.
-5. **R08-BR5 Templates.** One template per key × channel × language; languages English, Hindi and Marathi ([[Compliance Rules Register#CR-15 Vernacular borrower communication|CR-15]]). The Hindi and Marathi texts wait on the native-speaker check (`OQ-12`); until then the demo may run in English. Approved English `REMINDER` (decided 2026-12-07): "Dear {first name}, ₹{overdue} is overdue on your loan ending {last4} (principal ₹{principal}, interest ₹{interest}). Pay securely here: {link}. Questions or a complaint? Grievance Officer, {GRO name}, {GRO phone}. — {Lender}" (penal charges are added as a third part when above 0, [[Compliance Rules Register#CR-16 Penal charge transparency and no capitalisation|CR-16]]).
+5. **R08-BR5 Templates.** One template per key × channel × language; languages English, Hindi and Marathi ([[Compliance Rules Register#CR-15 Vernacular borrower communication|CR-15]]). The Hindi and Marathi texts wait on the native-speaker check (`OQ-12`); until then the demo may run in English. Approved English `REMINDER` (decided 2026-12-07): "Dear {first name}, ₹{overdue} is overdue on your loan ending {last4} (principal ₹{principal}, interest ₹{interest}). Pay securely here: {link}. Questions or a complaint? Grievance Officer, {GRO name}, {GRO phone}. — {Lender}" (penal charges are added as a third part when above 0, [[Compliance Rules Register#CR-16 Penal charge transparency and no capitalisation|CR-16]]). Approved English `AGENT_ASSIGNED`, SMS and email only (decided 2026-12-14): "Dear {first name}, about your loan ending {last4}: our recovery agent {agent name} of {agency name}, {agency address}, may contact or visit you from {visitable from}. Agent ID {ID card no}. Questions or a complaint? Grievance Officer, {GRO name}, {GRO phone}. — {Lender}" ([[R04 Allocation|R4]]-BR9; an agent with no agency is named with the lender's name and address).
 
    | Key | Trigger | Must contain |
    |---|---|---|

@@ -8,7 +8,7 @@ import psycopg
 from ..core.errors import ApiError, field_error
 from ..core.masking import mask_email, mask_name, mask_phone
 from ..core.security import hasher, new_password
-from . import audit, pii, sessions
+from . import allocation_service, audit, pii, sessions
 from .auth import Principal
 from .permissions import check_can_manage
 from .scope import managed_unit_ids
@@ -238,7 +238,8 @@ def update_user(conn, p: Principal, user_id: UUID, *, changes: dict) -> dict:
             "WHERE user_id = %s AND revoked_at IS NULL",
             (target["id"],),
         )
-        # R4-BR11 (an agent's cases return to unassigned) waits for allocations (TK-11).
+        if target["role"] == "AGENT":
+            allocation_service.end_for_agent(conn, p, target["id"], "AGENT_DEACTIVATED")  # R04-BR11 b
     try:
         conn.execute(
             "UPDATE app_user SET name = %s, email = %s, phone = %s, org_unit_id = %s, state = %s WHERE id = %s",

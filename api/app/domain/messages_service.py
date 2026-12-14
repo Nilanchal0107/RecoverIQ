@@ -1,6 +1,6 @@
 """The one message outbox: templates, the manual nudge (O6) and the demo inbox (O91).
 
-Every borrower message goes through `send_nudge`, so every one passes the Guard and is audited
+Every borrower message goes through `record_message`, so every one passes the Guard and is audited
 (R15-BR1, BR5). No live adapter exists yet, so an allowed message is recorded SIMULATED and shown in W18
 (R08-BR8; Integration Specs §1 "Who is live"). TK-22 adds the SMS, email and WhatsApp adapters.
 """
@@ -23,22 +23,34 @@ _REMINDER_EN = (
 )
 
 
+# The pre-visit agent notice, SMS and email only (R04-BR9, CR-03, CR-20; wording decided 2026-12-14).
+_AGENT_ASSIGNED_EN = (
+    "Dear {first_name}, about your loan ending {last4}: our recovery agent {agent_name} of {agency_name}, "
+    "{agency_address}, may contact or visit you from {visitable_from}. Agent ID {agent_id_card}. "
+    "Questions or a complaint? Grievance Officer, {gro_name}, {gro_phone}. — {lender}"
+)
+_TEMPLATES = [("REMINDER", c, _REMINDER_EN) for c in CHANNELS] + [
+    ("AGENT_ASSIGNED", c, _AGENT_ASSIGNED_EN) for c in ("SMS", "EMAIL")
+]
+
+
 def ensure_templates(conn, *, lender_id: UUID) -> None:
     """Insert the lender's v1 templates if they are missing (E28)."""
-    for channel in CHANNELS:
+    for key, channel, body in _TEMPLATES:
         sms = channel == "SMS"
         conn.execute(
             """
             INSERT INTO message_template
                 (lender_id, key, channel, language, body, version, wa_category,
                  dlt_template_id, dlt_header, dlt_category)
-            VALUES (%s, 'REMINDER', %s, 'en', %s, 1, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, 'en', %s, 1, %s, %s, %s, %s)
             ON CONFLICT (lender_id, key, channel, language, version) DO NOTHING
             """,
             (
                 lender_id,
+                key,
                 channel,
-                _REMINDER_EN,
+                body,
                 "UTILITY" if channel == "WHATSAPP" else None,
                 # The demo route is not DLT-registered, and the values say so (CR-11).
                 "DEMO-NOT-REGISTERED" if sms else None,
@@ -60,9 +72,10 @@ def _template(conn, *, lender_id: UUID, key: str, channel: str, languages: list[
     return next((rows[lang] for lang in languages if lang in rows), None)
 
 
-def _render(conn, *, body: str, lender: dict, borrower: dict, loan: dict, case: dict) -> str:
+def _render(conn, *, body: str, lender: dict, borrower: dict, loan: dict, case: dict, extra: dict) -> str:
     penal = loan["penal_charges"]
     return body.format(
+        **extra,
         first_name=borrower["name"].split()[0],
         overdue=scoring.format_inr(case["overdue_amount"]),
         last4=loan["loan_account_last4"],
@@ -80,6 +93,22 @@ def send_nudge(conn, p: Principal, *, case_id: UUID, template_key: str, channel:
     """Check, record and (for now) simulate one manual nudge (O6).
 
     A blocked attempt is committed before the 422, so it stays on record (API Contracts O6)."""
+    attempt, blocks = record_message(conn, p, case_id=case_id, template_key=template_key, channel=channel)
+    if blocks:
+        conn.commit()
+        raise ApiError(
+            422, "RULE_BLOCKED", " ".join(message for _, message in blocks), rule_ids=attempt["rule_ids"],
+            errors=[{"field": "contact_attempt_id", "code": "BLOCKED", "message": str(attempt["id"])}],
+        )
+    return attempt
+
+
+def record_message(
+    conn, p: Principal, *, case_id: UUID, template_key: str, channel: str | None, extra: dict | None = None
+) -> tuple[dict, list]:
+    """Run the Guard, then record the attempt (BLOCKED or SIMULATED) and audit it. Return it and its blocks.
+
+    `extra` fills the template's own placeholders, such as the agent of AGENT_ASSIGNED (R04-BR9)."""
     case = load_scoped_case(conn, p, case_id)
     # One borrower at a time, so two loans cannot both take the last place under the cap.
     # Borrower first, then case: the order of the import, so the two cannot deadlock.
@@ -121,6 +150,8 @@ def send_nudge(conn, p: Principal, *, case_id: UUID, template_key: str, channel:
     )
     if template is None:
         blocks.append(("CR-06", f"No approved {template_key} template for {channel}."))
+    elif template_key == "AGENT_ASSIGNED" and extra is None:
+        blocks.append(("R04-BR9", "The agent notice is sent by confirming an allocation."))
 
     rule_ids = list(dict.fromkeys([rule for rule, _ in blocks] + ["R15-BR5"])) if blocks else None
     status = "BLOCKED" if blocks else "SIMULATED"
@@ -135,7 +166,9 @@ def send_nudge(conn, p: Principal, *, case_id: UUID, template_key: str, channel:
         (
             p.lender_id, case_id, borrower["id"], channel, template and template["id"], template_key,
             template and template["language"], p.user_id, status, "BLOCK" if blocks else "ALLOW", rule_ids,
-            None if blocks else _render(conn, body=template["body"], lender=lender, borrower=borrower, loan=loan, case=case),
+            None if blocks else _render(
+                conn, body=template["body"], lender=lender, borrower=borrower, loan=loan, case=case, extra=extra or {}
+            ),
             None if blocks else now, now,
         ),
     ).fetchone()
@@ -146,17 +179,13 @@ def send_nudge(conn, p: Principal, *, case_id: UUID, template_key: str, channel:
         payload={"contact_attempt_id": attempt["id"], "channel": channel, "template_key": template_key},
     )
     if blocks:
-        conn.commit()
-        raise ApiError(
-            422, "RULE_BLOCKED", " ".join(message for _, message in blocks), rule_ids=rule_ids,
-            errors=[{"field": "contact_attempt_id", "code": "BLOCKED", "message": str(attempt["id"])}],
-        )
+        return attempt, blocks
     outbox.emit(
         conn, lender_id=p.lender_id, event_type="contact.simulated", entity="contact_attempt",
         entity_id=attempt["id"], case_id=case_id, case_version=case["version"], actor_id=p.user_id,
         actor_role=p.role, audit_seq=seq, payload={"channel": channel, "template_key": template_key},
     )
-    return attempt
+    return attempt, []
 
 
 def list_demo_inbox(
