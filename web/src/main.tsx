@@ -17,6 +17,7 @@ import Rules from './pages/Rules'
 import PinCodes from './pages/PinCodes'
 import Agencies from './pages/Agencies'
 import Settings from './pages/Settings'
+import DemoInbox from './pages/DemoInbox'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
@@ -37,6 +38,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="pincodes" element={<PinCodes />} />
           <Route path="agencies" element={<Agencies />} />
           <Route path="settings" element={<Settings />} />
+          <Route path="demo-inbox" element={<DemoInbox />} />
         </Route>
       </Routes>
     </BrowserRouter>

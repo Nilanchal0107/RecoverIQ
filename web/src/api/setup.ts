@@ -1,4 +1,5 @@
 import { call, send } from './client'
+import type { ChannelSwitches } from './messages'
 
 // Lender and branch setup: pin codes (O65, W06), agencies (O85–O88, W17) and settings (O93, O18, W19).
 export type PincodeResult = { added: number; removed: number; rejected: { row: number; error: string }[] }
@@ -39,6 +40,7 @@ export const DISPUTE_TYPES = ['PAID_CLAIM', 'AMOUNT_WRONG', 'NOT_MY_LOAN', 'AGEN
 export type Settings = {
   unit_costs?: { version: number; value: Record<(typeof UNIT_COST_KEYS)[number], number> }
   dispute_owners: { version: number; value: Record<(typeof DISPUTE_TYPES)[number], 'L1' | 'L2'> }
+  channel_switches: { version: number; value: ChannelSwitches }
 }
 
 export const getSettings = () => call<Settings>('/settings', {}, 'Could not load the settings.')

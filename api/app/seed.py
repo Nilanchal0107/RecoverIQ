@@ -8,6 +8,7 @@ from .core import config
 from .core.db import connect
 from .core.security import hasher
 from .domain.classification import ensure_default_rule
+from .domain.messages_service import ensure_templates
 from .domain.rules_service import ensure_portfolio_rules
 from .domain.scoring import ensure_scorecard_model
 from .migrate import run
@@ -27,6 +28,7 @@ def seed_lender(conn, slug: str, password: str, *, with_exec: bool = True) -> di
         (f"{slug.title()} NBFC (synthetic)", f"gro@{slug}.example"),
     ).fetchone()["id"]
     out = {"lender": lender, "regions": {}, "branches": {}, "users": {}}
+    ensure_templates(conn, lender_id=lender)
 
     # The import template requires a portfolio_code. These are the two configured demo portfolios
     # in Seed Data Spec §2; importing remains configuration-driven (R01-BR3, R22-BR1).
@@ -75,6 +77,11 @@ if __name__ == "__main__":
         c.execute(
             "INSERT INTO lender_setting (lender_id, key, version, value) VALUES (%s, 'unit_costs', 1, %s::jsonb)",
             (seeded["lender"], json.dumps({"sms": 0.25, "email": 0, "whatsapp": 0.115, "call_per_minute": 1, "visit": 150})),
+        )
+        # The demo tenant has WhatsApp on, for the test number's recipients; a new lender starts off (CR-12).
+        c.execute(
+            "INSERT INTO lender_setting (lender_id, key, version, value) VALUES (%s, 'channel_switches', 1, %s::jsonb)",
+            (seeded["lender"], json.dumps({"sms": True, "email": True, "whatsapp": True})),
         )
         print("seeded", slug, "users:", [e for _, e in seeded["users"].values()])
         # The second lender stays empty, to show that lenders are isolated (SC-21, R22-AC3).

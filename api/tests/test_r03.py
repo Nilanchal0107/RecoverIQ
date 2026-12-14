@@ -172,6 +172,11 @@ def test_r03_ac2_time_triggers_and_signals_move_digital_to_field_and_field_never
     assert ptp2_after["latest_score_value"] < 70
     assert ptp2_after["track"] == "FIELD"
 
+    # The demo tenant has WhatsApp switched on; a new lender starts with it off (CR-12).
+    conn.execute(
+        "INSERT INTO lender_setting (lender_id, key, version, value) VALUES (%s, 'channel_switches', 1, %s::jsonb)",
+        (lender["lender"], '{"sms": true, "email": true, "whatsapp": true}'),
+    )
     # Opt-out of partial enabled channels stays DIGITAL; opt-out of EVERY enabled channel moves DIGITAL -> FIELD.
     conn.execute(
         "UPDATE borrower SET sms_opt_out_at = now(), email_opt_out_at = now() WHERE id = %s",
@@ -179,7 +184,7 @@ def test_r03_ac2_time_triggers_and_signals_move_digital_to_field_and_field_never
     )
     scoring.score_case(conn, lender_id=lender["lender"], case_id=c_opt["id"], trigger="MANUAL")
     conn.commit()
-    assert _case_by_last4(conn, lender["lender"], "OPT1")["track"] == "DIGITAL"  # whatsapp still enabled in demo mode
+    assert _case_by_last4(conn, lender["lender"], "OPT1")["track"] == "DIGITAL"  # whatsapp still enabled
 
     conn.execute("UPDATE borrower SET whatsapp_opt_out_at = now() WHERE id = %s", (c_opt["borrower_id"],))
     scoring.score_case(conn, lender_id=lender["lender"], case_id=c_opt["id"], trigger="MANUAL")

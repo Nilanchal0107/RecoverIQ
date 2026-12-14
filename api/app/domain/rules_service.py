@@ -181,6 +181,30 @@ def _user_name(conn, user_id: UUID | None) -> str | None:
     return u["name"] if u else None
 
 
+def create_portfolio(conn, p: Principal, *, code: str, name: str, product: str) -> dict:
+    """Add a portfolio with its v1 rule rows, default rule and scorecard: no code change, no deploy (O104,
+    R22-AC2, R22-BR2). Lender-wide, so any L1 adds it, and it is audited (R17-BR2)."""
+    portfolio = conn.execute(
+        """
+        INSERT INTO portfolio (lender_id, code, name, product) VALUES (%s, %s, %s, %s)
+        ON CONFLICT (lender_id, code) DO NOTHING
+        RETURNING id, code, name, product
+        """,
+        (p.lender_id, code, name, product),
+    ).fetchone()
+    if portfolio is None:
+        raise ApiError(409, "ALREADY_DONE", f"A portfolio with code {code} already exists.")
+    ensure_portfolio_rules(conn, lender_id=p.lender_id, portfolio_id=portfolio["id"])
+    classification.ensure_default_rule(conn, lender_id=p.lender_id, portfolio_id=portfolio["id"])
+    scoring.ensure_scorecard_model(conn, lender_id=p.lender_id, portfolio_id=portfolio["id"])
+    audit.record(
+        conn, lender_id=p.lender_id, actor_id=p.user_id, actor_role=p.role, action="PORTFOLIO_CREATED",
+        entity="portfolio", entity_id=portfolio["id"], rule_ids=["R22-BR2"],
+        payload={"code": code, "name": name, "product": product},
+    )
+    return portfolio
+
+
 def _serialize_portfolio_rule(conn, row: dict) -> dict:
     return {
         "id": row["id"],

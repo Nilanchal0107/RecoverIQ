@@ -1,0 +1,89 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { FlaskConical } from 'lucide-react'
+import { listDemoInbox, type InboxMessage } from '../api'
+import { formatErrorMessage, formatIstDateTime } from '../lib/format'
+
+// W18 Demo inbox (R08-BR8): the SIMULATED messages of the reader's cases. Nothing here was sent.
+export default function DemoInbox() {
+  const [items, setItems] = useState<InboxMessage[]>([])
+  const [cursor, setCursor] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  const load = useCallback(async (after?: string) => {
+    setLoading(true)
+    try {
+      const page = await listDemoInbox(after)
+      setItems((previous) => (after ? [...previous, ...page.items] : page.items))
+      setCursor(page.next_cursor)
+    } catch (err) {
+      setError(formatErrorMessage(err))
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+  useEffect(() => {
+    load()
+  }, [load])
+
+  return (
+    <div className="page">
+      <div className="page-head">
+        <div>
+          <h1>Demo inbox — not sent</h1>
+          <p>These messages are SIMULATED. No borrower received them.</p>
+        </div>
+      </div>
+      {error && (
+        <div className="callout bad" role="alert">
+          <div>{error}</div>
+        </div>
+      )}
+      <div className="card">
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Borrower</th>
+                <th>Channel</th>
+                <th>Template</th>
+                <th>Message</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((m) => (
+                <tr key={m.id}>
+                  <td>{formatIstDateTime(m.created_at)}</td>
+                  <td>
+                    <Link to={`/cases/${m.case_id}`}>{m.borrower.name}</Link>
+                    <div className="cell-sub mono">{m.channel === 'EMAIL' ? m.borrower.email : m.borrower.phone}</div>
+                  </td>
+                  <td>
+                    <span className="badge b-neutral">
+                      <FlaskConical size={12} />
+                      {m.channel} · Simulated
+                    </span>
+                  </td>
+                  <td className="mono">
+                    {m.template_key} · {m.language}
+                  </td>
+                  <td style={{ minWidth: 280, whiteSpace: 'normal' }}>{m.text}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {!items.length && !error && <p className="card-body muted">{loading ? 'Loading…' : 'No messages yet.'}</p>}
+        {cursor && (
+          <div className="card-body">
+            <button className="btn" disabled={loading} onClick={() => load(cursor)}>
+              Load more
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

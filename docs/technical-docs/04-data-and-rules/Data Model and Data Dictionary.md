@@ -3,7 +3,7 @@ type: technical-doc
 doc: 6
 status: locked
 owner: AI
-updated: 2026-12-09
+updated: 2026-12-14
 tags: [technical]
 ---
 
@@ -480,6 +480,8 @@ R04-BR4, BR8 – BR13; [[Compliance Rules Register#CR-03 Pre-visit notice|CR-03]
 | `sent_at`, `delivered_at`, `read_at` | timestamptz | | | | scope |
 | `fallback_of_id` | uuid → E11 | | | The failed attempt this replaces | mgr |
 | `provider_message_id` | text | | UNIQUE with `channel` | SMS message ID, WAMID, Brevo message-id | sys |
+| `template_id` | uuid → E28 | NUDGE, unless blocked for no template | | The template version used | mgr |
+| `rendered_text` | text | | empty when `BLOCK` | The text as recorded; W18 shows it | mgr |
 | `call_session_id`, `call_duration_s` | text, int | CALL | | Bridge session | mgr |
 
 R8-BR1 – BR8, R15-BR5, [[Integration - Telephony]] §6.

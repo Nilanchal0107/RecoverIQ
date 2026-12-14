@@ -162,22 +162,4 @@ export const LEADERBOARD = [
   { name: 'Arvind Chouhan', city: 'Indore', recovered: 3.76, cases: 26, ptpKept: 55, difficulty: 1.09, flags: 0 },
 ]
 
-export const RULES = [
-  { id: 'CR-01', name: 'Contact window', detail: 'Calls, visits and messages only between 08:00 and 19:00', ref: 'RBI para 100Y(4)', scope: 'All channels', blocked: 37 },
-  { id: 'CR-02', name: 'Call recording', detail: 'Recovery calls recorded, borrower informed, kept 6 months', ref: 'RBI para 100P', scope: 'Calls', blocked: 0 },
-  { id: 'CR-03', name: 'Pre-visit notice', detail: 'Agency details sent at least one day before first visit', ref: 'RBI para 100L', scope: 'Field visits', blocked: 12 },
-  { id: 'CR-04', name: 'Certified agents only', detail: 'Allocation limited to IIBF-certified agents', ref: 'RBI para 100I', scope: 'Allocation', blocked: 4 },
-  { id: 'CR-05', name: 'Receipt on collection', detail: 'Receipt issued as soon as payment is confirmed', ref: 'RBI para 100Y(9)', scope: 'Payments', blocked: 0 },
-  { id: 'CR-06', name: 'Frequency cap', detail: 'Max 3 reminders per borrower per 7 days, all loans combined', ref: 'RBI para 100Z', scope: 'Digital', blocked: 58 },
-  { id: 'CR-07', name: 'Grievance footer', detail: 'Grievance officer contact on every recovery message', ref: 'RBI para 100AA', scope: 'Digital', blocked: 0 },
-]
-
-export const BLOCKED_EVENTS = [
-  { time: '19:04', who: 'Nudge engine', action: 'SMS reminder to C-24847', rule: 'CR-01', note: 'Outside 08:00–19:00' },
-  { time: '18:51', who: 'Kiran Jadhav', action: 'Visit check-in, C-25106', rule: 'CR-03', note: 'Visitable from 06 Dec 10:12' },
-  { time: '17:22', who: 'Nudge engine', action: 'WhatsApp reminder to C-24921', rule: 'CR-06', note: '3 of 3 sent this week' },
-  { time: '15:40', who: 'Allocation run #418', action: 'Assign 6 cases to AG-138', rule: 'CR-04', note: 'Agent certificate missing' },
-  { time: '11:09', who: 'Nudge engine', action: 'Email reminder to C-25291', rule: 'CR-06', note: '3 of 3 sent this week' },
-]
-
 export const inr = (n: number) => '₹' + n.toLocaleString('en-IN')
