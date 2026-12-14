@@ -1,11 +1,12 @@
 import { FormEvent, Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useOutletContext, useParams } from 'react-router-dom'
-import { Eye, EyeOff, Radio, ShieldAlert, XCircle } from 'lucide-react'
+import { Eye, EyeOff, Radio, Send, ShieldAlert, ShieldX, XCircle } from 'lucide-react'
 import {
   clearCaseTrackOverride,
   closeCase,
   getCaseDetail,
   overrideCaseTrack,
+  sendNudge,
   subscribeCaseEvents,
   unmaskCaseField,
   type CaseDetail as CaseDetailType,
@@ -27,6 +28,7 @@ import {
   StatusBadge,
   TrackBadge,
 } from '../components/ui'
+import { ApiError } from '../api'
 import { formatErrorMessage, formatInrFromPaise, formatIstDateTime } from '../lib/format'
 
 export default function CaseDetail() {
@@ -62,6 +64,8 @@ export default function CaseDetail() {
   const [overrideError, setOverrideError] = useState('')
   const [overrideBusy, setOverrideBusy] = useState(false)
   const [pinClearError, setPinClearError] = useState('')
+  const [nudge, setNudge] = useState<{ ok: boolean; text: string }>()
+  const [nudgeBusy, setNudgeBusy] = useState(false)
 
   const load = useCallback(
     async (silent = false) => {
@@ -187,6 +191,31 @@ export default function CaseDetail() {
     }
   }
 
+  // O6 (R08-BR8, R15-BR5): a blocked reminder shows its rule IDs and stays on the timeline.
+  async function sendReminder() {
+    if (!id) return
+    setNudge(undefined)
+    setNudgeBusy(true)
+    try {
+      const sent = await sendNudge(id, 'REMINDER')
+      setNudge({ ok: true, text: `Reminder by ${sent.channel}: ${sent.status}. See the demo inbox; nothing was sent.` })
+    } catch (err) {
+      // The server's message, not the attempt ID that a blocked nudge puts in `errors`.
+      const reason = err instanceof Error ? err.message : 'Could not send the reminder.'
+      const rules = err instanceof ApiError ? err.ruleIds : []
+      // Design System §5: Blocked: {reason}. Rule {ID}. {What to do next}.
+      const next = rules.includes('CR-01')
+        ? 'Send it inside the contact window.'
+        : rules.includes('CR-06')
+          ? 'Send it when the cap allows.'
+          : 'Clear the cause, then send it again.'
+      setNudge({ ok: false, text: rules.length ? `Blocked: ${reason} Rule ${rules.join(', ')}. ${next}` : reason })
+    } finally {
+      setNudgeBusy(false)
+      await load(true)
+    }
+  }
+
   if (loading && !detail) {
     return (
       <div className="page">
@@ -267,6 +296,12 @@ export default function CaseDetail() {
             <option value="hi">हिन्दी</option>
             <option value="mr">मराठी</option>
           </select>
+          {me?.permissions.includes('O6') && (
+            <button className="btn" disabled={nudgeBusy} onClick={() => void sendReminder()}>
+              <Send size={15} />
+              Send reminder
+            </button>
+          )}
           {canClose && (
             <button
               className="btn"
@@ -285,6 +320,13 @@ export default function CaseDetail() {
       {error && (
         <div className="callout bad" role="alert" style={{ marginBottom: 16 }}>
           <div>{error}</div>
+        </div>
+      )}
+
+      {nudge && (
+        <div className={`callout ${nudge.ok ? 'ok' : 'bad'}`} role={nudge.ok ? 'status' : 'alert'} style={{ marginBottom: 16 }}>
+          {!nudge.ok && <ShieldX size={17} style={{ flex: 'none' }} />}
+          <div>{nudge.text}</div>
         </div>
       )}
 
@@ -461,6 +503,7 @@ export default function CaseDetail() {
               onChange={(e) => setTimelineFilter(e.target.value)}
             >
               <option value="ALL">All events</option>
+              <option value="NUDGE">Messages</option>
               <option value="STATUS">Status</option>
               <option value="TRACK">Track</option>
               <option value="PAYMENT">Payments</option>

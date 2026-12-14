@@ -53,6 +53,17 @@ def case_in_scope(conn, p: Principal, branch_id) -> bool:
     return branch_id in managed_unit_ids(conn, p)
 
 
+def case_scope_sql(conn, p: Principal) -> tuple[str, dict]:
+    """SQL predicate for `collection_case c`, the same rule as `case_in_scope` (R17-BR3, R04-BR2)."""
+    if p.org_unit_id is None:
+        return "TRUE", {}
+    kind = conn.execute("SELECT kind FROM org_unit WHERE id = %s", (p.org_unit_id,)).fetchone()["kind"]
+    if kind == "REGION":
+        units = list(managed_unit_ids(conn, p))
+        return "(c.branch_id = ANY(%(scope_units)s) OR c.branch_id IS NULL)", {"scope_units": units}
+    return "c.branch_id = %(scope_branch)s", {"scope_branch": p.org_unit_id}
+
+
 def audit_scope_sql(conn, p: Principal) -> tuple[str, dict]:
     """SQL predicate and bind parameters for `audit_event e` visibility (R17-BR4; Decision Log 2026-12-09)."""
     if p.org_unit_id is None:

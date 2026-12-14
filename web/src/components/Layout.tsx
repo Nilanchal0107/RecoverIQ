@@ -5,6 +5,7 @@ import {
   ClipboardList,
   FileBarChart,
   Building2,
+  Inbox,
   LayoutGrid,
   MapPin,
   MapPinned,
@@ -100,6 +101,12 @@ export default function Layout() {
             <NavLink to="/imports">
               <Upload size={16} />
               Import cases
+            </NavLink>
+          )}
+          {can('O91') && me?.lender?.demo_mode && (
+            <NavLink to="/demo-inbox">
+              <Inbox size={16} />
+              Demo inbox
             </NavLink>
           )}
           <a href="#" onClick={(e) => e.preventDefault()}>

@@ -37,17 +37,10 @@ def get_track_threshold(conn, *, lender_id: UUID, portfolio_id: UUID) -> int:
 
 def _enabled_channels(conn, *, lender_id: UUID) -> list[str]:
     """Return channel keys currently enabled for the lender (R08-BR1, Business Rules §6.1)."""
-    setting = conn.execute(
-        "SELECT value FROM lender_setting WHERE lender_id = %s AND key = 'channel_switches' AND active",
-        (lender_id,),
-    ).fetchone()
-    if setting is not None and isinstance(setting["value"], dict):
-        switches = setting["value"]
-    else:
-        lender = conn.execute("SELECT demo_mode FROM lender WHERE id = %s", (lender_id,)).fetchone()
-        demo = bool(lender and lender["demo_mode"])
-        switches = {"sms": True, "email": True, "whatsapp": demo}
-    return [ch for ch in ("sms", "email", "whatsapp") if bool(switches.get(ch, False))]
+    from .settings_service import channel_switches
+
+    switches = channel_switches(conn, lender_id)
+    return [ch for ch in ("sms", "email", "whatsapp") if switches.get(ch)]
 
 
 def _all_enabled_channels_opted_out(conn, *, lender_id: UUID, borrower_id: UUID) -> bool:

@@ -129,3 +129,38 @@ def test_w19_only_an_l1_changes_a_setting(conn, client):
     for key in ("l2.alpha", "exec"):
         r = client.put("/api/settings/unit_costs", headers=sign_in(client, a["users"][key][1]), json={"value": UNIT_COSTS})
         assert (r.status_code, r.json()["code"]) == (403, "FORBIDDEN")
+
+
+def test_r22_ac2_a_portfolio_added_by_configuration_follows_its_own_contact_window(conn, client):
+    a = seed_lender(conn, "r22-ac2", PASSWORD)
+    conn.commit()
+    l1 = sign_in(client, a["users"]["l1.north"][1])
+    body = {"code": "TW", "name": "Two-wheeler", "product": "TW"}
+
+    for who in ("l2.alpha", "exec"):
+        assert client.post("/api/portfolios", headers=sign_in(client, a["users"][who][1]), json=body).status_code == 403
+    r = client.post("/api/portfolios", headers=l1, json=body)
+    assert r.status_code == 201, r.text
+    tw = r.json()["id"]
+    assert "TW" in [p["code"] for p in client.get("/api/org-units", headers=l1).json()["portfolios"]]
+    again = client.post("/api/portfolios", headers=l1, json=body)
+    assert (again.status_code, again.json()["code"]) == (409, "ALREADY_DONE")
+    assert client.post("/api/portfolios", headers=l1, json={**body, "code": "bad code"}).status_code == 400
+
+    r = client.put(f"/api/portfolios/{tw}/rules/CONTACT_WINDOW", headers=l1,
+                   json={"params": {"start": "10:00", "end": "12:00"}})
+    assert r.status_code == 200, r.text
+    assert put_pins(client, l1, a["branches"]["Alpha"], "pincode\n411001\n").status_code == 200
+    r = post_import(client, l1, csv_bytes([
+        make_row("LN-R22-TW01", phone="+919800022011", portfolio="TW"),
+        make_row("LN-R22-PL01", phone="+919800022012"),
+    ]))
+    assert r.status_code == 202 and r.json()["created_count"] == 2, r.text
+    case_of = {r["code"]: str(r["id"]) for r in conn.execute(
+        "SELECT c.id, p.code FROM collection_case c JOIN portfolio p ON p.id = c.portfolio_id")}
+    r = client.put("/api/demo/simulated-time", headers=l1, json={"simulated_now": "2026-12-14T13:00:00+05:30"})
+    assert r.status_code == 200
+    send = {"template_key": "REMINDER"}
+    blocked = client.post(f"/api/cases/{case_of['TW']}/nudges", headers=l1, json=send)
+    assert blocked.status_code == 422 and "CR-01" in blocked.json()["rule_ids"], blocked.text
+    assert client.post(f"/api/cases/{case_of['PL']}/nudges", headers=l1, json=send).status_code == 201
