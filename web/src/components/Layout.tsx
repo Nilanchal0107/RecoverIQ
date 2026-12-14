@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   Trophy,
   Upload,
+  UserCheck,
   Users as UsersIcon,
 } from 'lucide-react'
 import { getMe, getOrgUnits, getToken, signOut, type Me, type OrgTree } from '../api'
@@ -82,6 +83,12 @@ export default function Layout() {
             <ClipboardList size={16} />
             Case queue
           </NavLink>
+          {can('O13') && (
+            <NavLink to="/allocation">
+              <UserCheck size={16} />
+              Allocation
+            </NavLink>
+          )}
           <NavLink to="/field">
             <MapPinned size={16} />
             Field activity

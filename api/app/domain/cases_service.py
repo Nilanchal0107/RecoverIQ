@@ -150,6 +150,7 @@ def list_cases(
                ou.name AS branch_name,
                s.id AS score_id, s.value AS score_value, s.band AS score_band,
                s.source AS score_source, s.reasons AS score_reasons,
+               al.visitable_from, al.agent_id, au.name AS agent_name,
                (
                  SELECT ptp.due_date FROM promise_to_pay ptp
                  WHERE ptp.case_id = c.id AND ptp.lender_id = c.lender_id AND ptp.state = 'CREATED'
@@ -161,6 +162,8 @@ def list_cases(
         JOIN portfolio pf ON pf.id = c.portfolio_id AND pf.lender_id = c.lender_id
         LEFT JOIN org_unit ou ON ou.id = c.branch_id AND ou.lender_id = c.lender_id
         LEFT JOIN score s ON s.id = c.latest_score_id AND s.lender_id = c.lender_id
+        LEFT JOIN allocation al ON al.case_id = c.id AND al.lender_id = c.lender_id AND al.state = 'ACTIVE'
+        LEFT JOIN app_user au ON au.id = al.agent_id
         WHERE c.lender_id = %(lender)s
           AND c.status IN ('OPEN', 'IN_PROGRESS', 'PTP', 'DISPUTED')
           AND {scope_sql}
@@ -223,8 +226,8 @@ def list_cases(
                 "overdue_amount": row["overdue_amount"],
                 "pending_amount": row["pending_amount"],
                 "score": score_block,
-                "agent": None,
-                "visitable_from": None,
+                "agent": {"id": row["agent_id"], "name": row["agent_name"]} if row["agent_id"] else None,
+                "visitable_from": row["visitable_from"].isoformat() if row["visitable_from"] else None,
                 "open_promise_due": row["open_promise_due"].isoformat() if row["open_promise_due"] else None,
                 "sentiment_band": row["sentiment_band"],
                 "is_synthetic": row["is_synthetic"],

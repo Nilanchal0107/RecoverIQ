@@ -12,6 +12,7 @@ import Agents from './pages/Agents'
 import SignIn from './pages/SignIn'
 import AuditLog from './pages/AuditLog'
 import UsersRoute from './pages/UsersRoute'
+import Allocation from './pages/Allocation'
 import Imports from './pages/Imports'
 import Rules from './pages/Rules'
 import PinCodes from './pages/PinCodes'
@@ -28,6 +29,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route index element={<Overview />} />
           <Route path="queue" element={<Queue />} />
           <Route path="cases/:id" element={<CaseDetail />} />
+          <Route path="allocation" element={<Allocation />} />
           <Route path="field" element={<Field />} />
           <Route path="compliance" element={<Compliance />} />
           <Route path="agents" element={<Agents />} />

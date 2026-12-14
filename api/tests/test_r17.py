@@ -131,6 +131,14 @@ REQUESTS = {
     "O104": ("POST", "/api/portfolios", {}),
     "O6": ("POST", f"/api/cases/{uuid.uuid4()}/nudges", {"template_key": "REMINDER"}),
     "O91": ("GET", "/api/demo/inbox", None),
+    "O11": ("POST", "/api/allocations/run", {}),
+    "O60": ("POST", "/api/allocations/confirm", {}),
+    "O61": ("POST", "/api/allocations/discard", {}),
+    "O12": ("POST", "/api/allocations/reassign", {}),
+    "O62": ("POST", f"/api/allocations/{uuid.uuid4()}/posted-on", {}),
+    "O64": ("GET", "/api/allocations/needs-attention", None),
+    "O13": ("GET", "/api/agents", None),
+    "O63": ("PATCH", f"/api/agents/{uuid.uuid4()}", {}),
 }
 HTTP_CELLS = [(role, op) for op in REQUESTS for role in matrix_doc.ROLES]
 
