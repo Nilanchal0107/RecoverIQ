@@ -55,6 +55,9 @@ export default function SignIn() {
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
         <span className="demo-tag">Synthetic demo data</span>
+        <a href="https://github.com/Nilanchal0107/Quasar-Team/releases/latest" target="_blank" rel="noreferrer">
+          Download the agent app (Android)
+        </a>
       </form>
     </div>
   )

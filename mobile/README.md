@@ -21,6 +21,7 @@ The web refresh policy (12 hours) is separate from the agent device policy (30 d
 - Android SDK and `ANDROID_HOME`
 - Android emulator or a USB-debuggable Android device
 
+`npm run build:apk` runs on Windows, Linux and macOS (it picks `gradlew.bat` or `./gradlew`).
 Set `ANDROID_HOME` and ensure `%ANDROID_HOME%\platform-tools` and `%ANDROID_HOME%\emulator` are on `PATH`.
 
 ## Install
