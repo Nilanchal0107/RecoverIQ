@@ -28,6 +28,11 @@ export const translations = {
     invalidPhone: "Enter a valid phone number in international format.",
     invalidOtp: "Enter the 6-digit OTP.",
     invalidPinFormat: "PIN must contain 4 to 6 digits.",
+    syncTitle: "Sync", lastSynced: "Last synced", notSynced: "Not synced yet", pending: "Pending",
+    sent: "Sent", failed: "Failed", syncNow: "Sync now", back: "Back", unsent: "Unsent",
+    readOnly: "Reassigned: read-only", offline: "Offline", syncFailed: "Sync failed. It will retry.",
+    unsentBlocksLogout: "Sync your unsent work before signing out.",
+    storageUnavailable: "Encrypted storage is unavailable on this phone, so case data cannot be stored.",
   },
   hi: {
     appName: "रिकवरआईक्यू", loading: "लोड हो रहा है...", languageTitle: "भाषा चुनें",
@@ -55,6 +60,11 @@ export const translations = {
     invalidPhone: "अंतरराष्ट्रीय प्रारूप में सही फोन नंबर दर्ज करें।",
     invalidOtp: "6 अंकों का ओटीपी दर्ज करें।",
     invalidPinFormat: "पिन में 4 से 6 अंक होने चाहिए।",
+    syncTitle: "सिंक", lastSynced: "अंतिम सिंक", notSynced: "अभी सिंक नहीं हुआ", pending: "बाकी",
+    sent: "भेजे गए", failed: "विफल", syncNow: "अभी सिंक करें", back: "वापस", unsent: "नहीं भेजा",
+    readOnly: "दूसरे को सौंपा गया: केवल पढ़ें", offline: "ऑफ़लाइन", syncFailed: "सिंक विफल। फिर से प्रयास होगा।",
+    unsentBlocksLogout: "साइन आउट से पहले बाकी काम सिंक करें।",
+    storageUnavailable: "इस फोन पर एन्क्रिप्टेड स्टोरेज उपलब्ध नहीं है, इसलिए केस डेटा सहेजा नहीं जा सकता।",
   },
   mr: {
     appName: "रिकव्हरआयक्यू", loading: "लोड होत आहे...", languageTitle: "भाषा निवडा",
@@ -82,6 +92,11 @@ export const translations = {
     invalidPhone: "आंतरराष्ट्रीय स्वरूपात योग्य फोन नंबर टाका.",
     invalidOtp: "6-अंकी ओटीपी टाका.",
     invalidPinFormat: "पिनमध्ये 4 ते 6 अंक असावेत.",
+    syncTitle: "सिंक", lastSynced: "शेवटचे सिंक", notSynced: "अजून सिंक झाले नाही", pending: "बाकी",
+    sent: "पाठवले", failed: "अयशस्वी", syncNow: "आता सिंक करा", back: "मागे", unsent: "न पाठवलेले",
+    readOnly: "दुसऱ्याकडे सोपवले: फक्त वाचा", offline: "ऑफलाइन", syncFailed: "सिंक अयशस्वी. पुन्हा प्रयत्न होईल.",
+    unsentBlocksLogout: "साइन आउट करण्यापूर्वी बाकी काम सिंक करा.",
+    storageUnavailable: "या फोनवर एन्क्रिप्टेड स्टोरेज उपलब्ध नाही, त्यामुळे केस डेटा साठवता येत नाही.",
   },
 } as const;
 

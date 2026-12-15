@@ -9,6 +9,14 @@
       "versionCode": 1,
       "permissions": []
     },
-    "extra": {}
+    "extra": {},
+    "plugins": [
+      [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true
+        }
+      ]
+    ]
   }
 }

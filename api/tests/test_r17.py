@@ -139,6 +139,8 @@ REQUESTS = {
     "O64": ("GET", "/api/allocations/needs-attention", None),
     "O13": ("GET", "/api/agents", None),
     "O63": ("PATCH", f"/api/agents/{uuid.uuid4()}", {}),
+    "O28": ("GET", "/api/sync/pull?schema_version=1", None),
+    "O30": ("POST", "/api/sync/push", {"rows": []}),
 }
 HTTP_CELLS = [(role, op) for op in REQUESTS for role in matrix_doc.ROLES]
 

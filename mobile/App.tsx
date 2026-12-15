@@ -1,12 +1,13 @@
-import React, { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View } from "react-native";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TextInput, View } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import * as Crypto from "expo-crypto";
 import { AuthError, authApi, DeviceSession, isDeviceSession } from "./src/auth";
 import { Language, TranslationKey, translate, translations } from "./src/localization";
 import { clearPinData, clearPinVerifier, clearSessionData, createPin, DEVICE_KEY, hasPinVerifier, LANGUAGE_KEY, PHONE_KEY, SESSION_KEY, verifyPin } from "./src/pin";
+import { CachedCase, FailedRow, readCases, readCounts, readFailed, readLastSynced, SyncCounts, useSync } from "./src/sync";
 
-type Screen = "loading" | "welcome" | "phone" | "otp" | "createPin" | "pinLogin" | "home" | "revoked" | "expired";
+type Screen = "loading" | "welcome" | "phone" | "otp" | "createPin" | "pinLogin" | "home" | "sync" | "revoked" | "expired";
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>("loading");
@@ -21,6 +22,42 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [offlineUnlock, setOfflineUnlock] = useState(false);
   const t = translations[language];
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
+  const [counts, setCounts] = useState<SyncCounts>({ pending: 0, sent: 0, failed: 0 });
+  const [failedRows, setFailedRows] = useState<FailedRow[]>([]);
+  const [cases, setCases] = useState<CachedCase[]>([]);
+  const [lastSynced, setLastSynced] = useState<string | null>(null);
+  const [storageError, setStorageError] = useState(false);
+  const signedIn = Boolean(session) && (screen === "home" || screen === "sync");
+
+  const onRevoked = useCallback(() => {
+    // The sync engine already deleted the database and its key (R07-BR4); now the session and PIN.
+    setSession(null);
+    setScreen("revoked");
+    clearPinData().catch(() => setErrorKey("secureStorageError"));
+  }, []);
+  const tokens = useMemo(() => ({
+    current: () => sessionRef.current?.access_token ?? "",
+    refresh: async () => (await refreshSavedSession()).access_token,
+  }), []);
+  const { state: sync, syncNow } = useSync(tokens, signedIn, onRevoked);
+
+  useEffect(() => {
+    if (!signedIn) return;
+    (async () => {
+      try {
+        const [c, f, list, last] = await Promise.all([readCounts(), readFailed(), readCases(), readLastSynced()]);
+        setCounts(c);
+        setFailedRows(f);
+        setCases(list);
+        setLastSynced(last);
+        setStorageError(false);
+      } catch {
+        setStorageError(true);  // SQLCIPHER_MISSING or no secure storage: nothing is stored in the clear
+      }
+    })();
+  }, [signedIn, sync.tick, screen]);
 
   useEffect(() => {
     (async () => {
@@ -169,11 +206,14 @@ export default function App() {
   }
 
   async function refreshSavedSession() {
-    if (!session) throw new AuthError("UNAUTHENTICATED");
-    const refreshed = await authApi.refresh(session.refresh_token);
-    const currentSession = { ...session, ...refreshed };
+    const saved = sessionRef.current;
+    if (!saved) throw new AuthError("UNAUTHENTICATED");
+    const refreshed = await authApi.refresh(saved.refresh_token);
+    const currentSession = { ...saved, ...refreshed };
+    sessionRef.current = currentSession;
     setSession(currentSession);
     await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(currentSession));
+    return currentSession;
   }
 
   async function signInWithPinFlow() {
@@ -271,6 +311,14 @@ export default function App() {
     if (!session?.access_token) {
       setErrorKey("missingSession");
       return;
+    }
+    try {
+      if ((await readCounts()).pending > 0) {
+        setErrorKey("unsentBlocksLogout");  // signing out wipes the database: never lose unsent work (R07-BR5)
+        return;
+      }
+    } catch {
+      // no readable database means nothing unsent to lose
     }
     let serverRevoked = false;
     try {
@@ -380,7 +428,11 @@ export default function App() {
     <View style={styles.page}>
       <StatusBar barStyle="dark-content" />
       <Header />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={signedIn ? <RefreshControl refreshing={sync.running} onRefresh={() => void syncNow()} /> : undefined}
+      >
         {screen !== "home" && screen !== "pinLogin" && <LanguagePicker />}
 
         {screen === "welcome" && (
@@ -430,11 +482,51 @@ export default function App() {
             <Text style={styles.title}>{t.home}</Text>
             {offlineUnlock ? <Text style={styles.notice}>{translate(language, "offlineUnlock")}</Text> : null}
             {offlineUnlock ? <Button label={t.retryConnection} onPress={retryConnection} disabled={busy} /> : null}
-            <View style={styles.empty}><Text style={styles.emptyText}>{t.emptyWork}</Text></View>
+            {storageError ? <Text style={styles.error} accessibilityRole="alert">{t.storageUnavailable}</Text> : null}
+            <Text style={styles.label}>
+              {lastSynced ? `${t.lastSynced} ${hhmm(lastSynced)}` : t.notSynced}
+              {sync.online ? "" : ` · ${t.offline}`}
+            </Text>
+            {cases.length === 0 ? (
+              <View style={styles.empty}><Text style={styles.emptyText}>{t.emptyWork}</Text></View>
+            ) : (
+              cases.map((c) => (
+                <View key={c.id} style={styles.caseRow}>
+                  <Text style={styles.caseName}>{c.borrower ?? c.id.slice(0, 8)}</Text>
+                  <Text style={styles.caseMeta}>{c.status}{c.readOnly ? ` · ${t.readOnly}` : ""}</Text>
+                  {c.unsent > 0 ? <Text style={styles.badge}>{`${t.unsent} ${c.unsent}`}</Text> : null}
+                </View>
+              ))
+            )}
+            <Button label={`${t.syncTitle} (${counts.pending})`} onPress={() => setScreen("sync")} />
             <Text style={styles.label}>{t.languageSettings}</Text>
             <LanguagePicker />
             {errorKey ? <Text style={styles.error} accessibilityRole="alert">{translate(language, errorKey)}</Text> : null}
             <Button label={t.logout} onPress={logout} disabled={busy} />
+          </View>
+        )}
+        {screen === "sync" && (
+          <View style={styles.card}>
+            <Text style={styles.title}>{t.syncTitle}</Text>
+            <Text style={styles.label}>{lastSynced ? `${t.lastSynced} ${hhmm(lastSynced)}` : t.notSynced}</Text>
+            <View style={styles.countRow}>
+              {([["pending", counts.pending], ["sent", counts.sent], ["failed", counts.failed]] as const).map(([key, n]) => (
+                <View key={key} style={styles.count}>
+                  <Text style={styles.countNumber}>{n}</Text>
+                  <Text style={styles.caseMeta}>{t[key]}</Text>
+                </View>
+              ))}
+            </View>
+            {sync.error && sync.error !== "NETWORK" ? <Text style={styles.error}>{t.syncFailed}</Text> : null}
+            {failedRows.length > 0 ? <Text style={styles.label}>{t.failed}</Text> : null}
+            {failedRows.map((r) => (
+              <View key={r.client_uuid} style={styles.caseRow}>
+                <Text style={styles.caseName}>{r.action_type}</Text>
+                <Text style={styles.caseMeta}>{r.reason}</Text>
+              </View>
+            ))}
+            <Button label={sync.online ? t.syncNow : t.offline} onPress={() => void syncNow()} disabled={!sync.online || sync.running} />
+            <Button label={t.back} onPress={() => setScreen("home")} />
           </View>
         )}
         {(screen === "revoked") && (
@@ -456,6 +548,11 @@ export default function App() {
       </ScrollView>
     </View>
   );
+}
+
+function hhmm(iso: string) {
+  const d = new Date(iso);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
 function errorKeyFor(error: unknown): TranslationKey {
@@ -503,5 +600,12 @@ const styles = StyleSheet.create({
   chipText: { color: "#17364a", fontWeight: "700" },
   chipTextActive: { color: "#ffffff" },
   empty: { minHeight: 120, borderRadius: 8, backgroundColor: "#edf4f6", alignItems: "center", justifyContent: "center", padding: 16 },
+  caseRow: { paddingVertical: 10, borderBottomWidth: 1, borderColor: "#dce4e8" },
+  caseName: { fontSize: 17, fontWeight: "700", color: "#17364a" },
+  caseMeta: { fontSize: 15, color: "#365b68" },
+  badge: { alignSelf: "flex-start", marginTop: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, backgroundColor: "#fdecc8", color: "#7a4a00", fontWeight: "700" },
+  countRow: { flexDirection: "row", gap: 8, marginVertical: 8 },
+  count: { flex: 1, alignItems: "center", padding: 12, borderRadius: 8, backgroundColor: "#edf4f6" },
+  countNumber: { fontSize: 26, fontWeight: "800", color: "#17364a" },
   emptyText: { fontSize: 18, lineHeight: 26, color: "#17364a", textAlign: "center" },
 });
