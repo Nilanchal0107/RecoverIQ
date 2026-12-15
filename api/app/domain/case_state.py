@@ -564,6 +564,32 @@ def apply_confirmed_payment(
     )
 
 
+def manager_for(conn, *, lender_id: UUID, branch_id: UUID | None, level: str) -> tuple[UUID | None, str]:
+    """The owner at `level` for a case's branch: its L2, else the L1 of its region, else any L1 (R17-BR3)."""
+    if level == "L2" and branch_id is not None:
+        row = conn.execute(
+            "SELECT id FROM app_user WHERE lender_id = %s AND org_unit_id = %s AND role = 'L2' AND state = 'ACTIVE' ORDER BY id LIMIT 1",
+            (lender_id, branch_id),
+        ).fetchone()
+        if row is not None:
+            return row["id"], "L2"
+    row = None
+    if branch_id is not None:
+        row = conn.execute(
+            """SELECT u.id FROM app_user u
+               JOIN org_unit b ON b.id = %s AND b.lender_id = u.lender_id
+               WHERE u.lender_id = %s AND u.org_unit_id = b.parent_id AND u.role = 'L1' AND u.state = 'ACTIVE'
+               ORDER BY u.id LIMIT 1""",
+            (branch_id, lender_id),
+        ).fetchone()
+    if row is None:
+        row = conn.execute(
+            "SELECT id FROM app_user WHERE lender_id = %s AND role = 'L1' AND state = 'ACTIVE' ORDER BY id LIMIT 1",
+            (lender_id,),
+        ).fetchone()
+    return (row["id"] if row else None), "L1"
+
+
 def open_cure_held_escalation(conn, *, case: dict) -> dict:
     """Create or reuse an open CURE_HELD escalation for branch L2, falling back to regional/lender L1 (R01-BR6, R17-BR3)."""
     lender_id = case["lender_id"]
@@ -573,28 +599,7 @@ def open_cure_held_escalation(conn, *, case: dict) -> dict:
     ).fetchone()
     if existing is not None:
         return existing
-    owner = None
-    level = "L2"
-    if case["branch_id"] is not None:
-        owner = conn.execute(
-            "SELECT id FROM app_user WHERE lender_id = %s AND org_unit_id = %s AND role = 'L2' AND state = 'ACTIVE' ORDER BY id LIMIT 1",
-            (lender_id, case["branch_id"]),
-        ).fetchone()
-    if owner is None and case["branch_id"] is not None:
-        level = "L1"
-        owner = conn.execute(
-            """SELECT u.id FROM app_user u
-               JOIN org_unit b ON b.id = %s AND b.lender_id = u.lender_id
-               WHERE u.lender_id = %s AND u.org_unit_id = b.parent_id AND u.role = 'L1' AND u.state = 'ACTIVE'
-               ORDER BY u.id LIMIT 1""",
-            (case["branch_id"], lender_id),
-        ).fetchone()
-    if owner is None:
-        level = "L1"
-        owner = conn.execute(
-            "SELECT id FROM app_user WHERE lender_id = %s AND role = 'L1' AND state = 'ACTIVE' ORDER BY id LIMIT 1",
-            (lender_id,),
-        ).fetchone()
+    owner, level = manager_for(conn, lender_id=lender_id, branch_id=case["branch_id"], level="L2")
     if owner is None:
         raise ApiError(422, "RULE_BLOCKED", "No active L2 or L1 manager available to own CURE_HELD escalation.", rule_ids=["R01-BR6"])
     now = classification.effective_now(conn, case["lender_id"])
@@ -604,7 +609,7 @@ def open_cure_held_escalation(conn, *, case: dict) -> dict:
         VALUES (%s, %s, 'CURE_HELD', 'collection_case', %s, %s, %s, 'Review cured lender row against pending cash or open dispute', %s, 'OPEN')
         RETURNING *
         """,
-        (case["lender_id"], case["id"], case["id"], owner["id"], level, now + timedelta(days=3)),
+        (case["lender_id"], case["id"], case["id"], owner, level, now + timedelta(days=3)),
     ).fetchone()
     audit.record(
         conn,
@@ -618,7 +623,7 @@ def open_cure_held_escalation(conn, *, case: dict) -> dict:
             "case_id": case["id"],
             "cause": "CURE_HELD",
             "level": level,
-            "owner_user_id": owner["id"],
+            "owner_user_id": owner,
         },
         org_unit_id=case["branch_id"],
     )

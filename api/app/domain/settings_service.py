@@ -84,3 +84,11 @@ def put_setting(conn, p: Principal, *, key: str, value: object) -> dict:
     )
     warnings = [CR12_WARNING] if key == "channel_switches" and new["whatsapp"] else []
     return {"key": key, "version": version, "value": new, "warnings": warnings}
+
+
+def dispute_owners(conn, lender_id) -> dict:
+    """The lender's active dispute owner level per type (R11-BR8)."""
+    row = conn.execute(
+        "SELECT value FROM lender_setting WHERE lender_id = %s AND key = 'dispute_owners' AND active", (lender_id,)
+    ).fetchone()
+    return row["value"] if row else DEFAULT_DISPUTE_OWNERS

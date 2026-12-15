@@ -2,6 +2,7 @@ import * as Crypto from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
 import { pbkdf2Async } from "@noble/hashes/pbkdf2";
 import { sha256 } from "@noble/hashes/sha256";
+import { wipeDb } from "./db";
 
 export const PIN_KEY = "recoveriq.pin";
 export const PIN_SALT_KEY = "recoveriq.pin-salt";
@@ -110,6 +111,7 @@ export async function clearPinVerifier() {
 }
 
 export async function clearPinData() {
+  await wipeDb();  // revoked, signed out or re-registering: no case data stays on the phone (R07-BR4)
   await clearPinVerifier();
   await SecureStore.deleteItemAsync(DEVICE_KEY);
   await SecureStore.deleteItemAsync(SESSION_KEY);

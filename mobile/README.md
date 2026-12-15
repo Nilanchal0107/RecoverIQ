@@ -2,7 +2,8 @@
 
 The Android agent shell is a React Native Expo development build. It implements the onboarding shell,
 OTP device registration, device PIN verification, language persistence, and the authenticated empty
-state. It does not implement worklists or offline sync (those belong to later TK tickets).
+state, and offline sync (TK-14): an encrypted local database, the outbox, push/pull and the sync screen (M12).
+The full worklist and the action screens belong to later TK tickets.
 
 ## Architecture
 
@@ -10,6 +11,12 @@ state. It does not implement worklists or offline sync (those belong to later TK
 - `src/auth.ts`: documented HTTP adapter for OTP, device registration, refresh and logout.
 - `src/pin.ts`: Android Keystore-backed secure storage and PBKDF2 PIN verification.
 - `src/localization.ts`: English, Hindi and Marathi dictionaries.
+- `src/db.ts`: the SQLCipher database (`expo-sqlite` with `useSQLCipher`); its random key lives in
+  `expo-secure-store`. If `PRAGMA cipher_version` is empty the app refuses to store case data (R07-BR4).
+- `src/sync.ts`: `enqueue` (local record and outbox row in one transaction), push in capture order in
+  batches of 50 with backoff 5 s, 30 s, 2 min, then 5 min; pull by cursor; `410` → push then full resync;
+  `DEVICE_REVOKED` deletes the database and its key. Sync runs on open, reconnect, a new row, every 60 s,
+  "Sync now" and pull-to-refresh (R21-BR8). Background sync is not wired.
 
 No OTP or PIN is sent to the backend. The backend owns OTP/device challenges and can revoke a device.
 The web refresh policy (12 hours) is separate from the agent device policy (30 days).
@@ -110,4 +117,6 @@ from `SESSION_EXPIRED`. `POST /api/auth/logout` revokes the active agent or web 
 - If the server rotates a refresh token but the response is lost or SecureStore cannot persist it,
   the old token may no longer work and the agent may need OTP re-registration. Graceful recovery
   would require a separate refresh-protocol decision.
-- SQLCipher offline storage is not needed until TK-14 and is not enabled in this shell.
+- SQLCipher needs a development or release build (`expo prebuild`); Expo Go cannot open the database.
+- Sign-out is refused while rows are unsent, because it deletes the database.
+- `uptime_ms` is sent empty until a native uptime source lands with the clock check (TK-17).

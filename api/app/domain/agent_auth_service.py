@@ -21,7 +21,7 @@ import psycopg
 from ..core import config
 from ..core.errors import ApiError
 from ..core.security import make_agent_token
-from . import audit
+from . import audit, outbox
 
 logger = logging.getLogger(__name__)
 
@@ -148,11 +148,11 @@ def register_device(conn, *, phone: str, otp: str, device_uid: str) -> dict:
         conn.rollback()
         raise ApiError(401, "BAD_CREDENTIALS", "The phone number or OTP is invalid.")
 
-    conn.execute(
+    old_device = conn.execute(
         "UPDATE agent_device SET revoked_at = now(), revoke_reason = 'DEVICE_REVOKED' "
-        "WHERE user_id = %s AND revoked_at IS NULL",
+        "WHERE user_id = %s AND revoked_at IS NULL RETURNING id, unsent_rows_at_last_contact",
         (user["id"],),
-    )
+    ).fetchone()
     refresh_token = secrets.token_urlsafe(32)
     try:
         device = conn.execute(
@@ -185,6 +185,8 @@ def register_device(conn, *, phone: str, otp: str, device_uid: str) -> dict:
         payload={"user_id": user["id"], "device_id": device["id"]},
         org_unit_id=user["org_unit_id"],
     )
+    if old_device is not None:
+        _record_revoke(conn, user, old_device)
     conn.commit()
     return {
         "access_token": make_agent_token(user["id"], user["lender_id"], user["role"], device["id"]),
@@ -194,6 +196,21 @@ def register_device(conn, *, phone: str, otp: str, device_uid: str) -> dict:
         "expires_at": device["expires_at"].isoformat(),
         "user": {"id": user["id"], "name": user["name"], "role": user["role"], "org_unit_id": user["org_unit_id"]},
     }
+
+
+def _record_revoke(conn, user: dict, old_device: dict) -> None:
+    """A new phone revoked the old one; L2 is warned when it had unsent rows at its last contact (R07-BR6)."""
+    unsent = old_device["unsent_rows_at_last_contact"] or 0
+    payload = {"user_id": user["id"], "device_id": old_device["id"], "unsent_rows_at_last_contact": unsent}
+    seq = audit.record(
+        conn, lender_id=user["lender_id"], actor_id=user["id"], actor_role=user["role"], action="DEVICE_REVOKED",
+        entity="agent_device", entity_id=old_device["id"], payload=payload, org_unit_id=user["org_unit_id"],
+    )
+    outbox.emit(
+        conn, lender_id=user["lender_id"], event_type="device.revoked", entity="agent_device",
+        entity_id=old_device["id"], actor_id=user["id"], actor_role=user["role"], audit_seq=seq,
+        payload={**payload, "warn_l2": unsent > 0},
+    )
 
 
 def rotate_device_refresh(conn, *, refresh_token: str) -> dict:

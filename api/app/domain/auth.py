@@ -55,14 +55,17 @@ def current_principal(
     if device_id is not None:
         user = conn.execute(
             """
-            SELECT u.*, d.id AS device_id FROM app_user u JOIN agent_device d ON d.user_id = u.id
-            WHERE u.id = %s AND d.id = %s AND u.state = 'ACTIVE' AND u.role = 'AGENT'
-              AND d.revoked_at IS NULL AND d.expires_at > now()
+            SELECT u.*, d.id AS device_id, d.expires_at <= now() AS device_expired FROM app_user u
+            JOIN agent_device d ON d.user_id = u.id
+            WHERE u.id = %s AND d.id = %s AND u.state = 'ACTIVE' AND u.role = 'AGENT' AND d.revoked_at IS NULL
             """,
             (user_id, device_id),
         ).fetchone()
         if not user:
             raise ApiError(401, "DEVICE_REVOKED", "This device session is no longer valid.")
+        if user["device_expired"]:
+            # Not a revoke: the phone keeps its database and unsent rows, and signs in again (R07-BR4).
+            raise ApiError(401, "SESSION_EXPIRED", "Your 30-day device session has expired.")
         return principal_of(conn, user)
 
     user = conn.execute(

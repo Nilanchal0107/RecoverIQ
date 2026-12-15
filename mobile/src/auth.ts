@@ -92,7 +92,12 @@ function getErrorCode(value: unknown): string {
   return "SERVER_ERROR";
 }
 
-async function post<T>(path: string, body: object, token?: string): Promise<T> {
+function post<T>(path: string, body: object, token?: string): Promise<T> {
+  return request<T>("POST", path, body, token);
+}
+
+/** One API call. Failures throw AuthError with the server's code, or NETWORK when nothing came back. */
+export async function request<T>(method: "GET" | "POST", path: string, body?: object, token?: string): Promise<T> {
   const endpoint = `${getApiUrl()}/api${path}`;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -100,12 +105,12 @@ async function post<T>(path: string, body: object, token?: string): Promise<T> {
     let response: Response;
     try {
       response = await fetch(endpoint, {
-        method: "POST",
+        method,
         headers: {
-          "Content-Type": "application/json",
+          ...(body ? { "Content-Type": "application/json" } : {}),
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify(body),
+        body: body ? JSON.stringify(body) : undefined,
         signal: controller.signal,
       });
     } catch {
