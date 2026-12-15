@@ -419,3 +419,55 @@ def test_tk13_agent_otp_register_second_device_revokes_first(conn, client, monke
     assert second.status_code == 201, second.text
     old_headers = {"Authorization": "Bearer " + first.json()["access_token"]}
     assert client.get("/api/me", headers=old_headers).status_code == 401
+
+
+def _agent(conn, phone):
+    lender = seed_lender(conn, "mobile" + phone[-4:], PASSWORD)
+    branch = conn.execute(
+        "SELECT id FROM org_unit WHERE lender_id = %s AND kind = 'BRANCH' LIMIT 1", (lender["lender"],)
+    ).fetchone()["id"]
+    user = conn.execute(
+        "INSERT INTO app_user (lender_id, role, org_unit_id, name, phone) "
+        "VALUES (%s, 'AGENT', %s, 'Mobile Agent (synthetic)', %s) RETURNING *",
+        (lender["lender"], branch, phone),
+    ).fetchone()
+    conn.commit()
+    return user
+
+
+def _otp(client, monkeypatch, phone):
+    monkeypatch.setattr(agent_auth_service.secrets, "randbelow", lambda _n: 123456)
+    monkeypatch.setattr(agent_auth_service, "_send_otp", lambda _p, _o: None)
+    assert client.post("/api/auth/device/otp", json={"phone": phone}).status_code == 202
+
+
+def test_tk13_wrong_otp_is_rejected(conn, client, monkeypatch):
+    _agent(conn, "+919800000081")
+    _otp(client, monkeypatch, "+919800000081")
+    bad = client.post("/api/auth/device/register", json={"phone": "+919800000081", "otp": "000000", "device_uid": "p"})
+    assert bad.status_code == 401 and bad.json()["code"] == "BAD_CREDENTIALS"
+
+
+def test_tk13_expired_otp_is_rejected(conn, client, monkeypatch):
+    user = _agent(conn, "+919800000082")
+    _otp(client, monkeypatch, "+919800000082")
+    conn.execute("UPDATE agent_otp_challenge SET expires_at = now() - interval '1 minute' WHERE user_id = %s", (user["id"],))
+    conn.commit()
+    res = client.post("/api/auth/device/register", json={"phone": "+919800000082", "otp": "123456", "device_uid": "p"})
+    assert res.status_code == 401
+
+
+def test_tk13_refresh_lasts_30_days_and_revoked_device_is_named(conn, client, monkeypatch):
+    user = _agent(conn, "+919800000083")
+    _otp(client, monkeypatch, "+919800000083")
+    first = client.post("/api/auth/device/register", json={"phone": "+919800000083", "otp": "123456", "device_uid": "one"}).json()
+    # 29 days in: still signed in (R17-AC5)
+    conn.execute("UPDATE agent_device SET expires_at = now() + interval '1 day' WHERE user_id = %s", (user["id"],))
+    conn.commit()
+    ok = client.post("/api/auth/refresh", json={"refresh_token": first["refresh_token"]})
+    assert ok.status_code == 200, ok.text
+    # a second phone revokes the first; its refresh names the reason
+    _otp(client, monkeypatch, "+919800000083")
+    client.post("/api/auth/device/register", json={"phone": "+919800000083", "otp": "123456", "device_uid": "two"})
+    revoked = client.post("/api/auth/refresh", json={"refresh_token": ok.json()["refresh_token"]})
+    assert revoked.status_code == 401 and revoked.json()["code"] == "DEVICE_REVOKED"
