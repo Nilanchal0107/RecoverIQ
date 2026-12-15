@@ -289,10 +289,14 @@ if __name__ == "__main__":
         directory = os.environ.get("PINCODE_DIRECTORY_CSV")
         if directory and not c.execute("SELECT 1 FROM pincode LIMIT 1").fetchone():
             print("pin codes loaded:", load_pincode_directory(c, directory))
-        team_file = os.environ.get("SEED_TEAM_CONFIG")
-        team = json.loads(Path(team_file).read_text()) if team_file else None
-        demo = seed_demo(c, seeded, team=team, files_dir=os.environ.get("SEED_FILES_DIR", "demo-files"))
-        print("seeded demo data:", len(demo["agents"]), "agents; demo files in", os.environ.get("SEED_FILES_DIR", "demo-files"))
+        if c.execute("SELECT 1 FROM pincode LIMIT 1").fetchone():
+            team_file = os.environ.get("SEED_TEAM_CONFIG")
+            team = json.loads(Path(team_file).read_text()) if team_file else None
+            files = os.environ.get("SEED_FILES_DIR", "demo-files")
+            demo = seed_demo(c, seeded, team=team, files_dir=files)
+            print("seeded demo data:", len(demo["agents"]), "agents; demo files in", files)
+        else:  # also the case in CI, which has no directory and no personal-field keys (R16-AC6 scans this seed)
+            print("no pin-code directory: skipped the demo cases. Set PINCODE_DIRECTORY_CSV to load them (OQ-22).")
         # The second lender stays empty, to show that lenders are isolated (SC-21, R22-AC3).
         empty = seed_lender(c, f"{slug}-empty", os.environ["SEED_PASSWORD"])
         print("seeded", f"{slug}-empty", "users:", [e for _, e in empty["users"].values()])
