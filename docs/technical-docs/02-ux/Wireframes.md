@@ -3,7 +3,7 @@ type: technical-doc
 doc: 3
 status: locked
 owner: AI
-updated: 2026-12-07
+updated: 2026-12-14
 tags: [technical]
 ---
 
@@ -499,6 +499,7 @@ tags: [technical]
 - **Rules:** [[R15 Audit and Compliance|R15]]-BR5 (the blocks these values feed), [[R08 Digital Nudges|R8]]-BR1 – BR3.
 - **Each card:** cites its rule ID and links to [[Compliance Rules Register]].
 - **Saving:** creates a new version and an audit event. The save dialog shows the old and new values.
+- **Add a portfolio (L1):** a card below the channels with code, name and product (`O104`). The new portfolio gets the default rule rows, default rule and scorecard, and appears in the portfolio picker ([[R22 Mobile-First Auditable Scalable|R22]]-AC2).
 
 ### W11 Scoring, tracks, default rule and learning (R)
 

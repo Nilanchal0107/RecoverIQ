@@ -23,6 +23,7 @@ export class ApiError extends Error {
     public code: string,
     message: string,
     public errors: FieldError[] = [],
+    public ruleIds: string[] = [],
   ) {
     super(message)
   }
@@ -77,7 +78,7 @@ export async function call<T>(
   const res = await send(path, init)
   const body = res.status === 204 ? {} : await res.json().catch(() => ({}))
   if (!res.ok) {
-    throw new ApiError(res.status, body.code ?? 'ERROR', body.message ?? fallbackMessage, body.errors)
+    throw new ApiError(res.status, body.code ?? 'ERROR', body.message ?? fallbackMessage, body.errors, body.rule_ids)
   }
   return body as T
 }

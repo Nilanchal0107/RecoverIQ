@@ -12,8 +12,13 @@ import Agents from './pages/Agents'
 import SignIn from './pages/SignIn'
 import AuditLog from './pages/AuditLog'
 import UsersRoute from './pages/UsersRoute'
+import Allocation from './pages/Allocation'
 import Imports from './pages/Imports'
 import Rules from './pages/Rules'
+import PinCodes from './pages/PinCodes'
+import Agencies from './pages/Agencies'
+import Settings from './pages/Settings'
+import DemoInbox from './pages/DemoInbox'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
@@ -24,6 +29,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route index element={<Overview />} />
           <Route path="queue" element={<Queue />} />
           <Route path="cases/:id" element={<CaseDetail />} />
+          <Route path="allocation" element={<Allocation />} />
           <Route path="field" element={<Field />} />
           <Route path="compliance" element={<Compliance />} />
           <Route path="agents" element={<Agents />} />
@@ -31,6 +37,10 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="users" element={<UsersRoute />} />
           <Route path="imports" element={<Imports />} />
           <Route path="rules" element={<Rules />} />
+          <Route path="pincodes" element={<PinCodes />} />
+          <Route path="agencies" element={<Agencies />} />
+          <Route path="settings" element={<Settings />} />
+          <Route path="demo-inbox" element={<DemoInbox />} />
         </Route>
       </Routes>
     </BrowserRouter>

@@ -9,7 +9,7 @@ from ..core import db
 from ..core.errors import ApiError, field_error
 from . import audit, case_state, classification, outbox, pii, routing, scoring
 from .auth import Principal
-from .scope import case_in_scope, load_scoped_case, managed_unit_ids
+from .scope import case_in_scope, case_scope_sql, load_scoped_case, managed_unit_ids
 
 CASE_SUMMARY_FIELDS = (
     "id",
@@ -61,16 +61,6 @@ def _caller_unit_kind(conn, p: Principal) -> str | None:
     return unit["kind"] if unit is not None else None
 
 
-def _case_scope_sql(conn, p: Principal, unit_kind: str | None) -> tuple[str, dict]:
-    """SQL scope predicate for `collection_case c` (R17-BR3, R04-BR2)."""
-    if p.org_unit_id is None:
-        return "TRUE", {}
-    if unit_kind == "REGION":
-        units = list(managed_unit_ids(conn, p))
-        return "(c.branch_id = ANY(%(scope_units)s) OR c.branch_id IS NULL)", {"scope_units": units}
-    return "c.branch_id = %(scope_branch)s", {"scope_branch": p.org_unit_id}
-
-
 def _check_unit_filter(conn, p: Principal, unit_id: UUID | None, *, kind: str) -> None:
     if unit_id is None:
         return
@@ -113,7 +103,7 @@ def list_cases(
     if status in ("PAID", "CLOSED") or agent_id is not None:
         return {"items": [], "next_cursor": None}
 
-    scope_sql, params = _case_scope_sql(conn, p, unit_kind)
+    scope_sql, params = case_scope_sql(conn, p)
     params.update(
         {
             "lender": p.lender_id,
@@ -160,6 +150,7 @@ def list_cases(
                ou.name AS branch_name,
                s.id AS score_id, s.value AS score_value, s.band AS score_band,
                s.source AS score_source, s.reasons AS score_reasons,
+               al.visitable_from, al.agent_id, au.name AS agent_name,
                (
                  SELECT ptp.due_date FROM promise_to_pay ptp
                  WHERE ptp.case_id = c.id AND ptp.lender_id = c.lender_id AND ptp.state = 'CREATED'
@@ -171,6 +162,8 @@ def list_cases(
         JOIN portfolio pf ON pf.id = c.portfolio_id AND pf.lender_id = c.lender_id
         LEFT JOIN org_unit ou ON ou.id = c.branch_id AND ou.lender_id = c.lender_id
         LEFT JOIN score s ON s.id = c.latest_score_id AND s.lender_id = c.lender_id
+        LEFT JOIN allocation al ON al.case_id = c.id AND al.lender_id = c.lender_id AND al.state = 'ACTIVE'
+        LEFT JOIN app_user au ON au.id = al.agent_id
         WHERE c.lender_id = %(lender)s
           AND c.status IN ('OPEN', 'IN_PROGRESS', 'PTP', 'DISPUTED')
           AND {scope_sql}
@@ -233,8 +226,8 @@ def list_cases(
                 "overdue_amount": row["overdue_amount"],
                 "pending_amount": row["pending_amount"],
                 "score": score_block,
-                "agent": None,
-                "visitable_from": None,
+                "agent": {"id": row["agent_id"], "name": row["agent_name"]} if row["agent_id"] else None,
+                "visitable_from": row["visitable_from"].isoformat() if row["visitable_from"] else None,
                 "open_promise_due": row["open_promise_due"].isoformat() if row["open_promise_due"] else None,
                 "sentiment_band": row["sentiment_band"],
                 "is_synthetic": row["is_synthetic"],
@@ -289,7 +282,7 @@ def _build_timeline(conn, *, lender_id: UUID, case: dict) -> list[dict]:
           AND e.action IN (
             'CASE_STATUS_CHANGED', 'CASE_REOPENED', 'CASE_AGED',
             'CASE_DEFAULT_FLAG_CHANGED', 'CASE_TRACK_CHANGED',
-            'TRACK_OVERRIDE_SET', 'TRACK_OVERRIDE_CLEARED'
+            'TRACK_OVERRIDE_SET', 'TRACK_OVERRIDE_CLEARED', 'GUARD_DECISION'
           )
         ORDER BY e.seq DESC
         """,
@@ -319,6 +312,10 @@ def _build_timeline(conn, *, lender_id: UUID, case: dict) -> list[dict]:
         elif action == "TRACK_OVERRIDE_CLEARED":
             summary = f"Track override cleared ({payload.get('track')})"
             kind = "TRACK"
+        elif action == "GUARD_DECISION":
+            word = "blocked" if row["result"] == "BLOCKED" else "simulated, not sent"
+            summary = f"{payload.get('template_key')} by {payload.get('channel')}: {word}"
+            kind = "NUDGE"
         else:
             state_word = "set" if payload.get("to") else "cleared"
             summary = f"Default flag {state_word} (rule v{payload.get('default_rule_version')})"

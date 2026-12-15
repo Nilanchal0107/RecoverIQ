@@ -90,6 +90,7 @@ _MATRIX: dict[str, str] = {
     "O18": "L1",
     "O74": "L2 L1",
     "O75": "L1",
+    "O104": "L1",
     # 3.8 Scoring and learning
     "O19": "L1 EXEC",
     "O76": "L1",

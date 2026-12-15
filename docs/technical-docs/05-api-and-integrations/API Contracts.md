@@ -3,7 +3,7 @@ type: technical-doc
 doc: 10
 status: locked
 owner: AI
-updated: 2026-12-09
+updated: 2026-12-14
 tags: [technical]
 ---
 
@@ -212,6 +212,7 @@ All configuration is versioned: a write inserts the next `version` and flips `ac
 
 | Op | Method and path | Roles | Request | Response | Errors | Screen | Req |
 |---|---|---|---|---|---|---|---|
+| `O104` | `POST /portfolios` | L1 | `{ code, name, product }`; `code` matches the import column `portfolio_code` (`A–Z`, `0–9`, `_`, `-`, at most 20); `product` = `PL`, `TW`, `MFI`, `CC` or `OTHER` | `201 Portfolio`, with its v1 rule rows, default rule and scorecard. Audited | `409 ALREADY_DONE` (code taken) | W10 | R22-AC2, R22-BR2 |
 | `O94` | `GET /portfolios/{id}/rules` | L2, L1, E | — | `200 { rules: [PortfolioRule], default_rule: DefaultRule }`, active versions with `rule_ids` | — | W10, W11 | R15-BR5, R3-BR2 |
 | `O17` | `PUT /portfolios/{id}/rules/{kind}` | L1 | `kind` = `CONTACT_WINDOW`, `CONTACT_CAPS`, `MFI_MEETING_GATE` or `TRACK_THRESHOLD`; body `{ params }` per kind ([[Business Rules Catalogue#6. Configurable values]]) | `200 PortfolioRule` (new version). Phones receive it on their next pull | `422 OUT_OF_RANGE` | W10, W11 | R15-BR5, R3-BR2, R22-AC2 |
 | `O73` | `POST /portfolios/{id}/default-rule/preview` | L1 | `{ params }` (`missed_emis_gte`, `dpd_gt`, `overdue_amount_gte`, each `{ on, value }`) | `200 { preview_id, would_set, would_clear, would_move_to_field }` | `422 OUT_OF_RANGE` | W11 | R18-BR4 |

@@ -3,7 +3,7 @@ type: technical-doc
 doc: 9
 status: locked
 owner: AI
-updated: 2026-12-09
+updated: 2026-12-14
 tags: [technical]
 ---
 
@@ -94,6 +94,7 @@ tags: [technical]
 | Edit compliance rules: window, caps (O17) | — | — | ✓ | — | Base matrix, R15-BR5 |
 | Edit the track threshold | — | — | ✓ | — | R3-BR2 |
 | Edit the default rule, after the impact preview (O21) | — | — | ✓ | — | [[R18 Default Classification\|R18]]-BR4 |
+| Add a portfolio (O104) | — | — | ✓ any L1 | — | [[R22 Mobile-First Auditable Scalable\|R22]]-BR2, AC2 ([[Decision Log]] 2026-12-14) |
 | Switch a channel on or off (O18) | — | — | ✓ any L1 | — | R17-BR2 (§5 Q5) |
 | Approve or reject a learning proposal (O20) | — | — | ✓ | — | [[R14 Learning Loop\|R14]]-BR5 |
 | Draft scorecard weights by hand | — | — | ✓ | — | R14-BR5 |

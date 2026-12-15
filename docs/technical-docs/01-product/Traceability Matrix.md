@@ -3,7 +3,7 @@ type: technical-doc
 doc: 18
 status: locked
 owner: AI
-updated: 2026-12-07
+updated: 2026-12-14
 tags: [technical]
 ---
 
@@ -53,7 +53,7 @@ How to read the columns:
 | [[R19 Sentiment View\|R19]] | F19 | W02, W04, W12, M03 | O22, O78 | E6, E13, E26, E37, E41 | Sentiment batch | R19-AC1 – R19-AC6 | R-note locked |
 | [[R20 Borrower Note Capture\|R20]] | F20 | W04, M03, M07 | O30, O31, O57, O58, O59, O97, O98 | E13, E38 | — | R20-AC1 – R20-AC7 | R-note locked · R20-AC7 waits on `OQ-02` |
 | [[R21 Shared Case Record\|R21]] | F5, F7 | W03, W04, M02, M03, M05, M06, M12 | O4, O10, O28, O30, O51, O52, O53 | E8, E9, E10, E11, E12, E13, E14, E15, E16, E19, E21, E23, E27, E28 | — | R21-AC1 – R21-AC7 | R-note locked |
-| [[R22 Mobile-First Auditable Scalable\|R22]] | F1, F15, F16, F22 | W02, W04, W05, W10, W14, W15, M04 | O6, O8, O11, O17, O24, O25, O26, O29, O30, O42 | E1, E2, E3, E6, E7, E8, E9, E11, E21, E22, E27 | — | R22-AC1 – R22-AC5 | R-note locked |
+| [[R22 Mobile-First Auditable Scalable\|R22]] | F1, F15, F16, F22 | W02, W04, W05, W10, W14, W15, M04 | O6, O8, O11, O17, O24, O25, O26, O29, O30, O42, O104 | E1, E2, E3, E6, E7, E8, E9, E11, E21, E22, E27 | — | R22-AC1 – R22-AC5 | R-note locked |
 | [[R23 Prototype and Pilot-to-Scale\|R23]] | F22, F23 | W02, W15 | O42, O43, O44, O47 | E1, E2, E3, E6, E7, E8, E22 | — | R23-AC1 – R23-AC5 | R-note locked · R23-AC5 finals part waits on `Q6`/`S1` |
 | [[R24 AI-Driven Approach\|R24]] | F2, F14 | W03, W11 | O3, O19, O20, O95, O96, O97 | E8, E9, E25, E37 | — | R24-AC1 – R24-AC4 | R-note locked · R24-AC4 waits on evidence (`OQ-01`, `OQ-02`) |
 

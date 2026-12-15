@@ -4,14 +4,19 @@ import {
   Bell,
   ClipboardList,
   FileBarChart,
+  Building2,
+  Inbox,
   LayoutGrid,
+  MapPin,
   MapPinned,
+  SlidersHorizontal,
   ScrollText,
   Search,
   Settings,
   ShieldCheck,
   Trophy,
   Upload,
+  UserCheck,
   Users as UsersIcon,
 } from 'lucide-react'
 import { getMe, getOrgUnits, getToken, signOut, type Me, type OrgTree } from '../api'
@@ -78,6 +83,12 @@ export default function Layout() {
             <ClipboardList size={16} />
             Case queue
           </NavLink>
+          {can('O13') && (
+            <NavLink to="/allocation">
+              <UserCheck size={16} />
+              Allocation
+            </NavLink>
+          )}
           <NavLink to="/field">
             <MapPinned size={16} />
             Field activity
@@ -99,6 +110,12 @@ export default function Layout() {
               Import cases
             </NavLink>
           )}
+          {can('O91') && me?.lender?.demo_mode && (
+            <NavLink to="/demo-inbox">
+              <Inbox size={16} />
+              Demo inbox
+            </NavLink>
+          )}
           <a href="#" onClick={(e) => e.preventDefault()}>
             <FileBarChart size={16} />
             Reports
@@ -107,6 +124,24 @@ export default function Layout() {
             <NavLink to="/rules">
               <Settings size={16} />
               Rules &amp; settings
+            </NavLink>
+          )}
+          {can('O65') && (
+            <NavLink to="/pincodes">
+              <MapPin size={16} />
+              Branch pin codes
+            </NavLink>
+          )}
+          {can('O85') && (
+            <NavLink to="/agencies">
+              <Building2 size={16} />
+              Agencies
+            </NavLink>
+          )}
+          {can('O93') && (
+            <NavLink to="/settings">
+              <SlidersHorizontal size={16} />
+              Lender settings
             </NavLink>
           )}
         </nav>
