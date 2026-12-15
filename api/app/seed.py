@@ -1,16 +1,32 @@
 """Synthetic demo lender: regions, branches and one Executive, L1 and L2 users.
 Run: SEED_PASSWORD=... python -m app.seed [slug]. It logs in as MIGRATION_DATABASE_URL."""
+import csv
 import json
 import os
 import sys
+from collections import defaultdict
+from datetime import date, datetime, time, timedelta
+from pathlib import Path
 
 from .core import config
 from .core.db import connect
+from .core.errors import ApiError
 from .core.security import hasher
-from .domain.classification import ensure_default_rule
+from .domain import (
+    agencies_service,
+    allocation_service,
+    demo_service,
+    messages_service,
+    pii,
+    pincodes_service,
+)
+from .domain.auth import principal_of
+from .domain.classification import IST, ensure_default_rule
+from .domain.imports_service import run_import_batch
 from .domain.messages_service import ensure_templates
 from .domain.rules_service import ensure_portfolio_rules
 from .domain.scoring import ensure_scorecard_model
+from .domain.seed_generator import build_rows, csv_bytes, scripted_row
 from .migrate import run
 
 REGIONS = {"North": ["Alpha", "Bravo"], "South": ["Charlie", "Delta"]}
@@ -68,6 +84,191 @@ def seed_lender(conn, slug: str, password: str, *, with_exec: bool = True) -> di
     return out
 
 
+SEED = 20261221  # the fixed seed (Spec §5 Repeatability)
+# Agents of Spec §2: (key, branch, cert, skills). cert: "valid", "none" (outside grace) or "grace" (CR-04).
+AGENTS = (
+    ("AG-01", "Alpha", "valid", "ALL"), ("AG-02", "Alpha", "valid", "ALL"), ("AG-03", "Alpha", "valid", "ALL"),
+    ("AG-04", "Bravo", "valid", "ALL"), ("AG-05", "Bravo", "valid", "ALL"), ("AG-06", "Bravo", "valid", "ALL"),
+    ("AG-07", "Charlie", "valid", "ALL"), ("AG-08", "Charlie", "none", "ALL"), ("AG-09", "Delta", "grace", "ALL"),
+    ("AG-10", "Delta", "valid", "SMA_0"),
+)
+ALL_SKILLS = ["STANDARD", "SMA_0", "SMA_1", "SMA_2", "NPA"]
+# Branch → (state, region). Each branch owns one real district of the directory (R04-BR2).
+BRANCH_STATE = {"Alpha": "Maharashtra", "Bravo": "Maharashtra", "Charlie": "Uttar Pradesh", "Delta": "Tamil Nadu"}
+
+
+def load_pincode_directory(conn, path: str | Path) -> int:
+    """Load the data.gov.in pin-code directory into E31; only rows with usable coordinates (Spec §1 rule 4).
+
+    Run as the owner login: the API login cannot write E31. Columns are matched by name, ignoring case:
+    pincode, district, statename (or state), latitude, longitude."""
+    n = 0
+    with open(path, newline="", encoding="utf-8-sig") as f:
+        for r in csv.DictReader(f):
+            r = {k.strip().lower(): (v or "").strip() for k, v in r.items()}
+            try:
+                lat, lon = float(r["latitude"]), float(r["longitude"])
+            except (KeyError, ValueError):
+                continue
+            if not (6 <= lat <= 38 and 68 <= lon <= 98) or not r.get("pincode", "").isdigit():  # inside India
+                continue
+            n += conn.execute(
+                """INSERT INTO pincode (pincode, district, state, centroid)
+                   VALUES (%s, %s, %s, ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography) ON CONFLICT DO NOTHING""",
+                (r["pincode"], r["district"].title(), (r.get("statename") or r["state"]).title(), lon, lat),
+            ).rowcount
+    return n
+
+
+def _refuse_real_data(conn, lender_id) -> None:
+    """R23-AC4: never seed over a lender that holds real data."""
+    for table in ("borrower", "loan_account", "collection_case", "import_batch"):
+        if conn.execute(f"SELECT 1 FROM {table} WHERE lender_id = %s AND NOT is_synthetic LIMIT 1", (lender_id,)).fetchone():
+            raise ApiError(409, "REAL_DATA_PRESENT", "This lender holds real data; the seed will not run.", rule_ids=["R23-AC4"])
+
+
+def _districts(conn, state: str) -> list[tuple[str, list[str]]]:
+    rows = conn.execute(
+        "SELECT district, array_agg(pincode ORDER BY pincode) AS pins FROM pincode"
+        " WHERE state = %s AND centroid IS NOT NULL GROUP BY district ORDER BY count(*) DESC, district",
+        (state,),
+    ).fetchall()
+    return [(r["district"], r["pins"]) for r in rows]
+
+
+def _who(conn, a: dict, key: str):
+    uid = a["users"][key][0]
+    return principal_of(conn, conn.execute("SELECT * FROM app_user WHERE id = %s", (uid,)).fetchone())
+
+
+def _case_of(conn, lender_id, account_no: str) -> dict:
+    loan = pii.find_loan_account(conn, lender_id, account_no)
+    return conn.execute("SELECT * FROM collection_case WHERE loan_account_id = %s", (loan["id"],)).fetchone()
+
+
+def _import(conn, p, name: str, rows: list[dict], as_of: date) -> dict:
+    out = run_import_batch(conn, p=p, filename=name, raw=csv_bytes(rows), as_of_date=as_of, is_synthetic=True)
+    if out.get("rejected"):  # a generator bug, not a data problem: stop and show it
+        raise RuntimeError(f"{name}: generated rows were rejected: {out['rejected'][:3]}")
+    return out
+
+
+def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date | None = None,
+              team: dict | None = None, files_dir: str | Path | None = None) -> dict:
+    """Fill the lender `a` (from seed_lender) with the demo data, through the import path (R01-BR9, R23-AC4).
+
+    Done here: Spec §5 steps 2, 3 and 5 for SC-01 – SC-05, SC-10, SC-13 and SC-14. SC-21 is the empty second lender.
+    Not yet: the 90-day history (step 4) and SC-06 – SC-09, SC-11, SC-12, SC-15 – SC-20, which need commands
+    that later tickets build. `team` holds the local phone and email of the scripted borrowers (never committed)."""
+    lender_id = a["lender"]
+    _refuse_real_data(conn, lender_id)
+    as_of = as_of or date.today()
+    team = {"phone": "+919800000003", "email": "team@example.test", **(team or {})}
+    l1 = {"North": _who(conn, a, "l1.north"), "South": _who(conn, a, "l1.south")}
+    region_of = {"Alpha": "North", "Bravo": "North", "Charlie": "South", "Delta": "South"}
+
+    # Each branch owns one district of the directory; Maharashtra has two branches, so two districts.
+    owned: dict[str, list[str]] = {}
+    districts = {s: _districts(conn, s) for s in set(BRANCH_STATE.values())}
+    next_district = defaultdict(int)
+    for branch, state in BRANCH_STATE.items():
+        if next_district[state] >= len(districts[state]):
+            raise ApiError(409, "NO_PINCODES", f"The pin-code directory has too few districts with coordinates for {state}.")
+        district, pins = districts[state][next_district[state]]
+        next_district[state] += 1
+        owned[branch] = [(p, district) for p in pins]
+        pincodes_service.replace_branch_pincodes(
+            conn, l1[region_of[branch]], branch_id=a["branches"][branch], raw=("pincode\n" + "\n".join(pins) + "\n").encode()
+        )
+    spare = [p for s in districts["Maharashtra"][2:] for p in s[1]]
+    if not spare:
+        raise ApiError(409, "NO_PINCODES", "SC-14 needs a Maharashtra pin code that no branch owns.")
+
+    agencies = [
+        agencies_service.create_agency(conn, l1["North"], body={
+            "name": name, "type": "CORPORATE", "correspondence_address": "1 Synthetic Road, Mumbai",
+            "engagement_start": date(2026, 1, 1), "purpose": "Field recovery visits (synthetic)"})
+        for name in ("Synthetic Recovery Agency One", "Synthetic Recovery Agency Two")
+    ]
+    out = {**a, "agents": {}, "agencies": [x["id"] for x in agencies]}
+    for i, (key, branch, cert, skills) in enumerate(AGENTS):
+        uid = conn.execute(
+            "INSERT INTO app_user (lender_id, role, org_unit_id, name, phone) VALUES (%s, 'AGENT', %s, %s, %s) RETURNING id",
+            (lender_id, a["branches"][branch], f"{key} (synthetic)", f"+91980001{i:04d}"),
+        ).fetchone()["id"]
+        conn.execute(
+            """INSERT INTO agent_profile (user_id, lender_id, agency_id, iibf_cert_no, iibf_valid_until,
+                   engaged_before_effective_date, capacity, home_pincode, skills, id_card_no, auth_letter_ref,
+                   authorised_from, authorised_until, photo_ref)
+               VALUES (%s, %s, %s, %s, %s, %s, 25, %s, %s, %s, %s, %s, %s, 'photo-syn')""",
+            (uid, lender_id, agencies[i % 2]["id"] if cert != "valid" else None, "IIBF-SYN" if cert == "valid" else None,
+             date(2028, 12, 31) if cert == "valid" else None, cert == "grace", owned[branch][0][0],
+             ALL_SKILLS if skills == "ALL" else [skills], f"ID-{key}", f"LETTER-{key}", date(2026, 1, 1), date(2027, 12, 31)),
+        )
+        out["agents"][key] = uid
+
+    # Accounts: the whole file goes through the import endpoint's code (Spec §5 step 3).
+    state_pins = {s: [pc for b, st in BRANCH_STATE.items() if st == s for pc in owned[b]] for s in set(BRANCH_STATE.values())}
+    rows = build_rows(seed, as_of, cases, state_pins, mfi_pins=owned["Bravo"])
+    imp = l1["North"]
+    _import(conn, imp, "seed-cases.csv", rows, as_of)
+
+    # Scripted cases (Spec §4). dpd, bounces and missed EMIs are chosen so the v1 score lands where the case needs it:
+    # 80 is HIGH, so FIELD (R03-BR2); 25 and 45 are LOW and MEDIUM, so DIGITAL.
+    def sc(account, who, branch, **kw):
+        pin, city = owned[branch][0]
+        return scripted_row(as_of, account, pincode=kw.pop("pincode", pin), city=city, state=BRANCH_STATE[branch],
+                            name=f"{who} (synthetic)", **kw)
+
+    script = [
+        sc("SYN-DEMO-0001", "SC-03", "Alpha", dpd=25, bounces=0, missed=1, phone=team["phone"], lang="en", email=team["email"]),
+        sc("SYN-DEMO-0002", "SC-04", "Alpha", dpd=45, bounces=1, missed=2, phone="+919800010002", lang="en"),
+        sc("SYN-DEMO-0003", "SC-05", "Alpha", dpd=100, bounces=3, missed=3, phone="+919800010003", lang="hi"),
+        sc("SYN-DEMO-0008", "SC-10", "Delta", dpd=100, bounces=3, missed=3, phone="+919800010008", lang="en"),
+        *(sc(f"SYN-DEMO-0013-{k}", "SC-13", "Bravo", dpd=20, bounces=0, missed=1, phone="+919800010013", lang="en", email="sc13@example.test")
+          for k in (1, 2, 3)),
+        # SC-14: a Maharashtra pin code that no branch owns, so the case lands in "Unmapped pin code" (R04-AC4).
+        sc("SYN-DEMO-0014", "SC-14", "Alpha", dpd=40, bounces=1, missed=1, phone="+919800010014", lang="mr", pincode=spare[0]),
+    ]
+    _import(conn, imp, "seed-scripted.csv", script, as_of)
+
+    # Allocate SC-05 and SC-10 ten days back, so their `visitable_from` has already passed (CR-03). 11:00 India time is
+    # inside the contact window (CR-07). The clock is cleared at the end.
+    day11 = datetime.combine(as_of - timedelta(days=10), time(11, 0), tzinfo=IST)
+    demo_service.set_simulated_time(conn, imp, day11)
+    try:
+        for account, agent, branch in (("SYN-DEMO-0003", "AG-01", "Alpha"), ("SYN-DEMO-0008", "AG-09", "Delta")):
+            case = _case_of(conn, lender_id, account)
+            allocation_service.reassign(conn, l1[region_of[branch]], case_id=case["id"], version=case["version"],
+                                        agent_id=out["agents"][agent], reason="Seeded scripted case", notice_channel="SMS")
+        # SC-13: two messages already sent today, so the next one reaches the cap of three (R15-BR5).
+        first = _case_of(conn, lender_id, "SYN-DEMO-0013-1")
+        # REMINDER is the only approved wording (R08-BR5), so both messages use it, on two channels.
+        for channel in ("SMS", "EMAIL"):
+            messages_service.send_nudge(conn, l1["North"], case_id=first["id"], template_key="REMINDER", channel=channel)
+    finally:
+        demo_service.set_simulated_time(conn, imp, None)
+
+    if files_dir:
+        _write_demo_files(Path(files_dir), as_of, owned["Alpha"])
+    return out
+
+
+def _write_demo_files(d: Path, as_of: date, pins: list[tuple[str, str]]) -> None:
+    """SC-01 and SC-02: files the demo uploads live, so they are not loaded at seed time."""
+    d.mkdir(parents=True, exist_ok=True)
+    pin, city = pins[0]
+    mk = lambda n, **kw: scripted_row(as_of, f"SYN-IMPORT-{n:04d}", dpd=10 + n, bounces=0, missed=1, pincode=pin, city=city,  # noqa: E731
+                                      state="Maharashtra", name=f"Import demo {n} (synthetic)", phone=f"+91981{n:07d}", lang="mr", **kw)
+    (d / "import-demo.csv").write_bytes(csv_bytes([mk(n) for n in range(1, 51)]))
+    (d / "import-bad-header.csv").write_bytes(csv_bytes([mk(1)]).replace(b"phone,", b"", 1))  # one header missing: whole file 400
+    bad = [mk(n) for n in range(60, 66)]
+    bad[1]["pincode"] = "12"  # bad row
+    bad[2]["phone"] = "not-a-phone"  # bad row
+    bad[4]["loan_account_no"] = bad[3]["loan_account_no"]  # one key repeated
+    (d / "import-bad-rows.csv").write_bytes(csv_bytes(bad))
+
+
 if __name__ == "__main__":
     slug = sys.argv[1] if len(sys.argv) > 1 else "demo"
     with connect(config.MIGRATION_DATABASE_URL) as c:
@@ -84,6 +285,18 @@ if __name__ == "__main__":
             (seeded["lender"], json.dumps({"sms": True, "email": True, "whatsapp": True})),
         )
         print("seeded", slug, "users:", [e for _, e in seeded["users"].values()])
+        # The pin-code directory is the file Build Plan T-03 downloads; the team contacts are an untracked local file (Spec §1 rule 6).
+        directory = os.environ.get("PINCODE_DIRECTORY_CSV")
+        if directory and not c.execute("SELECT 1 FROM pincode LIMIT 1").fetchone():
+            print("pin codes loaded:", load_pincode_directory(c, directory))
+        if c.execute("SELECT 1 FROM pincode LIMIT 1").fetchone():
+            team_file = os.environ.get("SEED_TEAM_CONFIG")
+            team = json.loads(Path(team_file).read_text()) if team_file else None
+            files = os.environ.get("SEED_FILES_DIR", "demo-files")
+            demo = seed_demo(c, seeded, team=team, files_dir=files)
+            print("seeded demo data:", len(demo["agents"]), "agents; demo files in", files)
+        else:  # also the case in CI, which has no directory and no personal-field keys (R16-AC6 scans this seed)
+            print("no pin-code directory: skipped the demo cases. Set PINCODE_DIRECTORY_CSV to load them (OQ-22).")
         # The second lender stays empty, to show that lenders are isolated (SC-21, R22-AC3).
         empty = seed_lender(c, f"{slug}-empty", os.environ["SEED_PASSWORD"])
         print("seeded", f"{slug}-empty", "users:", [e for _, e in empty["users"].values()])

@@ -1,8 +1,16 @@
 """R23 demo clock: AC3 API checks from Test Plan §2."""
 
-from datetime import UTC, datetime, timedelta
+import csv
+import io
+from datetime import UTC, date, datetime, timedelta
 
-from app.seed import seed_lender
+import pytest
+
+from app.core.errors import ApiError
+from app.domain import pii
+from app.domain.imports_parser import parse_rows
+from app.domain.seed_generator import build_rows
+from app.seed import seed_demo, seed_lender
 from tests.conftest import PASSWORD, sign_in
 
 
@@ -61,3 +69,81 @@ def test_r23_ac3_non_demo_l1_cannot_set_simulated_time(conn, client):
         json={"simulated_now": (datetime.now(UTC) + timedelta(days=1)).isoformat()},
     )
     assert (response.status_code, response.json()["code"]) == (403, "DEMO_MODE_ONLY")
+
+
+# --- AC4: the seed generator (Seed Data Spec §1 rule 3, §5) ---------------------------------------------------------
+
+def load_test_directory(admin):
+    """A tiny synthetic pin-code directory with coordinates. The API login cannot write E31, so the owner does."""
+    for state, lat, lon, districts in (("Maharashtra", 18.5, 73.8, 4), ("Uttar Pradesh", 26.8, 80.9, 1), ("Tamil Nadu", 13.0, 80.2, 1)):
+        for d in range(districts):
+            for k in range(3):
+                admin.execute(
+                    "INSERT INTO pincode (pincode, district, state, centroid) VALUES (%s, %s, %s,"
+                    " ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography)",
+                    (f"{ {'Maharashtra': 41, 'Uttar Pradesh': 22, 'Tamil Nadu': 60}[state] }{d}{k:03d}", f"{state} D{d}", state, lon + d * 0.1 + k * 0.01, lat),
+                )
+    admin.commit()
+
+
+def case_row(conn, lender, account):
+    loan = pii.find_loan_account(conn, lender, account)
+    return conn.execute("SELECT * FROM collection_case WHERE loan_account_id = %s", (loan["id"],)).fetchone()
+
+
+def test_r23_ac4_seed_writes_through_the_import_path_and_places_the_scripted_cases(conn, admin, tmp_path):
+    a = seed_lender(conn, "r23-ac4", PASSWORD)
+    load_test_directory(admin)
+    out = seed_demo(conn, a, cases=100, as_of=date.today(), files_dir=tmp_path)
+    conn.commit()
+    lender = a["lender"]
+
+    # Through the import path: two batches, every row synthetic, and the audit chain has the import events.
+    batches = conn.execute("SELECT is_synthetic FROM import_batch WHERE lender_id = %s", (lender,)).fetchall()
+    assert len(batches) == 2 and all(b["is_synthetic"] for b in batches)
+    cases = conn.execute("SELECT is_synthetic FROM collection_case WHERE lender_id = %s", (lender,)).fetchall()
+    assert len(cases) == 100 + 8 and all(c["is_synthetic"] for c in cases)
+    assert len(out["agents"]) == 10
+
+    sc03, sc04 = case_row(conn, lender, "SYN-DEMO-0001"), case_row(conn, lender, "SYN-DEMO-0002")
+    assert (sc03["track"], sc04["track"], sc04["track_pinned_until"]) == ("DIGITAL", "DIGITAL", None)
+    for account, agent in (("SYN-DEMO-0003", "AG-01"), ("SYN-DEMO-0008", "AG-09")):  # SC-05, SC-10
+        case = case_row(conn, lender, account)
+        alloc = conn.execute("SELECT * FROM allocation WHERE case_id = %s AND state = 'ACTIVE'", (case["id"],)).fetchone()
+        assert case["track"] == "FIELD" and alloc["agent_id"] == out["agents"][agent]
+        assert alloc["visitable_from"] < datetime.now(UTC)  # already passed
+    assert case_row(conn, lender, "SYN-DEMO-0014")["branch_id"] is None  # SC-14
+    sc13 = case_row(conn, lender, "SYN-DEMO-0013-1")
+    assert conn.execute("SELECT count(*) AS n FROM collection_case WHERE borrower_id = %s", (sc13["borrower_id"],)).fetchone()["n"] == 3
+    assert conn.execute("SELECT count(*) AS n FROM contact_attempt WHERE borrower_id = %s", (sc13["borrower_id"],)).fetchone()["n"] == 2
+    assert conn.execute("SELECT simulated_offset FROM lender WHERE id = %s", (lender,)).fetchone()["simulated_offset"] is None
+
+    # SC-01, SC-02: the files the demo uploads are written, and are not loaded.
+    assert len(parse_rows("f.csv", (tmp_path / "import-demo.csv").read_bytes())[1]) == 50
+    assert pii.find_loan_account(conn, lender, "SYN-IMPORT-0001") is None
+    header = next(csv.reader(io.StringIO((tmp_path / "import-bad-header.csv").read_text())))
+    assert "phone" not in header
+
+
+def test_r23_ac4_seed_returns_409_when_the_lender_holds_real_data(conn, admin):
+    a = seed_lender(conn, "r23-real", PASSWORD)
+    load_test_directory(admin)
+    borrower = pii.insert_borrower(
+        conn, lender_id=a["lender"], name="Real Person", phone="+919811111111", pincode="411001", state="Maharashtra",
+        preferred_language="en", is_synthetic=False, email=None, address=None, city="Pune",
+    )
+    conn.commit()
+    with pytest.raises(ApiError) as e:
+        seed_demo(conn, a, cases=10)
+    assert (e.value.status, e.value.code) == (409, "REAL_DATA_PRESENT")
+    conn.rollback()
+    assert conn.execute("SELECT count(*) AS n FROM import_batch WHERE lender_id = %s", (a["lender"],)).fetchone()["n"] == 0
+    assert borrower["is_synthetic"] is False
+
+
+def test_r23_seed_rows_repeat_for_the_same_seed_and_match_the_volumes():
+    pins = {"Maharashtra": [("411001", "Pune")], "Uttar Pradesh": [("226001", "Lucknow")], "Tamil Nadu": [("600001", "Chennai")]}
+    first = build_rows(7, date(2026, 12, 20), 2000, pins, mfi_pins=[("411001", "Pune")])
+    assert first == build_rows(7, date(2026, 12, 20), 2000, pins, mfi_pins=[("411001", "Pune")])
+    assert sum(r["state"] == "Maharashtra" for r in first) == 1200 and sum(r["portfolio_code"] == "MFI" for r in first) == 400
+    assert len({r["phone"] for r in first}) == 1860  # 120 borrowers with two loans, 10 with three
