@@ -53,3 +53,8 @@ export function formatInrFromPaise(paise: number | null | undefined): string {
     maximumFractionDigits: hasDecimals ? 2 : 0,
   }).format(rupees)
 }
+
+/** The India date of `now` plus `days`, as yyyy-mm-dd for a date input. */
+export function istDate(now: number, days = 0): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(now + days * 86_400_000))
+}

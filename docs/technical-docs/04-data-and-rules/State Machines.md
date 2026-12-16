@@ -188,8 +188,18 @@ stateDiagram-v2
 | (none) | Opened by one of the causes in [[Business Rules Catalogue#5. Classification and escalation]] | `OPEN`, owner L2 of the branch (L1 for a rejected deposit) | SYS | R11-BR5, R10-BR5, R15-BR5 |
 | `OPEN` | Not actioned within 3 days | `OPEN`, owner moved to the L1 of the region | SYS (ageing job) | R11-BR6 |
 | `OPEN` | Owner records the next action | `ACTIONED` | Owner | R11-BR6 |
-| `ACTIONED` | Owner closes it, once the case has left the state that raised it | `CLOSED` | Owner | R11 §4, §6 Q6 |
+| `ACTIONED` | Owner closes it, once the case has left the state that raised it (see the table below) | `CLOSED` | Owner | R11 §4, §6 Q6 |
 | `OPEN`, `ACTIONED` | Case becomes `PAID` or `CLOSED` | `CLOSED` | SYS | R11 §4, §6 Q6 |
+
+The server refuses to close an escalation while its cause clearly remains ([[Decision Log]] 2026-12-16):
+
+| Cause | The owner can close it when |
+|---|---|
+| `TASK_OVERDUE`, `PTP_BROKEN_REPEAT` | The case has a contact outcome, a promise or a dispute that is later than the escalation |
+| `FLAGGED_VISIT` | The visit is reviewed (`O70`) |
+| `DEPOSIT_OVERDUE` | The cash deposit is confirmed or rejected |
+| `CURE_HELD` | The case has no provisional cash and no open dispute |
+| `LATE_VIOLATION`, `DEPOSIT_REJECTED` | Always: the server has nothing to check, so the owner decides |
 
 An escalation owned by L1 has no higher manager level, so ageing stops there. The Executive is read-only (R17-BR2).
 

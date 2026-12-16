@@ -346,6 +346,9 @@ def _activated(conn, p: Principal, *, allocation_id: UUID, case_id: UUID, agent_
         (p.user_id, now, channel, notice["notice_attempt_id"], notice["notice_sent_at"],
          notice["visitable_from"], allocation_id),
     ).fetchone()
+    # An open follow-up task goes to the new agent with the case (R11-BR5, R04-BR13).
+    conn.execute("UPDATE agent_task SET agent_id = %s WHERE case_id = %s AND state = 'OPEN' AND kind <> 'CALL_REMINDER'",
+                 (agent_id, case_id))
     version = conn.execute("SELECT version, branch_id FROM collection_case WHERE id = %s", (case_id,)).fetchone()
     seq = audit.record(
         conn, lender_id=p.lender_id, actor_id=p.user_id, actor_role=p.role, action=action, entity="allocation",

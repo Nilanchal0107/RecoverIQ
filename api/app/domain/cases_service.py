@@ -418,7 +418,8 @@ def _build_timeline(conn, *, lender_id: UUID, case: dict, show_note_text: bool) 
                 "id": str(ptp["id"]),
                 "at": at,
                 "actor": ptp["created_by_name"] or "System",
-                "summary": f"Promise {_format_inr_label(ptp['amount'])} due {ptp['due_date']} · {ptp['state']}",
+                "summary": f"Promise {_format_inr_label(ptp['amount'])} due {ptp['due_date']} · {ptp['state']}"
+                + (" (replaced)" if ptp["replaced_by_id"] else ""),
                 "rule_ids": None,
                 "flags": None,
             }

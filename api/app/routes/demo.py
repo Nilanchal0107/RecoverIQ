@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict
 
 from ..core.db import get_db
-from ..domain import demo_service
+from ..domain import demo_service, jobs_service
 from ..domain.auth import Principal, require
 
 router = APIRouter(prefix="/api")
@@ -23,4 +23,8 @@ def set_simulated_time(
     p: Principal = Depends(require("O44")),
     conn=Depends(get_db),
 ):
-    return demo_service.set_simulated_time(conn, p, body.simulated_now)
+    result = demo_service.set_simulated_time(conn, p, body.simulated_now)
+    conn.commit()
+    # The demo does not wait for the next hour: the new time breaks a late promise now (R11-BR4).
+    jobs_service.run_for_lender(conn, p.lender_id)
+    return result

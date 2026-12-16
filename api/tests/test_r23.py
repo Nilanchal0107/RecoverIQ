@@ -7,7 +7,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 
 from app.core.errors import ApiError
-from app.domain import pii
+from app.domain import classification, jobs_service, pii
 from app.domain.imports_parser import parse_rows
 from app.domain.seed_generator import build_rows
 from app.seed import seed_demo, seed_lender
@@ -102,7 +102,7 @@ def test_r23_ac4_seed_writes_through_the_import_path_and_places_the_scripted_cas
     batches = conn.execute("SELECT is_synthetic FROM import_batch WHERE lender_id = %s", (lender,)).fetchall()
     assert len(batches) == 2 and all(b["is_synthetic"] for b in batches)
     cases = conn.execute("SELECT is_synthetic FROM collection_case WHERE lender_id = %s", (lender,)).fetchall()
-    assert len(cases) == 100 + 12 and all(c["is_synthetic"] for c in cases)
+    assert len(cases) == 100 + 15 and all(c["is_synthetic"] for c in cases)
     assert len(out["agents"]) == 10
 
     sc03, sc04 = case_row(conn, lender, "SYN-DEMO-0001"), case_row(conn, lender, "SYN-DEMO-0002")
@@ -134,6 +134,26 @@ def test_r23_ac4_seed_writes_through_the_import_path_and_places_the_scripted_cas
     assert conn.execute("SELECT count(*) AS n FROM collection_case WHERE borrower_id = %s", (sc13["borrower_id"],)).fetchone()["n"] == 3
     assert conn.execute("SELECT count(*) AS n FROM contact_attempt WHERE borrower_id = %s", (sc13["borrower_id"],)).fetchone()["n"] == 2
     assert conn.execute("SELECT simulated_offset FROM lender WHERE id = %s", (lender,)).fetchone()["simulated_offset"] is None
+
+    # SC-07, SC-08, SC-15: the promises and the dispute of demo step 6 (R11).
+    tomorrow = classification.effective_today(conn, lender) + timedelta(days=1)
+    sc07, sc08, sc15 = (case_row(conn, lender, f"SYN-DEMO-{n}") for n in ("0005", "0006", "0015"))
+    promises = lambda case: conn.execute(  # noqa: E731
+        "SELECT state, due_date, judged_at FROM promise_to_pay WHERE case_id = %s ORDER BY created_at", (case["id"],)).fetchall()
+    assert (sc07["status"], [(p["state"], p["due_date"]) for p in promises(sc07)]) == ("PTP", [("CREATED", tomorrow)])
+    broken, still_open = promises(sc08)
+    assert (sc08["status"], broken["state"], still_open["state"]) == ("PTP", "BROKEN", "CREATED")
+    assert broken["judged_at"].astimezone(classification.IST).date() == date.today() - timedelta(days=20)
+    assert [t["state"] for t in conn.execute("SELECT state FROM agent_task WHERE case_id = %s", (sc08["id"],))] == ["DONE"]
+    disputes = conn.execute("SELECT type, state FROM dispute WHERE case_id = %s", (sc15["id"],)).fetchall()
+    assert (sc15["status"], disputes) == ("DISPUTED", [{"type": "AMOUNT_WRONG", "state": "OPEN"}])
+    # Demo step 6: three days later both promises break. SC-08 is the second one in 60 days, so it goes to L2.
+    conn.execute("UPDATE lender SET simulated_offset = interval '3 days' WHERE id = %s", (lender,))
+    jobs_service.run_for_lender(conn, lender)
+    causes = lambda case: [e["cause"] for e in conn.execute(  # noqa: E731
+        "SELECT cause FROM escalation WHERE case_id = %s", (case["id"],))]
+    assert (promises(sc07)[0]["state"], causes(sc07)) == ("BROKEN", [])
+    assert causes(sc08) == ["PTP_BROKEN_REPEAT"]
 
     # SC-01, SC-02: the files the demo uploads are written, and are not loaded.
     assert len(parse_rows("f.csv", (tmp_path / "import-demo.csv").read_bytes())[1]) == 50

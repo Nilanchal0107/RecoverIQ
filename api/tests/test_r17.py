@@ -149,11 +149,18 @@ REQUESTS = {
     "O7": ("POST", f"/api/cases/{uuid.uuid4()}/payment-links", {"purpose": "QR"}),
     "O66": ("GET", "/api/payments/pending", None),
     "O69": ("GET", "/api/visits", None),
+    "O52": ("POST", f"/api/cases/{uuid.uuid4()}/promises", {"version": 1, "amount": 10_000, "due_date": "2026-12-20"}),
+    "O53": ("POST", f"/api/promises/{uuid.uuid4()}/cancel", {"version": 1, "reason": "R17-AC1 check"}),
+    "O54": ("POST", f"/api/cases/{uuid.uuid4()}/disputes", {"version": 1, "type": "PAID_CLAIM"}),
+    "O14": ("GET", "/api/escalations", None),
+    "O15": ("POST", f"/api/escalations/{uuid.uuid4()}/actions", {"next_action": "R17-AC1 check"}),
+    "O72": ("POST", f"/api/escalations/{uuid.uuid4()}/close", {}),
+    "O71": ("GET", "/api/disputes", None),
+    "O16": ("POST", f"/api/disputes/{uuid.uuid4()}/resolve", {"outcome": "RESOLVED_FOR_LENDER", "resolution_note": "R17-AC1 check"}),
     "O70": ("POST", f"/api/visits/{uuid.uuid4()}/review", {"result": "ACCEPTED", "note": "Verified in branch"}),
     "O29": ("POST", "/api/calls", {"case_id": str(uuid.uuid4())}),
     "O55": ("POST", f"/api/calls/{uuid.uuid4()}/end", {}),
     "O56": ("GET", f"/api/recordings/{uuid.uuid4()}/audio", None),
-    "O14": ("GET", "/api/escalations", None),
 }
 HTTP_CELLS = [(role, op) for op in REQUESTS for role in matrix_doc.ROLES]
 

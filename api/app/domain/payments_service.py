@@ -228,9 +228,7 @@ def _retire(conn, gateway, link: dict, **actor) -> None:
 def _confirm(
     conn, link: dict, *, gateway_payment_id: str, amount: int, method: str | None, source: str
 ) -> dict | None:
-    """Post one gateway payment and everything that follows from it. None: it was posted before (R10-BR3).
-
-    A partial payment does not judge an open promise yet: TK-20 builds the 99 % check of R11-BR3."""
+    """Post one gateway payment and everything that follows from it. None: it was posted before (R10-BR3)."""
     case = _lock_case(conn, link["lender_id"], link["case_id"])
     if conn.execute("SELECT 1 FROM payment WHERE gateway_payment_id = %s", (gateway_payment_id,)).fetchone():
         return None
