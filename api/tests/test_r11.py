@@ -651,6 +651,30 @@ def test_r11_ac5_the_case_stays_disputed_until_the_last_dispute_is_resolved(w):
     assert case["status"] != "DISPUTED" and case["legal_hold"] is False
 
 
+def test_r16_br2_a_dispute_holds_the_call_recordings_of_the_case(w):
+    """State Machines, Recording: KEPT to HELD while the legal hold is set, then back to KEPT."""
+    w.conn.execute("UPDATE allocation SET visitable_from = now() - interval '30 days' WHERE case_id = %s", (w.case,))
+    w.conn.commit()
+
+    def call():
+        r = w.client.post("/api/calls", headers=w.phone, json={"case_id": str(w.case)})
+        assert r.status_code in (200, 201), r.text
+        r = w.client.post(f"/api/calls/{r.json()['call_session_id']}/end", headers=w.phone, json={})
+        assert r.status_code == 200, r.text
+
+    def recordings():
+        return [r["state"] for r in w.conn.execute("SELECT state FROM recording ORDER BY created_at, id")]
+
+    call()
+    assert recordings() == ["KEPT"]
+    dispute = w.dispute().json()["id"]
+    assert recordings() == ["HELD"]
+    call()  # made while the dispute is open
+    assert recordings() == ["HELD", "HELD"]
+    assert w.resolve(dispute, w.l2).status_code == 200
+    assert recordings() == ["KEPT", "KEPT"]
+
+
 def test_r11_ac5_an_open_promise_brings_the_case_back_to_ptp_and_a_judged_one_does_not(w):
     w.promise(days=5)
     d = w.dispute().json()
@@ -708,6 +732,17 @@ def test_w07_lists_show_the_scope_with_overdue_first_and_pages(conn, client, adm
             break
     assert seen == [i["id"] for i in items]
     assert client.get("/api/disputes", headers=w.l1, params={"cursor": "bad"}).status_code == 400
+
+
+def test_w07_escalations_filter_by_case(conn, client, admin, monkeypatch):
+    w = World(conn, client, admin, monkeypatch, n=2)
+    for case in w.cases:
+        assert w.promise(days=0, case=case).status_code == 201
+    w.at(16)
+    w.at(17, "12:00")  # the agent did no follow-up on the two cases
+    assert len(w.escalations(w.l2)["items"]) == 2
+    (only,) = w.escalations(w.l2, case_id=str(w.cases[1]))["items"]
+    assert only["case_id"] == str(w.cases[1])
 
 
 def test_w07_escalations_filter_by_state_owner_and_cause(w):

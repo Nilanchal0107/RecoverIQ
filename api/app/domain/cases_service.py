@@ -313,9 +313,15 @@ def _build_timeline(conn, *, lender_id: UUID, case: dict) -> list[dict]:
             summary = f"Track override cleared ({payload.get('track')})"
             kind = "TRACK"
         elif action == "GUARD_DECISION":
-            word = "blocked" if row["result"] == "BLOCKED" else "simulated, not sent"
-            summary = f"{payload.get('template_key')} by {payload.get('channel')}: {word}"
-            kind = "NUDGE"
+            if payload.get("channel") == "BRIDGE" or payload.get("kind") == "CALL":
+                if row["result"] != "BLOCKED":
+                    continue
+                summary = "Bridged call: blocked"
+                kind = "CALL"
+            else:
+                word = "blocked" if row["result"] == "BLOCKED" else "simulated, not sent"
+                summary = f"{payload.get('template_key')} by {payload.get('channel')}: {word}"
+                kind = "NUDGE"
         else:
             state_word = "set" if payload.get("to") else "cleared"
             summary = f"Default flag {state_word} (rule v{payload.get('default_rule_version')})"
@@ -498,15 +504,73 @@ def _build_timeline(conn, *, lender_id: UUID, case: dict) -> list[dict]:
         dist_part = f" · {v['distance_m'] / 1000.0:.1f} km from pin centre" if v["distance_m"] is not None else ""
         acc_part = f" ({round(float(v['accuracy_m']))} m)" if v["accuracy_m"] is not None else ""
         rev_part = f" · {v['review_state']}" if v["review_state"] in ("ACCEPTED", "QUERIED") else ""
+        viol_part = " · FLAGGED_VIOLATION" if v["sync_result"] == "FLAGGED_VIOLATION" else ""
         items.append(
             {
                 "kind": "VISIT",
                 "id": str(v["id"]),
                 "at": at,
                 "actor": v["agent_name"] or "Agent",
-                "summary": f"Visit · {v['fix_source']} · {v['accuracy_band']}{acc_part}{dist_part}{rev_part}",
+                "summary": f"Visit · {v['fix_source']} · {v['accuracy_band']}{acc_part}{dist_part}{rev_part}{viol_part}",
                 "rule_ids": v["rule_ids"] or None,
                 "flags": v["flags"] or None,
+            }
+        )
+
+    for call in conn.execute(
+        """
+        SELECT a.id, a.status, a.sent_at, a.created_at, a.call_duration_s, a.call_session_id,
+               r.id AS recording_id, r.retain_until, r.state AS recording_state,
+               u.name AS agent_name
+        FROM contact_attempt a
+        LEFT JOIN recording r ON r.contact_attempt_id = a.id AND r.lender_id = a.lender_id AND r.deleted_at IS NULL
+        LEFT JOIN app_user u ON u.id = a.requested_by
+        WHERE a.case_id = %s AND a.lender_id = %s AND a.kind = 'CALL' AND a.status IN ('STARTED', 'COMPLETED')
+        """,
+        (case_id, lender_id),
+    ).fetchall():
+        at = call["sent_at"] or call["created_at"]
+        if call["recording_id"]:
+            ret_str = call["retain_until"].astimezone(classification.IST).strftime("%d %b %Y")
+            summary = f"Bridged call ({call['call_duration_s'] or 0}s) · recorded · retain until {ret_str}"
+        else:
+            summary = "Bridged call · started"
+        items.append(
+            {
+                "kind": "CALL",
+                "id": str(call["id"]),
+                "at": at,
+                "actor": call["agent_name"] or "Agent",
+                "summary": summary,
+                "rule_ids": ["CR-02"],
+                "flags": None,
+                "recording_id": str(call["recording_id"]) if call["recording_id"] else None,
+                "retain_until": call["retain_until"],
+                "call_duration_s": call["call_duration_s"],
+                "recording_state": call["recording_state"],
+            }
+        )
+
+    for mtg in conn.execute(
+        """
+        SELECT m.*, u.name AS agent_name
+        FROM mfi_meeting m
+        LEFT JOIN app_user u ON u.id = m.agent_id
+        WHERE m.case_id = %s AND m.lender_id = %s AND m.deleted_at IS NULL
+        """,
+        (case_id, lender_id),
+    ).fetchall():
+        at = mtg["gps_time"] or mtg["device_time"] or mtg["created_at"]
+        outcome_word = "Attended" if mtg["attended"] else "Missed"
+        items.append(
+            {
+                "kind": "MFI_MEETING",
+                "id": str(mtg["id"]),
+                "at": at,
+                "actor": mtg["agent_name"] or "Agent",
+                "summary": f"MFI meeting ({mtg['meeting_date'].isoformat()}) · {outcome_word}",
+                "rule_ids": ["R15-BR6"],
+                "flags": None,
             }
         )
 
@@ -584,10 +648,15 @@ def get_case_detail(conn, p: Principal, *, case_id: UUID, language: str = "en") 
         "WHERE case_id = %s AND lender_id = %s AND state IN ('OPEN', 'ACTIONED') ORDER BY created_at DESC",
         (case_id, lender_id),
     ).fetchall()
-
-    allocation = conn.execute(
-        "SELECT al.id, al.agent_id, u.name AS agent_name FROM allocation al JOIN app_user u ON u.id = al.agent_id "
-        "WHERE al.case_id = %s AND al.lender_id = %s AND al.state = 'ACTIVE'",
+    active_alloc = conn.execute(
+        """
+        SELECT a.id, a.agent_id, u.name AS agent_name, a.confirmed_at AS assigned_at, a.notice_channel,
+               a.notice_sent_at, a.posted_on, a.visitable_from
+        FROM allocation a
+        JOIN app_user u ON u.id = a.agent_id AND u.lender_id = a.lender_id
+        WHERE a.case_id = %s AND a.lender_id = %s AND a.state = 'ACTIVE'
+        LIMIT 1
+        """,
         (case_id, lender_id),
     ).fetchone()
 
@@ -659,7 +728,7 @@ def get_case_detail(conn, p: Principal, *, case_id: UUID, language: str = "en") 
             if score_row
             else None
         ),
-        "allocation": allocation,
+        "allocation": active_alloc,
         "open_promise": (
             {
                 "id": open_promise["id"],

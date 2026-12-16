@@ -158,3 +158,13 @@ export function subscribeCaseEvents(
     controller.abort()
   }
 }
+
+export async function fetchRecordingAudioUrl(recordingId: string): Promise<string> {
+  const res = await send(`/recordings/${recordingId}/audio`, {})
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}))
+    throw new Error(body.message ?? 'Could not load call recording.')
+  }
+  const blob = await res.blob()
+  return URL.createObjectURL(blob)
+}

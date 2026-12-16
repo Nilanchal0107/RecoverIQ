@@ -4,8 +4,12 @@ const REQUEST_TIMEOUT_MS = 15_000;
 const DEV_HTTP_HOSTS = new Set(["localhost", "127.0.0.1", "10.0.2.2", "[::1]"]);
 
 export class AuthError extends Error {
-  constructor(readonly code: string) {
-    super(code);
+  constructor(
+    readonly code: string,
+    readonly detail?: string,
+    readonly ruleIds: string[] = [],
+  ) {
+    super(detail ? `${code}: ${detail}` : code);
   }
 }
 
@@ -124,7 +128,12 @@ export async function request<T>(method: "GET" | "POST", path: string, body?: ob
         if (controller.signal.aborted) throw new AuthError("NETWORK");
         payload = null;
       }
-      throw new AuthError(getErrorCode(payload));
+      const rec = isRecord(payload) ? payload : null;
+      const detail = rec && typeof rec.message === "string" ? rec.message : undefined;
+      const ruleIds = rec && Array.isArray(rec.rule_ids)
+        ? rec.rule_ids.filter((x): x is string => typeof x === "string")
+        : [];
+      throw new AuthError(getErrorCode(payload), detail, ruleIds);
     }
     if (response.status === 204) return null as T;
     try {

@@ -118,12 +118,13 @@ def move_up(conn, lender_id: UUID, escalation_id: UUID) -> None:
         "level": level, "from_owner_user_id": esc["owner_user_id"], "owner_user_id": owner, "due_at": due.isoformat()})
 
 
-def list_escalations(conn, p: Principal, *, state: str | None, mine: bool, cause: str | None, limit: int,
-                     cursor: str | None) -> dict:
+def list_escalations(conn, p: Principal, *, state: str | None, mine: bool, cause: str | None, case_id: UUID | None,
+                     limit: int, cursor: str | None) -> dict:
     """O14: the escalations in scope. The open ones are first, with the oldest due time at the top."""
     return worklist_query.page(
         conn, p, select=_SELECT, alias="e", view=_view, limit=limit, cursor=cursor, state=state, mine=mine,
-        extra="(%(cause)s::text IS NULL OR e.cause = %(cause)s)", params={"cause": cause},
+        extra="(%(cause)s::text IS NULL OR e.cause = %(cause)s) AND (%(case)s::uuid IS NULL OR e.case_id = %(case)s)",
+        params={"cause": cause, "case": case_id},
     )
 
 

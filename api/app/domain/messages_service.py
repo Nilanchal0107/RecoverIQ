@@ -186,6 +186,21 @@ def record_message(
         extra = {**(extra or {}), "link": link["short_url"]}
 
     rule_ids = list(dict.fromkeys([rule for rule, _ in blocks] + ["R15-BR5"])) if blocks else None
+    warnings = (
+        []
+        if blocks
+        else guard.outbound_warnings(
+            conn,
+            lender_id=p.lender_id,
+            borrower=borrower,
+            caps=None if template_key in guard.UNCAPPED_KEYS else rules["CONTACT_CAPS"]["params"],
+            now=now,
+            actor_id=p.user_id,
+            actor_role=p.role,
+            will_add_contact=template_key not in guard.UNCAPPED_KEYS,
+        )
+    )
+    warn_rules = list(dict.fromkeys([w["rule_id"] for w in warnings])) or None
     status = "BLOCKED" if blocks else "SIMULATED"
     attempt = conn.execute(
         """
@@ -207,12 +222,19 @@ def record_message(
     ).fetchone()
     seq = audit.record(
         conn, lender_id=p.lender_id, actor_id=p.user_id, actor_role=p.role, action="GUARD_DECISION",
-        entity="collection_case", entity_id=case_id, result="BLOCKED" if blocks else "OK", rule_ids=rule_ids,
+        entity="collection_case", entity_id=case_id, result="BLOCKED" if blocks else "OK",
+        rule_ids=rule_ids if blocks else warn_rules,
         org_unit_id=case["branch_id"],
-        payload={"contact_attempt_id": attempt["id"], "channel": channel, "template_key": template_key},
+        payload={
+            "contact_attempt_id": attempt["id"],
+            "channel": channel,
+            "template_key": template_key,
+            **({"warnings": warnings} if warnings else {}),
+        },
     )
     if blocks:
         return attempt, blocks
+    attempt["warnings"] = warnings
     outbox.emit(
         conn, lender_id=p.lender_id, event_type="contact.simulated", entity="contact_attempt",
         entity_id=attempt["id"], case_id=case_id, case_version=case["version"], actor_id=p.user_id,

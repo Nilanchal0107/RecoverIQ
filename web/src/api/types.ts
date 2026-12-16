@@ -214,6 +214,10 @@ export type CaseTimelineItem = {
   rule_ids: string[] | null
   flags: string[] | null
   seq?: number
+  recording_id?: string | null
+  retain_until?: string | null
+  call_duration_s?: number | null
+  recording_state?: string | null
 }
 
 export type CaseDetail = {
@@ -274,7 +278,16 @@ export type CaseDetail = {
     computed_at: string
     reasons: CaseReason[]
   } | null
-  allocation: { id: string; agent_id: string; agent_name: string } | null
+  allocation: {
+    id: string
+    agent_id: string
+    agent_name: string
+    assigned_at?: string | null
+    notice_channel?: string | null
+    notice_sent_at?: string | null
+    posted_on?: string | null
+    visitable_from?: string | null
+  } | null
   open_promise: {
     id: string
     amount: number

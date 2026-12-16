@@ -102,16 +102,26 @@ def test_r23_ac4_seed_writes_through_the_import_path_and_places_the_scripted_cas
     batches = conn.execute("SELECT is_synthetic FROM import_batch WHERE lender_id = %s", (lender,)).fetchall()
     assert len(batches) == 2 and all(b["is_synthetic"] for b in batches)
     cases = conn.execute("SELECT is_synthetic FROM collection_case WHERE lender_id = %s", (lender,)).fetchall()
-    assert len(cases) == 100 + 13 and all(c["is_synthetic"] for c in cases)
+    assert len(cases) == 100 + 15 and all(c["is_synthetic"] for c in cases)
     assert len(out["agents"]) == 10
 
     sc03, sc04 = case_row(conn, lender, "SYN-DEMO-0001"), case_row(conn, lender, "SYN-DEMO-0002")
     assert (sc03["track"], sc04["track"], sc04["track_pinned_until"]) == ("DIGITAL", "DIGITAL", None)
-    for account, agent in (("SYN-DEMO-0003", "AG-01"), ("SYN-DEMO-0008", "AG-09"), ("SYN-DEMO-0017", "AG-01")):  # SC-05, SC-10, SC-17
+    for account, agent in (
+        ("SYN-DEMO-0003", "AG-01"),
+        ("SYN-DEMO-0008", "AG-09"),
+        ("SYN-DEMO-0011", "AG-04"),
+        ("SYN-DEMO-0012", "AG-04"),
+        ("SYN-DEMO-0017", "AG-01"),
+    ):  # SC-05, SC-10, SC-11, SC-12, SC-17
         case = case_row(conn, lender, account)
         alloc = conn.execute("SELECT * FROM allocation WHERE case_id = %s AND state = 'ACTIVE'", (case["id"],)).fetchone()
         assert case["track"] == "FIELD" and alloc["agent_id"] == out["agents"][agent]
         assert alloc["visitable_from"] < datetime.now(UTC)  # already passed
+    sc11 = case_row(conn, lender, "SYN-DEMO-0011")
+    sc12 = case_row(conn, lender, "SYN-DEMO-0012")
+    assert conn.execute("SELECT count(*) AS n FROM mfi_meeting WHERE borrower_id = %s AND NOT attended", (sc11["borrower_id"],)).fetchone()["n"] == 2
+    assert conn.execute("SELECT count(*) AS n FROM mfi_meeting WHERE borrower_id = %s AND NOT attended", (sc12["borrower_id"],)).fetchone()["n"] == 1
     sc17 = case_row(conn, lender, "SYN-DEMO-0017")
     flagged = conn.execute("SELECT flags, review_state FROM visit WHERE case_id = %s", (sc17["id"],)).fetchall()
     assert len(flagged) == 3 and all(v["review_state"] == "FLAGGED" for v in flagged)

@@ -1,13 +1,14 @@
-"""The Compliance Guard for outbound messages (R15-BR5, Business Rules Catalogue §4).
+"""The Compliance Guard for outbound messages, calls and visits (R15-BR5, Business Rules Catalogue §4).
 
-Every rule that fails is returned, so a block names all of them. Calls, visits and allocation get their
-checks with the tickets that build them (TK-11, TK-17).
+Every rule that fails is returned, so a block names all of them. `outbound_warnings` evaluates
+non-blocking R15-BR7 / CR-18 / CR-04 / CR-06 warnings so both phone and web show and log them.
 
 CR-11's team allow-list is not a check here: there is no live adapter yet, so every message is SIMULATED
 and nothing can reach a number off the list (Integration Specs §1; TK-22 adds the live adapters).
 """
 
-from datetime import timedelta
+import calendar
+from datetime import date, datetime, timedelta
 
 from .classification import IST, end_of_ist_day
 
@@ -15,8 +16,74 @@ from .classification import IST, end_of_ist_day
 UNCAPPED_KEYS = ("AGENT_ASSIGNED", "PAYMENT_RECEIVED")
 # The cadence messages, which an open promise or pending cash pauses (R08-BR6).
 CADENCE_KEYS = ("OVERDUE_NOTICE", "REMINDER")
-# Catalogue §4.3: the contacts that count.
-COUNTED_STATUSES = ["SENT", "DELIVERED", "READ", "SIMULATED", "STARTED"]
+# Catalogue §4.3: the contacts that count toward per-borrower caps across channels and loans.
+COUNTED_STATUSES = ["SENT", "DELIVERED", "READ", "SIMULATED", "STARTED", "COMPLETED"]
+
+# CR-04: pre-2027 agents have until 2028-01-01 to hold an active IIBF certificate.
+GRACE_ENDS = date(2028, 1, 1)
+RECORDING_NOTICE_TEXT = "This call is recorded and kept for 6 months."
+STATE_WARNINGS = {
+    "tamil nadu": (
+        "CR-18",
+        "Tamil Nadu coercive-recovery overlay applies. Keep all contact respectful and within permitted hours.",
+    ),
+}
+
+
+def add_months(dt: datetime, months: int) -> datetime:
+    """Add whole calendar months while clamping month-end dates (CR-02, R16-BR2)."""
+    month_idx = (dt.year * 12 + (dt.month - 1)) + months
+    year, month = month_idx // 12, (month_idx % 12) + 1
+    day = min(dt.day, calendar.monthrange(year, month)[1])
+    return dt.replace(year=year, month=month, day=day)
+
+
+def borrower_contact_counts(conn, *, lender_id, borrower_id, now) -> tuple[int, int]:
+    """Return (daily, weekly) outbound contacts for one borrower across all loans and channels (CR-06)."""
+    today = now.astimezone(IST).date()
+    row = conn.execute(
+        """
+        SELECT count(*) FILTER (WHERE sent_at >= %(day)s) AS daily,
+               count(*) FILTER (WHERE sent_at > %(week)s) AS weekly
+        FROM contact_attempt
+        WHERE lender_id = %(lender)s AND borrower_id = %(borrower)s AND status = ANY(%(counted)s)
+        """,
+        {
+            "day": end_of_ist_day(today - timedelta(days=1)),  # 00:00 India time today
+            "week": now - timedelta(days=7),
+            "lender": lender_id,
+            "borrower": borrower_id,
+            "counted": COUNTED_STATUSES,
+        },
+    ).fetchone()
+    return row["daily"], row["weekly"]
+
+
+def mfi_missed_streak(conn, *, lender_id, borrower_id) -> int:
+    """Count consecutive recent missed meetings among the borrower's last 2 recorded MFI meetings (R15-BR6)."""
+    rows = conn.execute(
+        """
+        SELECT attended FROM mfi_meeting
+        WHERE lender_id = %s AND borrower_id = %s AND deleted_at IS NULL
+        ORDER BY meeting_date DESC, created_at DESC
+        LIMIT 2
+        """,
+        (lender_id, borrower_id),
+    ).fetchall()
+    streak = 0
+    for r in rows:
+        if r["attended"]:
+            break
+        streak += 1
+    return streak
+
+
+def mfi_visit_blocked(conn, *, rules: dict, lender_id, borrower_id) -> bool:
+    """True when MFI_MEETING_GATE is active on the portfolio and < 2 successive recent meetings were missed (CR-14)."""
+    gate = rules.get("MFI_MEETING_GATE", {}).get("params", {})
+    if not gate.get("enabled"):
+        return False
+    return mfi_missed_streak(conn, lender_id=lender_id, borrower_id=borrower_id) < 2
 
 
 def channel_blocks(*, channel: str, switches: dict, borrower: dict, has_address: bool) -> list[tuple[str, str]]:
@@ -43,23 +110,10 @@ def case_blocks(conn, *, case: dict, template_key: str, window: dict, caps: dict
     if not window["start"] <= now.astimezone(IST).strftime("%H:%M") < window["end"]:
         blocks.append(("CR-01", f"Outside the contact window ({window['start']}–{window['end']} India time)."))
     if template_key not in UNCAPPED_KEYS:
-        today = now.astimezone(IST).date()
-        count = conn.execute(
-            """
-            SELECT count(*) FILTER (WHERE sent_at >= %(day)s) AS daily,
-                   count(*) FILTER (WHERE sent_at > %(week)s) AS weekly
-            FROM contact_attempt
-            WHERE lender_id = %(lender)s AND borrower_id = %(borrower)s AND status = ANY(%(counted)s)
-            """,
-            {
-                "day": end_of_ist_day(today - timedelta(days=1)),  # 00:00 India time today
-                "week": now - timedelta(days=7),
-                "lender": case["lender_id"],
-                "borrower": case["borrower_id"],
-                "counted": COUNTED_STATUSES,
-            },
-        ).fetchone()
-        if count["daily"] >= caps["daily"] or count["weekly"] >= caps["weekly"]:
+        daily, weekly = borrower_contact_counts(
+            conn, lender_id=case["lender_id"], borrower_id=case["borrower_id"], now=now
+        )
+        if daily >= caps["daily"] or weekly >= caps["weekly"]:
             blocks.append(("CR-06", f"Contact cap reached ({caps['daily']} a day, {caps['weekly']} a week)."))
     disputed = conn.execute(
         "SELECT 1 FROM dispute WHERE lender_id = %s AND case_id = %s AND state = 'OPEN' LIMIT 1",
@@ -75,3 +129,86 @@ def case_blocks(conn, *, case: dict, template_key: str, window: dict, caps: dict
         if case["pending_amount"] > 0:
             blocks.append(("R08-BR6", "Cash is waiting for its deposit: reminders pause."))
     return blocks
+
+
+def call_blocks(conn, *, case: dict, allocation: dict, window: dict, caps: dict, now) -> list[tuple[str, str]]:
+    """Compliance Guard blocks for an outbound bridged call (O29, CR-01/03/06/20, R04-BR9, R11-BR7)."""
+    blocks: list[tuple[str, str]] = []
+    if not window["start"] <= now.astimezone(IST).strftime("%H:%M") < window["end"]:
+        blocks.append(("CR-01", f"Outside the contact window ({window['start']}–{window['end']} India time)."))
+    daily, weekly = borrower_contact_counts(
+        conn, lender_id=case["lender_id"], borrower_id=case["borrower_id"], now=now
+    )
+    if daily >= caps["daily"] or weekly >= caps["weekly"]:
+        blocks.append(("CR-06", f"Contact cap reached ({caps['daily']} a day, {caps['weekly']} a week)."))
+    if allocation["notice_channel"] == "POST" and allocation["posted_on"] is None:
+        blocks.append(("CR-03", "Waiting for the postal notice date before contacting the borrower."))
+    elif allocation["visitable_from"] is None and allocation["notice_sent_at"] is None:
+        blocks.append(("CR-03", "Pre-contact notice (AGENT_ASSIGNED) has not been sent yet (CR-20)."))
+    elif allocation["visitable_from"] is not None and now < allocation["visitable_from"]:
+        vis = allocation["visitable_from"].astimezone(IST).strftime("%d %b %Y, %H:%M")
+        blocks.append(("CR-03", f"Wait until {vis} IST before contacting the borrower (R04-BR9)."))
+    conduct_dispute = conn.execute(
+        "SELECT 1 FROM dispute WHERE lender_id = %s AND case_id = %s AND state = 'OPEN' AND type = 'AGENT_CONDUCT' LIMIT 1",
+        (case["lender_id"], case["id"]),
+    ).fetchone()
+    if conduct_dispute:
+        blocks.append(("R11-BR7", "An agent-conduct dispute is open: calls are stopped."))
+    if case["status"] in ("PAID", "CLOSED"):
+        blocks.append(("R08-BR6", f"The case is {case['status']}: calls are stopped."))
+    return blocks
+
+
+def outbound_warnings(
+    conn,
+    *,
+    lender_id,
+    borrower: dict,
+    caps: dict | None,
+    now,
+    actor_id=None,
+    actor_role: str | None = None,
+    will_add_contact: bool = False,
+) -> list[dict[str, str]]:
+    """Non-blocking warnings shown and logged on outbound actions (R15-BR7, CR-18, CR-04, CR-06)."""
+    warnings: list[dict[str, str]] = []
+    state_key = (borrower.get("state") or "").strip().lower()
+    if state_key in STATE_WARNINGS:
+        rule_id, message = STATE_WARNINGS[state_key]
+        warnings.append({"rule_id": rule_id, "message": message})
+
+    today = now.astimezone(IST).date()
+    if actor_role == "AGENT" and actor_id is not None:
+        prof = conn.execute(
+            """
+            SELECT iibf_cert_no, iibf_valid_until, engaged_before_effective_date
+            FROM agent_profile WHERE user_id = %s AND lender_id = %s
+            """,
+            (actor_id, lender_id),
+        ).fetchone()
+        if prof is not None:
+            has_valid_cert = bool(
+                prof["iibf_cert_no"] and prof["iibf_valid_until"] and prof["iibf_valid_until"] >= today
+            )
+            days_left = (GRACE_ENDS - today).days
+            if not has_valid_cert and prof["engaged_before_effective_date"] and 0 < days_left <= 30:
+                warnings.append(
+                    {
+                        "rule_id": "CR-04",
+                        "message": f"Certificate grace period ends in {days_left} day(s) on {GRACE_ENDS.isoformat()}.",
+                    }
+                )
+
+    if caps is not None and will_add_contact:
+        daily, weekly = borrower_contact_counts(
+            conn, lender_id=lender_id, borrower_id=borrower["id"], now=now
+        )
+        if daily < caps["daily"] and weekly < caps["weekly"]:
+            if daily + 1 == caps["daily"] or weekly + 1 == caps["weekly"]:
+                warnings.append(
+                    {
+                        "rule_id": "CR-06",
+                        "message": f"This contact reaches the portfolio limit ({caps['daily']}/day, {caps['weekly']}/week).",
+                    }
+                )
+    return warnings

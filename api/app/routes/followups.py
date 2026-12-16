@@ -77,13 +77,14 @@ def list_escalations(
     state: Literal["OPEN", "ACTIONED", "CLOSED"] | None = None,
     owner: Literal["me"] | None = None,
     cause: EscalationCause | None = None,
+    case_id: UUID | None = None,
     limit: int = Query(50, ge=1, le=200),
     cursor: str | None = None,
     p: Principal = Depends(require("O14")),
     conn=Depends(get_db),
 ):
-    return escalations_service.list_escalations(conn, p, state=state, mine=owner == "me", cause=cause, limit=limit,
-                                                cursor=cursor)
+    return escalations_service.list_escalations(conn, p, state=state, mine=owner == "me", cause=cause,
+                                                case_id=case_id, limit=limit, cursor=cursor)
 
 
 @router.post("/escalations/{escalation_id}/actions", operation_id="O15")  # W07 (R11-BR6)

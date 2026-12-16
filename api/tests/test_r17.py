@@ -140,7 +140,7 @@ REQUESTS = {
     "O64": ("GET", "/api/allocations/needs-attention", None),
     "O13": ("GET", "/api/agents", None),
     "O63": ("PATCH", f"/api/agents/{uuid.uuid4()}", {}),
-    "O28": ("GET", "/api/sync/pull?schema_version=3", None),
+    "O28": ("GET", "/api/sync/pull?schema_version=5", None),
     "O30": ("POST", "/api/sync/push", {"rows": []}),
     "O7": ("POST", f"/api/cases/{uuid.uuid4()}/payment-links", {"purpose": "QR"}),
     "O66": ("GET", "/api/payments/pending", None),
@@ -154,6 +154,9 @@ REQUESTS = {
     "O71": ("GET", "/api/disputes", None),
     "O16": ("POST", f"/api/disputes/{uuid.uuid4()}/resolve", {"outcome": "RESOLVED_FOR_LENDER", "resolution_note": "R17-AC1 check"}),
     "O70": ("POST", f"/api/visits/{uuid.uuid4()}/review", {"result": "ACCEPTED", "note": "Verified in branch"}),
+    "O29": ("POST", "/api/calls", {"case_id": str(uuid.uuid4())}),
+    "O55": ("POST", f"/api/calls/{uuid.uuid4()}/end", {}),
+    "O56": ("GET", f"/api/recordings/{uuid.uuid4()}/audio", None),
 }
 HTTP_CELLS = [(role, op) for op in REQUESTS for role in matrix_doc.ROLES]
 

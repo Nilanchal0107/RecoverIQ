@@ -66,6 +66,11 @@ def _legal_hold(conn, case: dict, held: bool, *, actor_id: UUID, actor_role: str
         return
     updated = conn.execute("UPDATE collection_case SET legal_hold = %s, version = version + 1 WHERE id = %s"
                            " RETURNING version", (held, case["id"])).fetchone()
+    # The call recordings of the case follow the hold (State Machines, Recording). A purged recording stays purged.
+    conn.execute(
+        """UPDATE recording r SET state = %s FROM contact_attempt a
+           WHERE a.id = r.contact_attempt_id AND a.case_id = %s AND r.state = %s""",
+        ("HELD" if held else "KEPT", case["id"], "KEPT" if held else "HELD"))
     outbox.emit(
         conn, lender_id=case["lender_id"], event_type="legal_hold.changed", entity="collection_case",
         entity_id=case["id"], case_id=case["id"], case_version=updated["version"], actor_id=actor_id,
