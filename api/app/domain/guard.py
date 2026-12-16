@@ -36,7 +36,10 @@ def channel_blocks(*, channel: str, switches: dict, borrower: dict, has_address:
 
 def case_blocks(conn, *, case: dict, template_key: str, window: dict, caps: dict, now) -> list[tuple[str, str]]:
     """The blocks that hold on every channel. `window` and `caps` are the case's portfolio rules (E21)."""
-    blocks = []
+    blocks: list[tuple[str, str]] = []
+    if template_key == "PAYMENT_RECEIVED":
+        # The receipt goes at once: at any hour, over a cap, in a dispute and on a paid case (R08-BR3, BR6, CR-05).
+        return blocks
     if not window["start"] <= now.astimezone(IST).strftime("%H:%M") < window["end"]:
         blocks.append(("CR-01", f"Outside the contact window ({window['start']}–{window['end']} India time)."))
     if template_key not in UNCAPPED_KEYS:
@@ -64,7 +67,7 @@ def case_blocks(conn, *, case: dict, template_key: str, window: dict, caps: dict
     ).fetchone()
     if disputed:
         blocks.append(("CR-07", "A dispute is open: nudges are stopped."))
-    if case["status"] in ("PAID", "CLOSED") and template_key != "PAYMENT_RECEIVED":
+    if case["status"] in ("PAID", "CLOSED"):
         blocks.append(("R08-BR6", f"The case is {case['status']}: nudges are stopped."))
     if template_key in CADENCE_KEYS:
         if case["status"] == "PTP":

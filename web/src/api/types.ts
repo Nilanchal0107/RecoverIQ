@@ -1,3 +1,5 @@
+import type { PaymentLink } from './payments'
+
 export type Role = 'AGENT' | 'L2' | 'L1' | 'EXEC' | 'SETUP'
 
 export type Me = {
@@ -281,6 +283,7 @@ export type CaseDetail = {
     state: string
     borrower_words: string | null
   } | null
+  payment_link: PaymentLink | null
   open_disputes: {
     id: string
     type: string

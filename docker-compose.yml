@@ -6,6 +6,13 @@
 #   with a login that can.
 # The login recoveriq_api is made when the volume is new (api/db-init). With an older volume, run
 # `docker compose down -v` one time to start again from an empty database.
+x-payments: &payments  # the API and the seed both make payment links (R09-BR2)
+  PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8000}
+  RAZORPAY_MODE: ${RAZORPAY_MODE:-mock}
+  RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+  RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+  RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+  RAZORPAY_WEBHOOK_SECRET_PREVIOUS: ${RAZORPAY_WEBHOOK_SECRET_PREVIOUS:-}
 services:
   db:
     image: postgis/postgis:16-3.5
@@ -25,12 +32,14 @@ services:
     build: ./api
     command: ["python", "-m", "app.migrate"]
     environment:
+      <<: *payments
       MIGRATION_DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/recoveriq
     depends_on: {db: {condition: service_healthy}}
   api:
     build: ./api
     restart: on-failure
     environment:
+      <<: *payments
       DATABASE_URL: postgresql://recoveriq_api:${APP_DB_PASSWORD}@db:5432/recoveriq
       JWT_SECRET: ${JWT_SECRET:?set it in .env}
       PII_ENC_KEY: ${PII_ENC_KEY:?set it in .env}

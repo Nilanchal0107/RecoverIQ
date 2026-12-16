@@ -145,7 +145,7 @@ def test_cr07_every_template_renders_the_gro_footer_on_every_channel(conn, clien
     assert len(items) == 3
     assert all("Grievance Officer, Synthetic GRO, +910000000000" in i["text"] for i in items)
     templates = conn.execute("SELECT body FROM message_template WHERE lender_id = %s", (a["lender"],)).fetchall()
-    assert len(templates) == 5 and all("{gro_name}" in t["body"] and "{gro_phone}" in t["body"] for t in templates)
+    assert len(templates) == 7 and all("{gro_name}" in t["body"] and "{gro_phone}" in t["body"] for t in templates)
     with pytest.raises(psycopg.errors.CheckViolation):
         conn.execute("UPDATE message_template SET body = 'Pay now'")
     conn.rollback()

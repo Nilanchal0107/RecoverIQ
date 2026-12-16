@@ -688,4 +688,27 @@ def test_r21_ac1_sse_streams_committed_case_changes_and_resumes_from_last_event_
     assert [item["event"] for item in resumed] == ["payment.confirmed", "score.calculated"]
 
 
+def test_r21_ac1_a_webhook_shows_paid_on_the_open_case_screen_within_2_seconds(conn, client):
+    """The part of R21-AC1 that TK-18 completes: webhook in, PAID out on the live stream of W04."""
+    lender, _agent_id, l1_headers, by_last4 = _setup_r21_cases(
+        conn, client, "r21-pay", [("LN-PAY-1", "+919800000952")],
+    )
+    case_id = by_last4["AY-1"]["id"]
+    r = client.post(f"/api/cases/{case_id}/payment-links", headers=l1_headers, json={"purpose": "MANAGER"})
+    assert r.status_code == 201, r.text
+    link = r.json()["short_url"].rsplit("/", 1)[1]
+    connected, received = threading.Event(), []
 
+    def consume():
+        with client.stream("GET", f"/api/cases/{case_id}/events", headers=l1_headers) as resp:
+            received.extend(_read_sse_events(resp, 2, on_connected=connected))
+
+    t = threading.Thread(target=consume, daemon=True)
+    t.start()
+    assert connected.wait(timeout=5)
+    started = time.monotonic()
+    assert client.post(f"/api/mock-pay/{link}").status_code == 200  # it goes through the webhook code
+    t.join(timeout=5)
+    assert time.monotonic() - started < 2.0
+    assert received[0]["event"] == "case.status_changed" and received[0]["data"]["payload"]["to"] == "PAID"
+    assert client.get(f"/api/cases/{case_id}", headers=l1_headers).json()["status"] == "PAID"

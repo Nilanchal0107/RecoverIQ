@@ -102,7 +102,7 @@ def test_r23_ac4_seed_writes_through_the_import_path_and_places_the_scripted_cas
     batches = conn.execute("SELECT is_synthetic FROM import_batch WHERE lender_id = %s", (lender,)).fetchall()
     assert len(batches) == 2 and all(b["is_synthetic"] for b in batches)
     cases = conn.execute("SELECT is_synthetic FROM collection_case WHERE lender_id = %s", (lender,)).fetchall()
-    assert len(cases) == 100 + 9 and all(c["is_synthetic"] for c in cases)
+    assert len(cases) == 100 + 10 and all(c["is_synthetic"] for c in cases)
     assert len(out["agents"]) == 10
 
     sc03, sc04 = case_row(conn, lender, "SYN-DEMO-0001"), case_row(conn, lender, "SYN-DEMO-0002")
@@ -117,6 +117,9 @@ def test_r23_ac4_seed_writes_through_the_import_path_and_places_the_scripted_cas
     assert len(flagged) == 3 and all(v["review_state"] == "FLAGGED" for v in flagged)
     assert {flag for v in flagged for flag in v["flags"]} == {"FAR", "MOCK_LOCATION", "CLOCK_MISMATCH"}
     assert case_row(conn, lender, "SYN-DEMO-0014")["branch_id"] is None  # SC-14
+    sc06 = case_row(conn, lender, "SYN-DEMO-0004")
+    links = conn.execute("SELECT status, amount FROM payment_link WHERE case_id = %s", (sc06["id"],)).fetchall()
+    assert [(x["status"], x["amount"]) for x in links] == [("CREATED", sc06["overdue_amount"])]
     sc13 = case_row(conn, lender, "SYN-DEMO-0013-1")
     assert conn.execute("SELECT count(*) AS n FROM collection_case WHERE borrower_id = %s", (sc13["borrower_id"],)).fetchone()["n"] == 3
     assert conn.execute("SELECT count(*) AS n FROM contact_attempt WHERE borrower_id = %s", (sc13["borrower_id"],)).fetchone()["n"] == 2

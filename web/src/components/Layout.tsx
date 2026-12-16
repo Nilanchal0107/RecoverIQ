@@ -5,6 +5,7 @@ import {
   ClipboardList,
   FileBarChart,
   Building2,
+  IndianRupee,
   Inbox,
   LayoutGrid,
   MapPin,
@@ -87,6 +88,12 @@ export default function Layout() {
             <NavLink to="/allocation">
               <UserCheck size={16} />
               Allocation
+            </NavLink>
+          )}
+          {can('O66') && (
+            <NavLink to="/payments">
+              <IndianRupee size={16} />
+              Pending payments
             </NavLink>
           )}
           {can('O69') && (

@@ -3,7 +3,7 @@ type: technical-doc
 doc: 7
 status: locked
 owner: AI
-updated: 2026-12-07
+updated: 2026-12-16
 tags: [technical]
 ---
 
@@ -112,6 +112,7 @@ stateDiagram-v2
 | `CREATED` | A new link is created for the same case; the old one is cancelled first (only allowed while `created`) | `CANCELLED` | R09-BR2 |
 | `CREATED` | `payment_link.paid` (or `partially_paid`) | `PAID` | R10-BR1 |
 | `CREATED` | `payment_link.expired` | `EXPIRED` | R10-BR1 |
+| `CANCELLED`, `EXPIRED` | `payment_link.paid`: the borrower paid at the last moment, and the gateway took the money | `PAID`; the payment is posted as usual | R10-BR1, BR3 |
 | `PAID` | `expired` or `cancelled` arrives later | `PAID` (event stored, ignored) | R10-BR3 |
 
 ### Webhook event record (E17)

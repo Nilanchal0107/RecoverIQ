@@ -3,7 +3,7 @@ type: technical-doc
 doc: 6
 status: locked
 owner: AI
-updated: 2026-12-14
+updated: 2026-12-16
 tags: [technical]
 ---
 
@@ -628,7 +628,7 @@ R11-BR5, BR6; R10-BR5; R15-BR5; R06-BR4; R01-BR6. The draft's `PTP_OVERDUE` is n
 | Field | Type | Req | Validation | Meaning | Seen by |
 |---|---|---|---|---|---|
 | `case_id` | uuid → E8 | ✓ | one `CREATED` per case | | scope |
-| `reference_id` | text | ✓ | UNIQUE; ≤ 40 chars; case ID + `attempt_no` | | mgr |
+| `reference_id` | text | ✓ | UNIQUE; ≤ 40 chars; case ID as 32 hex digits, `-`, `attempt_no` | | mgr |
 | `attempt_no` | int | ✓ | | | mgr |
 | `gateway_link_id` | text | ✓ | UNIQUE | `plink_…` | mgr |
 | `amount` | money | ✓ | ₹1 … overdue | | scope |
@@ -636,7 +636,7 @@ R11-BR5, BR6; R10-BR5; R15-BR5; R06-BR4; R01-BR6. The draft's `PTP_OVERDUE` is n
 | `purpose` | enum | ✓ | `QR`, `NUDGE`, `MANAGER` | Sets `expire_by` | mgr |
 | `status` | enum | ✓ | `CREATED`, `PAID`, `CANCELLED`, `EXPIRED` | | scope |
 | `expire_by` | timestamptz | ✓ | ≥ 15 min ahead | | mgr |
-| `poll_until` | timestamptz | ✓ | `expire_by` + 1 day | | sys |
+| `poll_until` | timestamptz | ✓ | `expire_by` + 1 day | Both are real time, never simulated time: the gateway knows only real time | sys |
 | `created_by` | uuid → E4 | | null = nudge | | mgr |
 | `credited_agent_id` | uuid → E4 | | | Agent with the `ACTIVE` allocation when the link was created | mgr |
 
@@ -674,7 +674,7 @@ R09-BR3, R10-BR1 – BR5, R13-BR2 (gap `G8`). A `CONFIRMED` row is the ledger en
 | `gateway_link_id`, `gateway_payment_id` | text | | | | mgr |
 | `payload` | jsonb | ✓ | personal fields removed (**proposed**) | | sys |
 
-R10-BR2, BR3. No `lender_id` until matched.
+R10-BR2, BR3. `lender_id` and `case_id` stay empty until we know the case. The `reference_id` in the event gives the case, also when the link row is missing. The pending list shows an unmatched event only when its case is known, so one lender never sees an event of another.
 
 #### E18 Receipt
 
@@ -688,7 +688,7 @@ R10-BR2, BR3. No `lender_id` until matched.
 | `public_token` | text | ✓ | random, unguessable | Opens the receipt page B03 | sys |
 | `sent_via`, `sent_at` | text[], timestamptz | | | | scope |
 
-R09-BR4, BR5, [[Compliance Rules Register#CR-05 Prompt receipt|CR-05]].
+R09-BR4, BR5, [[Compliance Rules Register#CR-05 Prompt receipt|CR-05]]. A small table, `receipt_counter`, holds the last sequence number of each lender.
 
 ### Notes, sentiment and learning
 

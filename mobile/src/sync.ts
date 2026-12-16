@@ -119,7 +119,8 @@ export async function enqueue(
   return id;
 }
 
-async function call<T>(tokens: TokenSource, method: "GET" | "POST", path: string, body?: object): Promise<T> {
+/** An API call that needs the network now. A new token is fetched if the old one ran out. */
+export async function call<T>(tokens: TokenSource, method: "GET" | "POST", path: string, body?: object): Promise<T> {
   try {
     try {
       return await request<T>(method, path, body, tokens.current());
