@@ -1,14 +1,38 @@
 """The RecoverIQ API. Each route has the operation ID of API Contracts §3 as its `operation_id`.
 Each route that needs a signed-in user declares its permission with `require("O..")` (R17-BR4)."""
 
-from contextlib import asynccontextmanager
+import asyncio
+import logging
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .core import config, crypto, errors
 from .core.db import connect
-from .routes import agencies, agent_auth, allocations, audit, auth, calls, cases, demo, escalations, imports, nudges, pincodes, rules, settings, sync, users, visits
+from .domain import payment_gateway, payments_service
+from .routes import (
+    agencies,
+    agent_auth,
+    allocations,
+    audit,
+    auth,
+    calls,
+    cases,
+    demo,
+    escalations,
+    imports,
+    nudges,
+    payments,
+    pincodes,
+    rules,
+    settings,
+    sync,
+    users,
+    visits,
+)
+
+logger = logging.getLogger(__name__)
 
 
 def least_privilege_problem(conn) -> str | None:
@@ -21,6 +45,16 @@ def least_privilege_problem(conn) -> str | None:
     return None
 
 
+async def _payment_poller():
+    """The first timed job of the API process (AD-13): every 5 minutes, find the payments that the webhook missed."""
+    while True:
+        await asyncio.sleep(config.PAYMENT_POLL_SECONDS)
+        try:
+            await asyncio.to_thread(payments_service.poll)
+        except Exception as e:  # for example, the database is down: try again in the next cycle
+            logger.error("Payment poller failed with %s", type(e).__name__)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     # Refuse to start with missing settings or with a database user that can change audit rows.
@@ -28,10 +62,14 @@ async def lifespan(_app: FastAPI):
         raise RuntimeError("Set DATABASE_URL and JWT_SECRET (Integration Specs §3).")
     crypto.check_keys()  # the personal-field keys must be present and correct (R16-BR3, R16-BR5)
     with connect() as conn:
-        problem = least_privilege_problem(conn)
+        problem = least_privilege_problem(conn) or payment_gateway.settings_problem()
     if problem:
         raise RuntimeError(problem)
+    poller = asyncio.create_task(_payment_poller())
     yield
+    poller.cancel()
+    with suppress(asyncio.CancelledError):
+        await poller
 
 
 def create_app(cors_origins: list[str] | None = None) -> FastAPI:
@@ -59,6 +97,7 @@ def create_app(cors_origins: list[str] | None = None) -> FastAPI:
     application.include_router(nudges.router)
     application.include_router(allocations.router)
     application.include_router(sync.router)
+    application.include_router(payments.router)
     application.include_router(visits.router)
     application.include_router(calls.router)
     application.include_router(escalations.router)

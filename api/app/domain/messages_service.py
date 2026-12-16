@@ -29,9 +29,23 @@ _AGENT_ASSIGNED_EN = (
     "{agency_address}, may contact or visit you from {visitable_from}. Agent ID {agent_id_card}. "
     "Questions or a complaint? Grievance Officer, {gro_name}, {gro_phone}. — {lender}"
 )
+
+# The payment receipt message, SMS and email only (R09-BR5, CR-05; wording decided 2026-12-16).
+_PAYMENT_RECEIVED_EN = (
+    "Dear {first_name}, we received ₹{amount} for your loan ending {last4} on {date}. "
+    "Your receipt: {receipt_link}. "
+    "Questions or a complaint? Grievance Officer, {gro_name}, {gro_phone}. — {lender}"
+)
 _TEMPLATES = [("REMINDER", c, _REMINDER_EN) for c in CHANNELS] + [
-    ("AGENT_ASSIGNED", c, _AGENT_ASSIGNED_EN) for c in ("SMS", "EMAIL")
+    (key, c, body)
+    for key, body in (("AGENT_ASSIGNED", _AGENT_ASSIGNED_EN), ("PAYMENT_RECEIVED", _PAYMENT_RECEIVED_EN))
+    for c in ("SMS", "EMAIL")
 ]
+# These messages need facts that only their own service has, so a manager cannot send them by hand.
+_SENT_BY = {
+    "AGENT_ASSIGNED": ("R04-BR9", "The agent notice is sent by confirming an allocation."),
+    "PAYMENT_RECEIVED": ("R09-BR5", "The receipt is sent when the payment is confirmed."),
+}
 
 
 def ensure_templates(conn, *, lender_id: UUID) -> None:
@@ -82,7 +96,6 @@ def _render(conn, *, body: str, lender: dict, borrower: dict, loan: dict, case: 
         principal=scoring.format_inr(loan["overdue_principal"]),
         interest=scoring.format_inr(loan["overdue_interest"]),
         penal_part=f", penal charges ₹{scoring.format_inr(penal)}" if penal else "",
-        link="[payment link]",  # shortcut: no payment links exist yet; the payments ticket fills this in
         gro_name=lender["gro_name"],
         gro_phone=lender["gro_phone"],
         lender=lender["name"],
@@ -108,7 +121,9 @@ def record_message(
 ) -> tuple[dict, list]:
     """Run the Guard, then record the attempt (BLOCKED or SIMULATED) and audit it. Return it and its blocks.
 
-    `extra` fills the template's own placeholders, such as the agent of AGENT_ASSIGNED (R04-BR9)."""
+    `extra` fills the template's own placeholders, such as the agent of AGENT_ASSIGNED (R04-BR9).
+    A message with a payment link makes the link if the case has none that fits, and commits it."""
+    asked = channel
     case = load_scoped_case(conn, p, case_id)
     # One borrower at a time, so two loans cannot both take the last place under the cap.
     # Borrower first, then case: the order of the import, so the two cannot deadlock.
@@ -132,8 +147,15 @@ def record_message(
             has_address=borrower["email_enc" if name == "EMAIL" else "phone_enc"] is not None,
         )
 
+    languages = [borrower["preferred_language"], lender["default_language"], "en"]
+
+    def template_for(name: str) -> dict | None:
+        return _template(conn, lender_id=p.lender_id, key=template_key, channel=name, languages=languages)
+
     if channel is None:
-        channel = next((c for c in CHANNELS if not blocks_of(c)), None)
+        open_channels = [c for c in CHANNELS if not blocks_of(c)]
+        # Prefer a channel that has approved wording: a receipt has none on WhatsApp (R08-BR5).
+        channel = next((c for c in open_channels if template_for(c)), open_channels[0] if open_channels else None)
         if channel is None:
             channel, blocks = "SMS", blocks_of("SMS") + blocks_of("EMAIL")
         else:
@@ -144,14 +166,24 @@ def record_message(
         conn, case=case, template_key=template_key, now=now,
         window=rules["CONTACT_WINDOW"]["params"], caps=rules["CONTACT_CAPS"]["params"],
     )
-    template = _template(
-        conn, lender_id=p.lender_id, key=template_key, channel=channel,
-        languages=[borrower["preferred_language"], lender["default_language"], "en"],
-    )
+    template = template_for(channel)
     if template is None:
         blocks.append(("CR-06", f"No approved {template_key} template for {channel}."))
-    elif template_key == "AGENT_ASSIGNED" and extra is None:
-        blocks.append(("R04-BR9", "The agent notice is sent by confirming an allocation."))
+    elif template_key in _SENT_BY and extra is None:
+        blocks.append(_SENT_BY[template_key])
+
+    if not blocks and "{link}" in template["body"]:
+        from . import payments_service  # local: payments_service sends its receipts through this module
+
+        link = payments_service.reusable_link(conn, case)
+        if link is None:
+            payments_service.make_link(
+                conn, lender_id=p.lender_id, case_id=case_id, amount=None, purpose="NUDGE", actor_id=p.user_id,
+                actor_role=p.role,
+            )
+            # The new link is committed, so the locks are gone. Do every check again.
+            return record_message(conn, p, case_id=case_id, template_key=template_key, channel=asked, extra=extra)
+        extra = {**(extra or {}), "link": link["short_url"]}
 
     rule_ids = list(dict.fromkeys([rule for rule, _ in blocks] + ["R15-BR5"])) if blocks else None
     warnings = (
@@ -180,7 +212,8 @@ def record_message(
         """,
         (
             p.lender_id, case_id, borrower["id"], channel, template and template["id"], template_key,
-            template and template["language"], p.user_id, status, "BLOCK" if blocks else "ALLOW", rule_ids,
+            template and template["language"], None if p.role == "SYSTEM" else p.user_id, status,
+            "BLOCK" if blocks else "ALLOW", rule_ids,
             None if blocks else _render(
                 conn, body=template["body"], lender=lender, borrower=borrower, loan=loan, case=case, extra=extra or {}
             ),

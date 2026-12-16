@@ -596,6 +596,8 @@ export default function App() {
           <CollectScreen
             detail={caseDetail}
             online={sync.online}
+            tokens={tokens}
+            onSync={() => void syncNow()}
             lang={language}
             onBack={() => setRoute({ name: "case", caseId: route.caseId })}
           />

@@ -58,6 +58,11 @@ type RawPayment = {
   id: string; case_id: string; source: string; amount: number; state: string;
   collected_at?: string | null; confirmed_at?: string | null; created_at: string;
 };
+/** E15: the server owns it. `short_url` is the address in the QR code. */
+export type PaymentLink = {
+  id: string; case_id?: string; amount: number; short_url: string; status: "CREATED" | "PAID" | "EXPIRED" | "CANCELLED";
+  expire_by: string; created_at?: string;
+};
 type RawAttempt = {
   id: string; case_id: string; kind: string; channel: string; template_key?: string | null;
   status: string; guard_result: string; rule_ids?: string[] | null;
@@ -186,6 +191,7 @@ export type CaseDetailData = {
     canCheckIn: boolean;
     canAct: boolean;
   };
+  paymentLinks: PaymentLink[];
   timeline: TimelineEntry[];
   effectiveNowMs: number;
   demoMode: boolean;
@@ -584,6 +590,7 @@ export async function readCaseDetail(caseId: string): Promise<CaseDetailData | n
       canCheckIn: !readOnly && !isTerminal && !conductDisputeOpen && !item.notVisitable && !outsideWindow && !mfiGateBlocked,
       canAct: !readOnly && !isTerminal,
     },
+    paymentLinks: byTbl("payment_links") as unknown as PaymentLink[],
     timeline: entries,
     ...clockAndDemo,
   };

@@ -34,6 +34,8 @@ The API and the migrations use two different database logins (R15-BR4). The API 
 
 The API encrypts borrower phone, email, address and loan account number before it stores them (R16-BR3). It needs two keys in `.env`: `PII_ENC_KEY` and `PII_BIDX_KEY`. `.env.example` shows the command that makes a key. The API does not start without them. The tests use their own fixed test keys, so you do not need keys to run the tests.
 
+Online payments use a mock gateway by default (`RAZORPAY_MODE=mock`). It needs no keys and moves no money. A payment link opens a page with the label "Simulated payment". Press the button on this page to pay. The API then runs the same webhook code that a real payment uses. To use Razorpay test mode, set `RAZORPAY_MODE=live` and the three `RAZORPAY_*` values in `.env`. `.env.example` gives the steps.
+
 Run the web app against it with `VITE_API_BASE_URL=http://localhost:8000` (the default). Tests need a PostgreSQL + PostGIS server, never SQLite (Test Plan §1):
 
 ```

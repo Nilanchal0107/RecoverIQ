@@ -7,7 +7,7 @@ import { openDb, wipeDb } from "./db";
 
 // Offline sync: outbox push, then cursor pull (Offline Sync Spec §2, §3; R07-BR5 to R07-BR9, R21-BR8).
 
-export const SCHEMA_VERSION = 4;  // the server's sync_service.SCHEMA_VERSION
+export const SCHEMA_VERSION = 5;  // the server's sync_service.SCHEMA_VERSION
 const BATCH = 50;  // R07-BR5
 export const BACKOFF_MS = [5_000, 30_000, 120_000, 300_000];  // 5 s, 30 s, 2 min, then every 5 min (R07-BR5)
 const PULL_EVERY_MS = 60_000;  // R21-BR8
@@ -131,7 +131,8 @@ export async function enqueue(
   return id;
 }
 
-async function call<T>(tokens: TokenSource, method: "GET" | "POST", path: string, body?: object): Promise<T> {
+/** An API call that needs the network now. A new token is fetched if the old one ran out. */
+export async function call<T>(tokens: TokenSource, method: "GET" | "POST", path: string, body?: object): Promise<T> {
   try {
     try {
       return await request<T>(method, path, body, tokens.current());

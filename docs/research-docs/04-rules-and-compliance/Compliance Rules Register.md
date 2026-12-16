@@ -2,7 +2,7 @@
 type: register
 status: locked
 owner: AI
-updated: 2026-12-06
+updated: 2026-12-16
 tags: [register, compliance]
 ---
 
@@ -18,7 +18,7 @@ tags: [register, compliance]
 
 - **Clause:** Para `100Y(4)` (`RBI/2026-27/230` NBFC) [[Research Report#^src-1|1]] · Para `454Y(4)` (`RBI/2026-27/223` Bank) [[Research Report#^src-2|2]] · NBFC RBC Directions 2025 `para 91(2)` (MFI `09:00–18:00`) [[Research Report#^src-17|17]] · Pre-2027 baseline `RBI/2022-23/108` [[01 Domain and Regulation#2.1 RBI recovery-agent directions 2026 (final; effective 1 Jan 2027). THE core rulebook|01 Domain §2.1]]
 - **Requires:** `"contact / visit the borrower / guarantor only between 08:00 hours and 19:00 hours"`, unless the borrower expressly asks for another time [[Research Report#^src-1|1]]; microfinance loans historically restrict calls to `09:00–18:00` (`para 91(2)` — retention alongside `100Y(4)` unconfirmed in `OQ-07`)
-- **Our response:** The Compliance Guard refuses contact outside the window ([[R15 Audit and Compliance|R15]]-BR5); the phone checks against GPS time and the server again on sync ([[R06 Visit and Location Tracking|R6]]-BR6, [[R07 Offline Capability|R7]]); a scheduled nudge waits for the next opening ([[R08 Digital Nudges|R8]]-BR3).
+- **Our response:** The Compliance Guard refuses contact outside the window ([[R15 Audit and Compliance|R15]]-BR5); the phone checks against GPS time and the server again on sync ([[R06 Visit and Location Tracking|R6]]-BR6, [[R07 Offline Capability|R7]]); a scheduled nudge waits for the next opening ([[R08 Digital Nudges|R8]]-BR3). The payment receipt message is the one exception (R08-BR3).
 - **Rulebook:** [[Rulebook - RBI Recovery Agent Directions 2026]]
 - **Applies to:** [[R06 Visit and Location Tracking|R6]] · [[R07 Offline Capability|R7]] · [[R08 Digital Nudges|R8]] · [[R15 Audit and Compliance|R15]]
 - **Exact values to configure:** `default_contact_window = 08:00–19:00` (India time); `microfinance_contact_window = 09:00–18:00` (configurable per portfolio; kept under [[Assumptions#AS9 Microfinance contact hours|AS9]] while `OQ-07` is open); `exception_override_requires_consent_log = true`; effective `2027-01-01` (pre-2027 calling baseline `08:00–19:00` already in force)

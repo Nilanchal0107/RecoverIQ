@@ -1,6 +1,6 @@
 import { FormEvent, Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useOutletContext, useParams } from 'react-router-dom'
-import { Eye, EyeOff, Radio, Send, ShieldAlert, ShieldX, XCircle } from 'lucide-react'
+import { Eye, EyeOff, Link2, Radio, Send, ShieldAlert, ShieldX, XCircle } from 'lucide-react'
 import {
   clearCaseTrackOverride,
   closeCase,
@@ -18,6 +18,7 @@ import {
 } from '../api'
 import {
   CloseCaseModal,
+  PaymentLinkModal,
   TrackOverrideModal,
   UnmaskModal,
   type TrackOverrideDraft,
@@ -50,6 +51,7 @@ export default function CaseDetail() {
   const [unmaskError, setUnmaskError] = useState('')
   const [unmaskBusy, setUnmaskBusy] = useState(false)
 
+  const [linkModal, setLinkModal] = useState(false)
   const [closeModal, setCloseModal] = useState(false)
   const [closeReasonCode, setCloseReasonCode] = useState<'SETTLED' | 'WRITTEN_OFF'>('SETTLED')
   const [closeNote, setCloseNote] = useState('')
@@ -247,6 +249,7 @@ export default function CaseDetail() {
 
   const canUnmask = !!me?.permissions.includes('O9')
   const isOpen = detail.status !== 'PAID' && detail.status !== 'CLOSED'
+  const canMakeLink = !!me?.permissions.includes('O7') && isOpen
   const canClose = !!me?.permissions.includes('O51') && isOpen
   const canOverrideTrack = !!me?.permissions.includes('O5') && isOpen
   const canClearTrack = !!me?.permissions.includes('O50') && isOpen && !!detail.track_pinned_until
@@ -304,6 +307,12 @@ export default function CaseDetail() {
             <button className="btn" disabled={nudgeBusy} onClick={() => void sendReminder()}>
               <Send size={15} />
               Send reminder
+            </button>
+          )}
+          {canMakeLink && (
+            <button className="btn" onClick={() => setLinkModal(true)}>
+              <Link2 size={15} />
+              Payment link…
             </button>
           )}
           {canClose && (
@@ -426,6 +435,12 @@ export default function CaseDetail() {
                 <>
                   <dt>Pending cash</dt>
                   <dd className="num">{formatInrFromPaise(detail.pending_amount)}</dd>
+                </>
+              )}
+              {detail.payment_link && (
+                <>
+                  <dt>Payment pending</dt>
+                  <dd className="num">{formatInrFromPaise(detail.payment_link.amount)} by link</dd>
                 </>
               )}
               <dt>Days past due</dt>
@@ -695,6 +710,16 @@ export default function CaseDetail() {
             setUnmaskModal(null)
             setUnmaskReason('')
           }}
+        />
+      )}
+
+      {linkModal && canMakeLink && (
+        <PaymentLinkModal
+          caseId={detail.id}
+          overdue={detail.overdue_amount}
+          active={detail.payment_link}
+          onCreated={() => void load(true)}
+          onClose={() => setLinkModal(false)}
         />
       )}
 

@@ -1,5 +1,6 @@
-import { FormEvent } from 'react'
-import type { OverrideReasonCode, UnmaskField } from '../../api'
+import { FormEvent, useState } from 'react'
+import { createPaymentLink, type OverrideReasonCode, type PaymentLink, type UnmaskField } from '../../api'
+import { formatErrorMessage, formatInrFromPaise, formatIstDateTime } from '../../lib/format'
 
 const FIELD_LABEL: Record<UnmaskField, string> = {
   PHONE: 'Phone number',
@@ -206,6 +207,110 @@ export function TrackOverrideModal({
           </button>
           <button className="btn primary" disabled={busy || (needsText && !draft.reasonText.trim())}>
             {busy ? 'Saving…' : 'Pin for 30 days'}
+          </button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
+/** O7 (R09-BR2): one active link for each case, from ₹1 to the overdue amount. */
+export function PaymentLinkModal({
+  caseId,
+  overdue,
+  active,
+  onCreated,
+  onClose,
+}: {
+  caseId: string
+  overdue: number
+  active: PaymentLink | null
+  onCreated: () => void
+  onClose: () => void
+}) {
+  const [rupees, setRupees] = useState(String(overdue / 100))
+  const [link, setLink] = useState<PaymentLink | null>(active)
+  const [label, setLabel] = useState('')
+  const [copied, setCopied] = useState(false)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    setError('')
+    setBusy(true)
+    try {
+      const created = await createPaymentLink(caseId, Math.round(Number(rupees) * 100))
+      setLink(created)
+      setLabel(created.label)
+      setCopied(false)
+    } catch (err) {
+      setError(formatErrorMessage(err))
+    } finally {
+      setBusy(false)
+      onCreated()
+    }
+  }
+
+  async function copy(url: string) {
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopied(true)
+    } catch {
+      setError('Could not copy. Select the address and copy it.')
+    }
+  }
+
+  return (
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Payment link">
+      <form className="card card-body modal" onSubmit={submit}>
+        <h3>
+          Payment link {label && <span className="demo-tag">{label}</span>}
+        </h3>
+        {link && (
+          <>
+            <p>
+              Active link for <b className="num">{formatInrFromPaise(link.amount)}</b>, valid until{' '}
+              {formatIstDateTime(link.expire_by)}.
+            </p>
+            <label>
+              Address
+              <input readOnly className="mono" value={link.short_url} onFocus={(e) => e.target.select()} />
+            </label>
+            <div className="btn-row">
+              <button type="button" className="btn" onClick={() => void copy(link.short_url)}>
+                {copied ? 'Copied' : 'Copy address'}
+              </button>
+              <a className="btn" href={link.short_url} target="_blank" rel="noreferrer">
+                Open
+              </a>
+            </div>
+          </>
+        )}
+        <label>
+          Amount (₹)
+          <input
+            required
+            type="number"
+            min={1}
+            max={overdue / 100}
+            step="0.01"
+            value={rupees}
+            onChange={(e) => setRupees(e.target.value)}
+          />
+        </label>
+        {link && <p className="muted">A new link cancels the active link.</p>}
+        {error && (
+          <div role="alert" style={{ color: 'var(--bad)' }}>
+            {error}
+          </div>
+        )}
+        <div className="btn-row" style={{ justifyContent: 'flex-end' }}>
+          <button type="button" className="btn" onClick={onClose}>
+            Close
+          </button>
+          <button className="btn primary" disabled={busy || !rupees}>
+            {busy ? 'Creating…' : link ? 'Create new link' : 'Create link'}
           </button>
         </div>
       </form>

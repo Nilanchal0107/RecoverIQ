@@ -15,7 +15,7 @@ from ..core.errors import ApiError
 from . import audit, case_state, classification, guard, outbox, pii, rules_service, scoring, settings_service
 from .auth import Principal
 
-SCHEMA_VERSION = 4  # bump when the pulled tables change shape: phones then resync in full (R07-BR7)
+SCHEMA_VERSION = 5  # bump when the pulled tables change shape: phones then resync in full (R07-BR7)
 CURSOR_MAX_AGE = timedelta(days=30)  # R07-BR7
 MAX_ROWS = 50  # R07-BR5
 ActionType = Literal[
@@ -684,6 +684,14 @@ _TABLES = {
     "payments": """SELECT id, case_id, source, amount, state, collected_at, confirmed_at, created_at, updated_at,
                           deleted_at, case_id AS _case_id, updated_at AS _changed_at
                    FROM payment""",
+    # The phone shows the link as "Payment pending" (R10-BR6). The receipt goes without its public token.
+    "payment_links": """SELECT id, case_id, amount, short_url, purpose, status, expire_by, created_at, updated_at,
+                               NULL::timestamptz AS deleted_at, case_id AS _case_id, updated_at AS _changed_at
+                        FROM payment_link""",
+    "receipts": """SELECT r.id, y.case_id, r.payment_id, r.number, r.kind, r.language, r.content, r.sent_via, r.sent_at,
+                          r.created_at, r.updated_at, NULL::timestamptz AS deleted_at,
+                          y.case_id AS _case_id, r.updated_at AS _changed_at
+                   FROM receipt r JOIN payment y ON y.id = r.payment_id""",
     "contact_attempts": """SELECT a.id, a.case_id, a.kind, a.channel, a.template_key, a.language, a.status,
                                   a.guard_result, a.rule_ids, a.call_duration_s, r.id AS recording_id,
                                   r.retain_until, a.sent_at, a.created_at, NULL::timestamptz AS deleted_at,
