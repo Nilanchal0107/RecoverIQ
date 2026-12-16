@@ -4,7 +4,7 @@ id: R11
 priority: must
 status: locked
 owner: AI
-updated: 2026-12-07
+updated: 2026-12-16
 tags: [requirement]
 ---
 
@@ -41,7 +41,7 @@ _Number each rule `R11-BR1`, `R11-BR2`, … One rule per line, with exact values
 2. **R11-BR2 What counts.** Only `CONFIRMED` payments ([[R10 Payment Confirmation|R10]]-BR1) made between the promise's creation and its deadline (due date + grace). Grace: until **23:59 India time of the day after the due date** (a starting point, not sourced). A provisional cash payment does not count yet, but while one is pending the promise is not judged ([[R10 Payment Confirmation|R10]]-BR5): it waits for the deposit, so nobody is escalated for an unconfirmed payment (§5).
 3. **R11-BR3 Kept, partially kept, broken.** `KEPT` as soon as counted payments reach **99 %** of the promised amount (the 1 % absorbs rounding, a starting point, not sourced). At the deadline: `PARTIALLY_KEPT` if some but less than 99 % was paid; `BROKEN` if nothing was paid. `PAID` on the case also keeps the promise.
 4. **R11-BR4 Breach job.** Runs every **hour** (`O35`) and judges promises past their deadline. In the demo it uses `simulated_time` and logs both times ([[R15 Audit and Compliance|R15]]-BR2, [[04 Stress Test]] #10).
-5. **R11-BR5 Next action after a broken promise.** Case `PTP → IN_PROGRESS` ([[R21 Shared Case Record|R21]]-BR2), and a task to the allocated agent: call within **1 day**, then visit if unreached. The task is done when any call or visit outcome is logged on the case after it was created; the visit is part of the same task (decided 2026-12-07). A **second** broken promise on the case within **60 days** also escalates to the L2 manager with the next action "review the case" (reallocate, restructure referral, or legal per lender policy). Partially kept: the agent's task is to follow up on the rest; no escalation. The agent's 1-day task not done → escalates to L2. All numbers a starting point, not sourced.
+5. **R11-BR5 Next action after a broken promise.** Case `PTP → IN_PROGRESS` ([[R21 Shared Case Record|R21]]-BR2), and a task to the allocated agent: call within **1 day**, then visit if unreached. The task is done when any call or visit outcome is logged on the case after it was created; the visit is part of the same task (decided 2026-12-07). A **second** broken promise on the case within **60 days** also escalates to the L2 manager with the next action "review the case" (reallocate, restructure referral, or legal per lender policy). Partially kept: the agent's task is to follow up on the rest; no escalation. The agent's 1-day task not done → escalates to L2. If the case has no agent when a promise breaks, there is nobody to give the task to: the L2 manager gets an escalation at once, with the next action "assign an agent or call the borrower" and the cause `TASK_OVERDUE` (decided 2026-12-16). All numbers a starting point, not sourced.
 6. **R11-BR6 Escalation ageing.** An escalation not actioned by L2 within **3 days** moves to the L1 manager (a starting point, not sourced). Each escalation carries its reason, next action, owner and due time.
 7. **R11-BR7 Disputes pause contact.** While a dispute is open, nudges stop ([[Compliance Rules Register#CR-07 Grievance mechanism|CR-07]], [[Assumptions#AS5 Promise-to-pay routing|AS5]]); calls and visits stay allowed with a "Dispute open" banner, except for `AGENT_CONDUCT`, where the case's agent may not contact the borrower until it is resolved. The case is `DISPUTED` ([[R21 Shared Case Record|R21]]-BR2).
 8. **R11-BR8 Dispute types and owners** (owner is a per-lender setting, [[Assumptions#AS5 Promise-to-pay routing|AS5]]):
@@ -63,7 +63,7 @@ _The statuses this function owns and what moves a record between them. Write "No
 Proposed (see the banner in §3).
 
 - Promise: `CREATED → KEPT | PARTIALLY_KEPT | BROKEN | CANCELLED` (R11-BR1 to R11-BR3). `KEPT` can come before the deadline; the others only at it, except `CANCELLED`.
-- Escalation: `OPEN → ACTIONED → CLOSED`; `OPEN` past its due time moves up one level (R11-BR6). The owner closes an `ACTIONED` escalation once the case has left the state that raised it; the system closes any escalation whose case becomes `PAID` or `CLOSED` (decided 2026-12-07).
+- Escalation: `OPEN → ACTIONED → CLOSED`; `OPEN` past its due time moves up one level (R11-BR6). The owner closes an `ACTIONED` escalation once the case has left the state that raised it. The server checks this where it can, see [[State Machines#Escalation (E20)]] (decided 2026-12-16). The system closes any escalation whose case becomes `PAID` or `CLOSED` (decided 2026-12-07).
 - Dispute hold: a resolved dispute clears `legal_hold` unless another dispute on the case is still open; paused retention clocks then resume (decided 2026-12-07).
 - Dispute: `OPEN → RESOLVED_FOR_BORROWER | RESOLVED_FOR_LENDER` (R11-BR8).
 
@@ -157,6 +157,10 @@ _Anything unanswered. Tick when answered and move the answer into the section ab
   - **Decided 2026-12-05:** accepted as proposed: R11-BR5, R11-BR6.
 - [x] Which dispute types exist, and who owns each?
   - **Decided 2026-12-05:** accepted as proposed: R11-BR7, R11-BR8.
+- [x] Who follows up a broken promise when the case has no agent?
+  - **Decided 2026-12-16:** the L2 manager: R11-BR5.
+- [x] Who follows up on the rest of a partly kept promise when the case has no agent?
+  - **Moved 2026-12-16:** to [[Open Questions]] `OQ-26`. Until the owner answers, R11-BR5 applies as it is: no escalation.
 
 Vault-wide questions live in [[Open Questions]].
 

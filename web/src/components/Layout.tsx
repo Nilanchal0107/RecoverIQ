@@ -3,6 +3,7 @@ import { Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import {
   Bell,
   ClipboardList,
+  Siren,
   FileBarChart,
   Building2,
   IndianRupee,
@@ -100,6 +101,12 @@ export default function Layout() {
             <NavLink to="/visits">
               <MapPin size={16} />
               Visit review
+            </NavLink>
+          )}
+          {can('O14') && (
+            <NavLink to="/escalations">
+              <Siren size={16} />
+              Escalations and disputes
             </NavLink>
           )}
           <NavLink to="/field">

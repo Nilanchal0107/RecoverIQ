@@ -1,7 +1,7 @@
 """Authoritative Case State Machine and payment/dispute/escalation transitions (R21-BR1 to BR10, R18-BR3, State Machines §1)."""
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
 from uuid import UUID
 
 import psycopg
@@ -65,21 +65,6 @@ def _unrouted_track_updates(now: datetime) -> dict:
     }
 
 
-def _close_open_escalations(conn, *, lender_id: UUID, case_id: UUID) -> None:
-    conn.execute(
-        "UPDATE escalation SET state = 'CLOSED' WHERE case_id = %s AND lender_id = %s AND state IN ('OPEN', 'ACTIONED')",
-        (case_id, lender_id),
-    )
-
-
-def _settle_open_promises(conn, *, lender_id: UUID, case_id: UUID, state: str, judged_at: datetime) -> None:
-    """Close any open promise in the same transaction when a case moves to PAID or CLOSED (R10-BR1, R11-BR3, C9)."""
-    conn.execute(
-        "UPDATE promise_to_pay SET state = %s, judged_at = %s WHERE case_id = %s AND lender_id = %s AND state = 'CREATED'",
-        (state, judged_at, case_id, lender_id),
-    )
-
-
 def _ensure_cure_unblocked(conn, *, lender_id: UUID, case_id: UUID) -> None:
     """Reject CURED_PER_LENDER_FILE if provisional cash or an open dispute holds the cure (R01-BR6, C11)."""
     held_cash = conn.execute(
@@ -99,7 +84,7 @@ def _ensure_cure_unblocked(conn, *, lender_id: UUID, case_id: UUID) -> None:
         )
 
 
-def _resolve_dispute_target(conn, *, lender_id: UUID, case: dict, dispute_id: UUID | None, actor_id: UUID) -> tuple[str | None, bool]:
+def dispute_target(conn, *, lender_id: UUID, case: dict, dispute_id: UUID | None, actor_id: UUID) -> tuple[str | None, bool]:
     """Validate dispute ownership and compute post-dispute target status (R21-BR2 C8, R11-BR8)."""
     if dispute_id is None:
         raise ApiError(422, "RULE_BLOCKED", "dispute_id is required to resolve a dispute.", rule_ids=["R21-BR2"])
@@ -125,6 +110,15 @@ def _resolve_dispute_target(conn, *, lender_id: UUID, case: dict, dispute_id: UU
     ).fetchone()
     target = "PTP" if open_promise else (case["status_before_dispute"] or "IN_PROGRESS")
     return target, False
+
+
+def check_editable(case: dict, expected_version: int) -> None:
+    """A user edit needs an open case and the version that the user saw (R21-BR5, API Contracts §1)."""
+    if case["status"] in TERMINAL_STATUSES:
+        raise ApiError(422, "STATUS_LOCKED", "Paid and closed cases cannot be changed by user actions.",
+                       rule_ids=["R21-BR5"])
+    if case["version"] != expected_version:
+        raise ApiError(409, "STALE_VERSION", "This case changed before your edit. Reload and try again.")
 
 
 def transition_case(
@@ -191,7 +185,7 @@ def transition_case(
         updates["status_before_dispute"] = case["status"]
         updates["legal_hold"] = True
     elif cause == "DISPUTE_RESOLVED":
-        resolved_target, still_held = _resolve_dispute_target(
+        resolved_target, still_held = dispute_target(
             conn, lender_id=lender_id, case=case, dispute_id=dispute_id, actor_id=actor_id,
         )
         if still_held:
@@ -213,8 +207,6 @@ def transition_case(
             "default_flag": False,
             **_unrouted_track_updates(now),
         })
-        _close_open_escalations(conn, lender_id=lender_id, case_id=case_id)
-        _settle_open_promises(conn, lender_id=lender_id, case_id=case_id, state="KEPT", judged_at=now)
     elif cause in ("CURED_PER_LENDER_FILE", "SETTLED", "WRITTEN_OFF"):
         if cause == "CURED_PER_LENDER_FILE":
             _ensure_cure_unblocked(conn, lender_id=lender_id, case_id=case_id)
@@ -226,8 +218,6 @@ def transition_case(
             "default_flag": False,
             **_unrouted_track_updates(now),
         })
-        _close_open_escalations(conn, lender_id=lender_id, case_id=case_id)
-        _settle_open_promises(conn, lender_id=lender_id, case_id=case_id, state="CANCELLED", judged_at=now)
     elif cause == "REIMPORT_OVERDUE":
         updates.update({
             "close_reason": None,
@@ -260,8 +250,13 @@ def transition_case(
             " AND kind = 'NUDGE' AND status IN ('SCHEDULED', 'DEFERRED')",
             (case_id, lender_id),
         )
-        from . import allocation_service  # local: allocation_service imports the message modules
+        # local: these modules import this one, or import the message modules
+        from . import allocation_service, escalations_service, promises_service
 
+        # PAID keeps the open promise, CLOSED cancels it, and both close the escalations (R10-BR1, R11-BR3, R11 §4, C9).
+        promises_service.settle(
+            conn, case=updated, state="KEPT" if updated["status"] == "PAID" else "CANCELLED", now=now)
+        escalations_service.close_for_case(conn, lender_id=lender_id, case_id=case_id)
         allocation_service.end_for_case(
             conn, lender_id=lender_id, case_id=case_id, reason=updated["status"], now=now,
             actor_id=actor_id, actor_role=actor_role,
@@ -559,7 +554,7 @@ def apply_confirmed_payment(
         },
         org_unit_id=case["branch_id"],
     )
-    return _emit_and_score_payment(
+    result = _emit_and_score_payment(
         conn,
         lender_id=lender_id,
         case_id=case_id,
@@ -570,6 +565,12 @@ def apply_confirmed_payment(
         source=source,
         partial=new_overdue > 0,
     )
+    if new_overdue > 0:
+        from . import promises_service  # local: promises_service imports this module
+
+        promises_service.check_kept(conn, lender_id=lender_id, case_id=case_id)
+        result["case"] = conn.execute("SELECT * FROM collection_case WHERE id = %s", (case_id,)).fetchone()
+    return result
 
 
 def manager_for(conn, *, lender_id: UUID, branch_id: UUID | None, level: str) -> tuple[UUID | None, str]:
@@ -600,39 +601,11 @@ def manager_for(conn, *, lender_id: UUID, branch_id: UUID | None, level: str) ->
 
 def open_cure_held_escalation(conn, *, case: dict) -> dict:
     """Create or reuse an open CURE_HELD escalation for branch L2, falling back to regional/lender L1 (R01-BR6, R17-BR3)."""
-    lender_id = case["lender_id"]
-    existing = conn.execute(
-        "SELECT * FROM escalation WHERE case_id = %s AND lender_id = %s AND cause = 'CURE_HELD' AND state IN ('OPEN', 'ACTIONED') LIMIT 1",
-        (case["id"], lender_id),
-    ).fetchone()
-    if existing is not None:
-        return existing
-    owner, level = manager_for(conn, lender_id=lender_id, branch_id=case["branch_id"], level="L2")
-    if owner is None:
+    from . import escalations_service  # local: escalations_service imports this module
+
+    escalation = escalations_service.open_escalation(
+        conn, case=case, cause="CURE_HELD", source_entity="collection_case", source_id=case["id"],
+        next_action="Review cured lender row against pending cash or open dispute", reuse=("OPEN", "ACTIONED"))
+    if escalation is None:
         raise ApiError(422, "RULE_BLOCKED", "No active L2 or L1 manager available to own CURE_HELD escalation.", rule_ids=["R01-BR6"])
-    now = classification.effective_now(conn, case["lender_id"])
-    escalation = conn.execute(
-        """
-        INSERT INTO escalation (lender_id, case_id, cause, source_entity, source_id, owner_user_id, level, next_action, due_at, state)
-        VALUES (%s, %s, 'CURE_HELD', 'collection_case', %s, %s, %s, 'Review cured lender row against pending cash or open dispute', %s, 'OPEN')
-        RETURNING *
-        """,
-        (case["lender_id"], case["id"], case["id"], owner, level, now + timedelta(days=3)),
-    ).fetchone()
-    audit.record(
-        conn,
-        lender_id=case["lender_id"],
-        actor_id=SYSTEM_ACTOR_ID,
-        actor_role="SYSTEM",
-        action="ESCALATION_OPENED",
-        entity="escalation",
-        entity_id=escalation["id"],
-        payload={
-            "case_id": case["id"],
-            "cause": "CURE_HELD",
-            "level": level,
-            "owner_user_id": owner,
-        },
-        org_unit_id=case["branch_id"],
-    )
     return escalation

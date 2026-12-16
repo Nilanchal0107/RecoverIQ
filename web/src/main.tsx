@@ -21,6 +21,7 @@ import Settings from './pages/Settings'
 import DemoInbox from './pages/DemoInbox'
 import Payments from './pages/Payments'
 import Visits from './pages/Visits'
+import FollowUps from './pages/FollowUps'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
@@ -34,6 +35,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="allocation" element={<Allocation />} />
           <Route path="payments" element={<Payments />} />
           <Route path="visits" element={<Visits />} />
+          <Route path="escalations" element={<FollowUps />} />
           <Route path="field" element={<Field />} />
           <Route path="compliance" element={<Compliance />} />
           <Route path="agents" element={<Agents />} />

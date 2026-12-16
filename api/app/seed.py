@@ -16,11 +16,14 @@ from .core.security import hasher
 from .domain import (
     agencies_service,
     allocation_service,
+    classification,
     demo_service,
+    disputes_service,
     messages_service,
     payments_service,
     pii,
     pincodes_service,
+    promises_service,
     sync_service,
 )
 from .domain.auth import principal_of
@@ -160,9 +163,9 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
               team: dict | None = None, files_dir: str | Path | None = None) -> dict:
     """Fill the lender `a` (from seed_lender) with the demo data, through the import path (R01-BR9, R23-AC4).
 
-    Done here: Spec §5 steps 2, 3 and 5 for SC-01 – SC-06, SC-10, SC-13, SC-14, and SC-17. SC-21 is the empty second lender.
-    Not yet: the 90-day history (step 4) and SC-07 – SC-09, SC-11, SC-12, SC-15, SC-16, SC-18 – SC-20, which need commands
-    that later tickets build. `team` holds the local phone and email of the scripted borrowers (never committed)."""
+    Done here: Spec §5 steps 2, 3 and 5 for SC-01 – SC-08, SC-10, SC-13 – SC-15, and SC-17. SC-21 is the empty second lender.
+    Not yet: the 90-day history (step 4) and SC-09, SC-11, SC-12, SC-16, SC-18 – SC-20, which need commands that later
+    tickets build. `team` holds the local phone and email of the scripted borrowers (never committed)."""
     lender_id = a["lender"]
     _refuse_real_data(conn, lender_id)
     as_of = as_of or date.today()
@@ -228,6 +231,9 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
         sc("SYN-DEMO-0002", "SC-04", "Alpha", dpd=45, bounces=1, missed=2, phone="+919800010002", lang="en"),
         sc("SYN-DEMO-0003", "SC-05", "Alpha", dpd=100, bounces=3, missed=3, phone="+919800010003", lang="hi"),
         sc("SYN-DEMO-0004", "SC-06", "Alpha", dpd=25, bounces=0, missed=1, phone=team["phone"], lang="en", email=team["email"]),
+        sc("SYN-DEMO-0005", "SC-07", "Alpha", dpd=100, bounces=3, missed=3, phone="+919800010005", lang="en"),
+        sc("SYN-DEMO-0006", "SC-08", "Alpha", dpd=100, bounces=3, missed=3, phone="+919800010006", lang="en"),
+        sc("SYN-DEMO-0015", "SC-15", "Alpha", dpd=45, bounces=1, missed=2, phone="+919800010015", lang="en"),
         sc("SYN-DEMO-0008", "SC-10", "Delta", dpd=100, bounces=3, missed=3, phone="+919800010008", lang="en"),
         # SC-17: case carrying three flagged visits (FAR, MOCK_LOCATION, CLOCK_MISMATCH) for W09 review (R06-BR9).
         sc("SYN-DEMO-0017", "SC-17", "Alpha", dpd=95, bounces=2, missed=3, phone="+919800010017", lang="en"),
@@ -238,13 +244,37 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
     ]
     _import(conn, imp, "seed-scripted.csv", script, as_of)
 
-    # Allocate SC-05, SC-10 and SC-17 ten days back, so their `visitable_from` has already passed (CR-03). 11:00 India time
+    # Allocate SC-05, SC-07, SC-10 and SC-17 ten days back, so their `visitable_from` has already passed (CR-03). 11:00 India time
     # is inside the contact window (CR-07). The clock is cleared at the end.
-    day11 = datetime.combine(as_of - timedelta(days=10), time(11, 0), tzinfo=IST)
-    demo_service.set_simulated_time(conn, imp, day11)
+    ag01 = principal_of(conn, conn.execute("SELECT * FROM app_user WHERE id = %s", (out["agents"]["AG-01"],)).fetchone())
+    l2_alpha = _who(conn, a, "l2.alpha")
+
+    def promise(account: str, due: date) -> uuid.UUID:
+        case = _case_of(conn, lender_id, account)
+        return promises_service.create(conn, l2_alpha, case_id=case["id"], version=case["version"],
+                                       amount=case["overdue_amount"], due_date=due, borrower_words=None)["id"]
+
     try:
+        # SC-08: a promise that broke 20 days ago. The agent called one hour later, so its task is done (R11-BR5).
+        demo_service.set_simulated_time(conn, imp, datetime.combine(as_of - timedelta(days=22), time(11, 0), tzinfo=IST))
+        sc08 = _case_of(conn, lender_id, "SYN-DEMO-0006")
+        allocation_service.reassign(conn, l1["North"], case_id=sc08["id"], version=sc08["version"],
+                                    agent_id=out["agents"]["AG-01"], reason="Seeded scripted case", notice_channel="SMS")
+        broken = promise("SYN-DEMO-0006", as_of - timedelta(days=22))
+        judged = datetime.combine(as_of - timedelta(days=20), time(11, 0), tzinfo=IST)
+        demo_service.set_simulated_time(conn, imp, judged)
+        promises_service.judge(conn, lender_id, broken)
+        called = judged + timedelta(hours=1)
+        demo_service.set_simulated_time(conn, imp, called)
+        sync_service._apply_outcome(conn, ag01, _case_of(conn, lender_id, "SYN-DEMO-0006"), {
+            "client_uuid": uuid.uuid4(), "device_time": called, "gps_time": None,
+            "payload": {"contact_attempt_id": str(uuid.uuid4()), "who_reached": "BORROWER", "result": "REFUSED"}})
+
+        day11 = datetime.combine(as_of - timedelta(days=10), time(11, 0), tzinfo=IST)
+        demo_service.set_simulated_time(conn, imp, day11)
         for account, agent, branch in (
             ("SYN-DEMO-0003", "AG-01", "Alpha"),
+            ("SYN-DEMO-0005", "AG-01", "Alpha"),
             ("SYN-DEMO-0008", "AG-09", "Delta"),
             ("SYN-DEMO-0017", "AG-01", "Alpha"),
         ):
@@ -259,7 +289,6 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
 
         # SC-17: three flagged visits five days back (FAR, MOCK_LOCATION, CLOCK_MISMATCH) for W09 review queue.
         sc17 = _case_of(conn, lender_id, "SYN-DEMO-0017")
-        ag01_principal = principal_of(conn, conn.execute("SELECT * FROM app_user WHERE id = %s", (out["agents"]["AG-01"],)).fetchone())
         pin_coord = conn.execute(
             "SELECT ST_Y(centroid::geometry) AS lat, ST_X(centroid::geometry) AS lng FROM pincode WHERE pincode = %s",
             (owned["Alpha"][0][0],),
@@ -290,9 +319,18 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
                     "mocked": mocked,
                 },
             }
-            sync_service._apply_visit_checkin(conn, ag01_principal, sc17_fresh, row)
+            sync_service._apply_visit_checkin(conn, ag01, sc17_fresh, row)
     finally:
         demo_service.set_simulated_time(conn, imp, None)
+
+    # SC-07 and SC-08: an open promise, due on the day after the seed. Demo step 6 moves the clock and breaks them (R11-AC2).
+    tomorrow = classification.effective_today(conn, lender_id) + timedelta(days=1)
+    for account in ("SYN-DEMO-0005", "SYN-DEMO-0006"):
+        promise(account, tomorrow)
+    # SC-15: an open dispute, so the reminders stop (R11-BR7).
+    sc15 = _case_of(conn, lender_id, "SYN-DEMO-0015")
+    disputes_service.create(conn, l2_alpha, case_id=sc15["id"], version=sc15["version"], kind="AMOUNT_WRONG",
+                            note="The borrower says the penal charge is wrong (synthetic)")
 
     # SC-06: an active link. It is valid for 7 days of real time, so make the golden dump again after that (R09-BR2).
     payments_service.create_link(

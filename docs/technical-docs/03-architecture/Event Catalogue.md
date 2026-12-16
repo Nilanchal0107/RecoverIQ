@@ -3,7 +3,7 @@ type: technical-doc
 doc: 11
 status: locked
 owner: AI
-updated: 2026-12-07
+updated: 2026-12-16
 tags: [technical]
 ---
 
@@ -172,7 +172,7 @@ The **Req** column gives the requirement IDs. Consumers marked **SSE** push to o
 | Payment poller | every 5 min | `payment.confirmed` (source `POLL`) | R10-BR4 |
 | Promise breach job | every hour | `promise.*` | R11-BR4 |
 | Escalation ageing | hourly | `escalation.moved_up` | R11-BR6 |
-| Dispute ageing | daily | `dispute.moved_up` | R11-BR8 |
+| Dispute ageing | hourly | `dispute.moved_up` | R11-BR8 |
 | Deposit deadline | hourly | `deposit.overdue` | R10-BR5 |
 | Nudge send loop | every minute | `contact.*` | R8-BR3, BR4 |
 | DPD ageing and rescore | nightly | `case.asset_tag_changed`, `score.calculated` | R2-BR6, R18 |

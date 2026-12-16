@@ -1,6 +1,6 @@
 ---
 type: register
-updated: 2026-12-09
+updated: 2026-12-16
 tags: [register, questions]
 ---
 
@@ -64,5 +64,6 @@ Facts the frozen research marked as unverified.
 | OQ-22 | Where is the data.gov.in pin-code directory file (Build Plan `T-03`), and which columns does it have? The loader in TK-12 expects `pincode`, `district`, `statename` (or `state`), `latitude` and `longitude` and skips rows without coordinates; the repository holds no copy | [[Seed Data Spec#5. Generation and reset]] · [[Integration - Maps and Distance]] | open | Raised in TK-12: `python -m app.seed` reads the file named in `PINCODE_DIRECTORY_CSV`. Tests use a tiny synthetic directory. Owner to confirm the columns after `T-03` |
 | OQ-23 | Which seeded agent is reserved for judges (synthetic phone, OTP in the demo inbox)? Seed Data Spec §5 names the role but no agent key | [[Seed Data Spec#Demo accounts for judges]] · [[R17 Role Permissions\|R17]] | open | Raised in TK-12: no agent is reserved yet, and the agents carry synthetic phones. Owner to name one of AG-01 – AG-10 or add an AG-11 |
 | OQ-25 | Who decides that a case leaving scope stays read-only? API Contracts `O28` has the server send `read_only_case_ids` "while the phone has unresolved outbox rows", but only the phone knows its unsent rows | [[API Contracts]] · [[Offline Sync Spec]] · [[R07 Offline Capability\|R7]]-BR3 · [[R04 Allocation\|R4]]-BR13 | open | Raised in TK-14: the server sends the case in `cases.deleted`; the phone keeps it read-only while it holds unsent rows for it, then drops it. `read_only_case_ids` is not sent. Owner to confirm, or say how the server should learn of unsent rows |
+| OQ-26 | Who follows up on the rest of a partly kept promise when the case has no agent? R11-BR5 says "no escalation" for a partly kept promise, and there is no agent to give the task to | [[R11 Promise-to-Pay and Escalation\|R11]]-BR5 · [[State Machines#Agent task (proposed entity, gap G9)]] | open | Raised in TK-20: the case stays in the queue with no task. A broken promise on such a case goes to L2 ([[Decision Log]] 2026-12-16). Owner to decide if a partly kept promise does the same |
 
 New research questions take the next free `OQ-` number.

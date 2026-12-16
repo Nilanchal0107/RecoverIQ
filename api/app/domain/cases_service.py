@@ -412,7 +412,8 @@ def _build_timeline(conn, *, lender_id: UUID, case: dict) -> list[dict]:
                 "id": str(ptp["id"]),
                 "at": at,
                 "actor": ptp["created_by_name"] or "System",
-                "summary": f"Promise {_format_inr_label(ptp['amount'])} due {ptp['due_date']} · {ptp['state']}",
+                "summary": f"Promise {_format_inr_label(ptp['amount'])} due {ptp['due_date']} · {ptp['state']}"
+                + (" (replaced)" if ptp["replaced_by_id"] else ""),
                 "rule_ids": None,
                 "flags": None,
             }
@@ -584,6 +585,12 @@ def get_case_detail(conn, p: Principal, *, case_id: UUID, language: str = "en") 
         (case_id, lender_id),
     ).fetchall()
 
+    allocation = conn.execute(
+        "SELECT al.id, al.agent_id, u.name AS agent_name FROM allocation al JOIN app_user u ON u.id = al.agent_id "
+        "WHERE al.case_id = %s AND al.lender_id = %s AND al.state = 'ACTIVE'",
+        (case_id, lender_id),
+    ).fetchone()
+
     payment_link = conn.execute(
         "SELECT id, amount, short_url, purpose, status, expire_by FROM payment_link "
         "WHERE case_id = %s AND lender_id = %s AND status = 'CREATED'",
@@ -652,7 +659,7 @@ def get_case_detail(conn, p: Principal, *, case_id: UUID, language: str = "en") 
             if score_row
             else None
         ),
-        "allocation": None,
+        "allocation": allocation,
         "open_promise": (
             {
                 "id": open_promise["id"],

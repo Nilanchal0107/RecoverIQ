@@ -161,7 +161,7 @@ One body for every error status, `Content-Type: application/json`.
 | `O58` | `GET /notes/{id}/transcript-versions` | L2, L1, E | — | `200 [{ version, text, source, model_version, edited_by, created_at }]` | `404` | W04 | R20-BR7 |
 | `O59` | `POST /notes/{id}/transcript-versions` | A (own note) | `{ text }` | `201` the new version | `403 CORRECTION_WINDOW_CLOSED` | M07 | R20-BR7; online only (§7 Q6) |
 | `O52` | `POST /cases/{id}/promises` | L2; not L1 `(p)` | `{ version, amount, due_date, borrower_words? }` | `201 Promise`; an open promise becomes `CANCELLED` ("replaced") | `409`, `422 OUT_OF_RANGE` (`R11-BR1`), `422 STATUS_LOCKED` | W04 | R11-BR1, R21-BR2 |
-| `O53` | `POST /promises/{id}/cancel` | L2 | `{ version, reason }` | `200 Promise` | `409` | W04 | R21-BR2 (`T8`) |
+| `O53` | `POST /promises/{id}/cancel` | L2 | `{ version, reason }` | `200 Promise` | `409`, `422 STATUS_LOCKED` | W04 | R21-BR2 (`T8`) |
 | `O54` | `POST /cases/{id}/disputes` | L2 | `{ version, type, note? }`; `note` required for `OTHER` | `201 Dispute`; owner set from `dispute_owners` | `409`, `422 STATUS_LOCKED` | W04 | R11-BR7, BR8 |
 | `O69` | `GET /visits` | L2 | `review_state` (default `FLAGGED`), `agent_id`, `from`, `to`; paged | `200` page of `Visit` with `distance_m`, `flags`, `accuracy_band`, `fix_source`, `gps_time`, `received_at` | — | W09 | R6-BR9 |
 | `O70` | `POST /visits/{id}/review` | L2 | `{ result: ACCEPTED \| QUERIED, note }` | `200 Visit` | `409 ALREADY_DONE` | W09 | R6-BR9 |
@@ -204,7 +204,7 @@ No endpoint marks a case paid. A payment reaches `CONFIRMED` only through `O32`,
 |---|---|---|---|---|---|---|---|
 | `O14` | `GET /escalations` | L2, L1 | `state`, `owner=me`, `cause`; paged, overdue first | `200` page of `Escalation` | — | W07 | R11-BR5, BR6 |
 | `O15` | `POST /escalations/{id}/actions` | owner (L2, L1) | `{ next_action }` | `200` (`ACTIONED`) | `403 NOT_OWNER`, `409` | W07 | R11-BR6 |
-| `O72` | `POST /escalations/{id}/close` | owner | `{ note? }` | `200` (`CLOSED`) | `403 NOT_OWNER`, `409` | W07 | [[State Machines#6. Open questions]] Q6 |
+| `O72` | `POST /escalations/{id}/close` | owner | `{ note? }` | `200` (`CLOSED`) | `403 NOT_OWNER`, `409`, `422 RULE_BLOCKED` (no next action yet, or the cause remains: [[State Machines#Escalation (E20)]]) | W07 | [[State Machines#6. Open questions]] Q6 |
 | `O71` | `GET /disputes` | L2, L1 | `state`, `owner=me`, `type`; paged | `200` page of `Dispute` | — | W07 | R11-BR8 |
 | `O16` | `POST /disputes/{id}/resolve` | owner (L2, L1) | `{ outcome: RESOLVED_FOR_BORROWER \| RESOLVED_FOR_LENDER, resolution_note }` | `200 Dispute`; the case returns to its earlier status | `403 NOT_OWNER`, `409 ALREADY_DONE` | W07 | R11-BR8 (`C8`) |
 

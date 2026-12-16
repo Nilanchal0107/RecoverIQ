@@ -1,7 +1,9 @@
 import { FormEvent, Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useOutletContext, useParams } from 'react-router-dom'
-import { Eye, EyeOff, Link2, Radio, Send, ShieldAlert, ShieldX, XCircle } from 'lucide-react'
+import { CalendarCheck, Eye, EyeOff, Link2, MessageCircleWarning, Radio, Send, ShieldAlert, ShieldX, XCircle } from 'lucide-react'
 import {
+  CAUSE_LABEL,
+  DISPUTE_LABEL,
   clearCaseTrackOverride,
   closeCase,
   getCaseDetail,
@@ -11,10 +13,13 @@ import {
   unmaskCaseField,
   type CaseDetail as CaseDetailType,
   type CaseStatus,
+  type DisputeType,
+  type EscalationCause,
   type Me,
   type ScoreLanguage,
   type UnmaskField,
 } from '../api'
+import { CancelPromiseModal, DisputeModal, PromiseModal } from '../components/cases/FollowUpModals'
 import {
   CloseCaseModal,
   PaymentLinkModal,
@@ -51,6 +56,7 @@ export default function CaseDetail() {
   const [unmaskBusy, setUnmaskBusy] = useState(false)
 
   const [linkModal, setLinkModal] = useState(false)
+  const [followUpModal, setFollowUpModal] = useState<'PROMISE' | 'CANCEL' | 'DISPUTE' | null>(null)
   const [closeModal, setCloseModal] = useState(false)
   const [closeReasonCode, setCloseReasonCode] = useState<'SETTLED' | 'WRITTEN_OFF'>('SETTLED')
   const [closeNote, setCloseNote] = useState('')
@@ -247,6 +253,9 @@ export default function CaseDetail() {
   const canUnmask = !!me?.permissions.includes('O9')
   const isOpen = detail.status !== 'PAID' && detail.status !== 'CLOSED'
   const canMakeLink = !!me?.permissions.includes('O7') && isOpen
+  const canPromise = !!me?.permissions.includes('O52') && isOpen
+  const canDispute = !!me?.permissions.includes('O54') && isOpen
+  const canCancelPromise = !!me?.permissions.includes('O53') && isOpen && !!detail.open_promise
   const canClose = !!me?.permissions.includes('O51') && isOpen
   const canOverrideTrack = !!me?.permissions.includes('O5') && isOpen
   const canClearTrack = !!me?.permissions.includes('O50') && isOpen && !!detail.track_pinned_until
@@ -311,6 +320,18 @@ export default function CaseDetail() {
               Payment link…
             </button>
           )}
+          {canPromise && (
+            <button className="btn" onClick={() => setFollowUpModal('PROMISE')}>
+              <CalendarCheck size={15} />
+              Record promise…
+            </button>
+          )}
+          {canDispute && (
+            <button className="btn" onClick={() => setFollowUpModal('DISPUTE')}>
+              <MessageCircleWarning size={15} />
+              Raise dispute…
+            </button>
+          )}
           {canClose && (
             <button
               className="btn"
@@ -336,6 +357,31 @@ export default function CaseDetail() {
         <div className={`callout ${nudge.ok ? 'ok' : 'bad'}`} role={nudge.ok ? 'status' : 'alert'} style={{ marginBottom: 16 }}>
           {!nudge.ok && <ShieldX size={17} style={{ flex: 'none' }} />}
           <div>{nudge.text}</div>
+        </div>
+      )}
+
+      {isOpen && detail.open_disputes.length > 0 && (
+        <div className="callout" role="status" style={{ marginBottom: 16 }}>
+          <ShieldAlert size={17} style={{ flex: 'none' }} />
+          <div>
+            <b>Dispute open:</b> {detail.open_disputes.map((d) => DISPUTE_LABEL[d.type as DisputeType]).join(', ')}.
+            Reminders are stopped (CR-07).
+            {detail.open_disputes.some((d) => d.type === 'AGENT_CONDUCT') &&
+              ' The agent of this case may not contact the borrower.'}
+          </div>
+        </div>
+      )}
+
+      {detail.open_escalations.length > 0 && (
+        <div className="callout" role="status" style={{ marginBottom: 16 }}>
+          <ShieldAlert size={17} style={{ flex: 'none' }} />
+          <div>
+            {detail.open_escalations.map((x) => (
+              <div key={x.id}>
+                <b>Escalated to {x.level}:</b> {CAUSE_LABEL[x.cause as EscalationCause]}. {x.next_action}
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
@@ -464,6 +510,13 @@ export default function CaseDetail() {
                 {detail.open_promise
                   ? `${formatInrFromPaise(detail.open_promise.amount)} due ${detail.open_promise.due_date}`
                   : 'None'}
+                {canCancelPromise && (
+                  <div style={{ marginTop: 4 }}>
+                    <button type="button" className="btn sm" onClick={() => setFollowUpModal('CANCEL')}>
+                      Cancel promise…
+                    </button>
+                  </div>
+                )}
               </dd>
               <dt>Open disputes</dt>
               <dd className="num">{detail.open_disputes.length}</dd>
@@ -656,6 +709,34 @@ export default function CaseDetail() {
           active={detail.payment_link}
           onCreated={() => void load(true)}
           onClose={() => setLinkModal(false)}
+        />
+      )}
+
+      {followUpModal === 'PROMISE' && (
+        <PromiseModal
+          caseId={detail.id}
+          version={detail.version}
+          overdue={detail.overdue_amount}
+          replaces={!!detail.open_promise}
+          now={me?.lender?.simulated_now ? Date.parse(me.lender.simulated_now) : Date.now()}
+          onDone={() => void load(true)}
+          onClose={() => setFollowUpModal(null)}
+        />
+      )}
+      {followUpModal === 'CANCEL' && detail.open_promise && (
+        <CancelPromiseModal
+          promiseId={detail.open_promise.id}
+          version={detail.version}
+          onDone={() => void load(true)}
+          onClose={() => setFollowUpModal(null)}
+        />
+      )}
+      {followUpModal === 'DISPUTE' && (
+        <DisputeModal
+          caseId={detail.id}
+          version={detail.version}
+          onDone={() => void load(true)}
+          onClose={() => setFollowUpModal(null)}
         />
       )}
 
