@@ -7,7 +7,7 @@ import { openDb, wipeDb } from "./db";
 
 // Offline sync: outbox push, then cursor pull (Offline Sync Spec §2, §3; R07-BR5 to R07-BR9, R21-BR8).
 
-export const SCHEMA_VERSION = 2;  // the server's sync_service.SCHEMA_VERSION
+export const SCHEMA_VERSION = 3;  // the server's sync_service.SCHEMA_VERSION
 const BATCH = 50;  // R07-BR5
 export const BACKOFF_MS = [5_000, 30_000, 120_000, 300_000];  // 5 s, 30 s, 2 min, then every 5 min (R07-BR5)
 const PULL_EVERY_MS = 60_000;  // R21-BR8
@@ -27,7 +27,9 @@ type OutboxRow = {
 };
 type PushResult = { client_uuid: string; result: string; reason?: string };
 type Changes = Record<string, { updated: { id: string; case_id?: string; state?: string }[]; deleted: string[] }>;
-type PullResponse = { changes: Changes; timestamp: string; effective_now?: string; demo_mode?: boolean };
+type PullResponse = {
+  changes: Changes; timestamp: string; effective_now?: string; demo_mode?: boolean; far_visit_km?: number;
+};
 export type TokenSource = { current: () => string; refresh: () => Promise<string> };
 export type SyncCounts = { pending: number; sent: number; failed: number };
 export type FailedRow = { client_uuid: string; action_type: string; case_id: string; reason: string | null };
@@ -40,17 +42,32 @@ export function backoffMs(failures: number): number {
 }
 
 /** Record an action offline: its local record and its outbox row in one transaction (R07-BR5). */
-export async function enqueue(action: ActionType, caseId: string, payload: object, gpsTime: string | null = null) {
+export async function enqueue(
+  action: ActionType,
+  caseId: string,
+  payload: object,
+  gpsTime: string | null = null,
+  uptimeMs: number | null = null,
+  clientUuid?: string,
+  recordExtras: Record<string, unknown> = {},
+  deviceTimeOverride?: string,
+) {
   const db = await openDb();
-  const id = Crypto.randomUUID();
-  const now = new Date().toISOString();
+  const id = clientUuid ?? Crypto.randomUUID();
+  const now = deviceTimeOverride ?? new Date().toISOString();
   const extra: Record<string, unknown> =
     action === "PROMISE" ? { state: "CREATED" }
     : action === "DISPUTE" ? { state: "OPEN" }
     : action === "CALL_REMINDER" ? { state: "OPEN" }
     : action === "OUTCOME" ? { received_at: now }
+    : action === "VISIT_CHECKIN" ? { is_mine: true, gps_time: gpsTime, device_time: now, uptime_ms: uptimeMs, received_at: now }
     : {};
   await db.withTransactionAsync(async () => {
+    const existing = await db.getFirstAsync<{ client_uuid: string }>(
+      "SELECT client_uuid FROM outbox WHERE client_uuid = ?",
+      id,
+    );
+    if (existing) return;  // idempotent double-tap guard at local outbox level (R06-BR8)
     if (action === "PROMISE") {
       // One open promise per case: mark local CREATED promise with sentinel so rejection can restore it cleanly.
       const prevPromises = await db.getAllAsync<{ id: string; data: string }>(
@@ -80,15 +97,17 @@ export async function enqueue(action: ActionType, caseId: string, payload: objec
       }
     }
     await db.runAsync(
-      "INSERT INTO records (tbl, id, case_id, data) VALUES (?, ?, ?, ?)",
-      LOCAL_TABLE[action], id, caseId, JSON.stringify({ id, case_id: caseId, ...payload, ...extra, created_at: now }),
+      "INSERT OR IGNORE INTO records (tbl, id, case_id, data) VALUES (?, ?, ?, ?)",
+      LOCAL_TABLE[action],
+      id,
+      caseId,
+      JSON.stringify({ id, case_id: caseId, ...payload, ...extra, ...recordExtras, created_at: now }),
     );
-    // shortcut: uptime_ms stays null until a native uptime (SystemClock.elapsedRealtime) lands with the clock check (TK-17).
     await db.runAsync(
-      "INSERT INTO outbox (client_uuid, action_type, case_id, payload, device_time, gps_time) VALUES (?, ?, ?, ?, ?, ?)",
-      id, action, caseId, JSON.stringify(payload), now, gpsTime,
+      "INSERT OR IGNORE INTO outbox (client_uuid, action_type, case_id, payload, device_time, gps_time, uptime_ms) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      id, action, caseId, JSON.stringify(payload), now, gpsTime, uptimeMs,
     );
-    if (action === "OUTCOME" || action === "PROMISE" || action === "DISPUTE" || action === "CALL_REMINDER") {
+    if (action === "OUTCOME" || action === "PROMISE" || action === "DISPUTE" || action === "CALL_REMINDER" || action === "VISIT_CHECKIN") {
       const brokenMeta = await db.getFirstAsync<{ v: string }>("SELECT v FROM meta WHERE k = 'broken_since_sync'");
       if (brokenMeta) {
         const nextBroken = (JSON.parse(brokenMeta.v) as string[]).filter((cid) => cid !== caseId);
@@ -211,6 +230,9 @@ async function pull(tokens: TokenSource, full: boolean) {
     await db.runAsync("INSERT OR REPLACE INTO meta (k, v) VALUES ('broken_since_sync', ?)", JSON.stringify(Array.from(brokenSinceSync)));
     await db.runAsync("INSERT OR REPLACE INTO meta (k, v) VALUES ('time_offset_ms', ?)", String(offsetMs));
     await db.runAsync("INSERT OR REPLACE INTO meta (k, v) VALUES ('demo_mode', ?)", res.demo_mode ? "1" : "0");
+    if (typeof res.far_visit_km === "number") {
+      await db.runAsync("INSERT OR REPLACE INTO meta (k, v) VALUES ('far_visit_km', ?)", String(res.far_visit_km));
+    }
   });
 }
 

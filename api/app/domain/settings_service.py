@@ -1,5 +1,5 @@
-"""Versioned per-lender settings: unit costs and dispute owners (W19), channel switches (W10)
-(O93, O18; E40, R12-BR1, R11-BR8, R08-BR1)."""
+"""Versioned per-lender settings: unit costs, dispute owners, far-visit distance (W19), channel switches (W10)
+(O93, O18; E40, R12-BR1, R11-BR8, R08-BR1, R06-BR5)."""
 
 import json
 
@@ -14,6 +14,8 @@ DEFAULT_DISPUTE_OWNERS = {
 UNIT_COST_KEYS = ("sms", "email", "whatsapp", "call_per_minute", "visit")  # R12-BR1, in rupees
 # R08-BR1, CR-12: WhatsApp is off until an L1 switches it on.
 DEFAULT_CHANNEL_SWITCHES = {"sms": True, "email": True, "whatsapp": False}
+# R06-BR5, Business Rules Catalogue §6.1: default 5 km, allowed 1–50 km.
+DEFAULT_FAR_VISIT_KM = {"km": 5}
 CR12_WARNING = (
     "CR-12: WhatsApp's policy lists debt collection as prohibited. Only UTILITY reminders go, to borrowers "
     "who opted in."
@@ -36,6 +38,13 @@ def _validate(key: str, value: object) -> dict:
                 or any(type(v) is not bool for v in value.values())):
             raise _out_of_range("channel_switches needs sms, email and whatsapp, each true or false.", "R08-BR1")
         return dict(value)
+    if key == "far_visit_km":
+        if not isinstance(value, dict) or set(value) != {"km"}:
+            raise _out_of_range("far_visit_km needs exactly: km.", "R06-BR5")
+        km = value["km"]
+        if isinstance(km, bool) or not isinstance(km, int | float) or not 1 <= km <= 50:
+            raise _out_of_range("far_visit_km.km must be between 1 and 50 km.", "R06-BR5")
+        return {"km": km}
     if not isinstance(value, dict) or set(value) != set(DEFAULT_DISPUTE_OWNERS):
         raise _out_of_range(f"dispute_owners needs exactly: {', '.join(DEFAULT_DISPUTE_OWNERS)}.", "R11-BR8")
     if any(v not in ("L2", "L1") for v in value.values()):
@@ -51,6 +60,7 @@ def get_settings(conn, p: Principal) -> dict:
     out = {r["key"]: {"version": r["version"], "value": r["value"]} for r in rows}
     out.setdefault("dispute_owners", {"version": 0, "value": DEFAULT_DISPUTE_OWNERS})
     out.setdefault("channel_switches", {"version": 0, "value": DEFAULT_CHANNEL_SWITCHES})
+    out.setdefault("far_visit_km", {"version": 0, "value": DEFAULT_FAR_VISIT_KM})
     return out
 
 
@@ -92,3 +102,11 @@ def dispute_owners(conn, lender_id) -> dict:
         "SELECT value FROM lender_setting WHERE lender_id = %s AND key = 'dispute_owners' AND active", (lender_id,)
     ).fetchone()
     return row["value"] if row else DEFAULT_DISPUTE_OWNERS
+
+
+def far_visit_km(conn, lender_id) -> float:
+    """The lender's active far-visit threshold in km, default 5 km (R06-BR5)."""
+    row = conn.execute(
+        "SELECT value FROM lender_setting WHERE lender_id = %s AND key = 'far_visit_km' AND active", (lender_id,)
+    ).fetchone()
+    return float((row["value"] if row else DEFAULT_FAR_VISIT_KM)["km"])

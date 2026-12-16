@@ -72,6 +72,26 @@ const ACTION_MAP: Record<string, TranslationKey> = {
   CALL_REMINDER: "actCallReminder",
 };
 
+const ACCURACY_BAND_MAP: Record<string, TranslationKey> = {
+  GOOD: "accGood",
+  WEAK: "accWeak",
+  POOR: "accPoor",
+  NONE: "accNone",
+};
+
+const FIX_SOURCE_MAP: Record<string, TranslationKey> = {
+  FRESH: "checkInSourceFresh",
+  LAST_KNOWN: "checkInSourceLastKnown",
+  NONE: "checkInSourceNone",
+};
+
+const VISIT_FLAG_MAP: Record<string, TranslationKey> = {
+  FAR: "flagFar",
+  MOCK_LOCATION: "flagMock",
+  CLOCK_MISMATCH: "flagClockMismatch",
+  NO_FIX: "flagNoFix",
+};
+
 function mapOrRaw(map: Record<string, TranslationKey>, value: string | null | undefined, lang: Language): string {
   if (!value) return "";
   const key = map[value];
@@ -86,3 +106,6 @@ export const channelLabel = (ch: string | null | undefined, lang: Language): str
 export const templateLabel = (tpl: string | null | undefined, lang: Language): string => mapOrRaw(TEMPLATE_MAP, tpl, lang);
 export const taskKindLabel = (kind: string, lang: Language): string => mapOrRaw(TASK_MAP, kind, lang);
 export const actionLabel = (actionType: string, lang: Language): string => mapOrRaw(ACTION_MAP, actionType, lang);
+export const accuracyBandLabel = (band: string, lang: Language): string => mapOrRaw(ACCURACY_BAND_MAP, band, lang);
+export const fixSourceLabel = (src: string, lang: Language): string => mapOrRaw(FIX_SOURCE_MAP, src, lang);
+export const visitFlagLabel = (flag: string, lang: Language): string => mapOrRaw(VISIT_FLAG_MAP, flag, lang);
