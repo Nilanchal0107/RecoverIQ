@@ -17,6 +17,7 @@ from .domain import (
     allocation_service,
     demo_service,
     messages_service,
+    payments_service,
     pii,
     pincodes_service,
 )
@@ -157,8 +158,8 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
               team: dict | None = None, files_dir: str | Path | None = None) -> dict:
     """Fill the lender `a` (from seed_lender) with the demo data, through the import path (R01-BR9, R23-AC4).
 
-    Done here: Spec §5 steps 2, 3 and 5 for SC-01 – SC-05, SC-10, SC-13 and SC-14. SC-21 is the empty second lender.
-    Not yet: the 90-day history (step 4) and SC-06 – SC-09, SC-11, SC-12, SC-15 – SC-20, which need commands
+    Done here: Spec §5 steps 2, 3 and 5 for SC-01 – SC-06, SC-10, SC-13 and SC-14. SC-21 is the empty second lender.
+    Not yet: the 90-day history (step 4) and SC-07 – SC-09, SC-11, SC-12, SC-15 – SC-20, which need commands
     that later tickets build. `team` holds the local phone and email of the scripted borrowers (never committed)."""
     lender_id = a["lender"]
     _refuse_real_data(conn, lender_id)
@@ -224,6 +225,7 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
         sc("SYN-DEMO-0001", "SC-03", "Alpha", dpd=25, bounces=0, missed=1, phone=team["phone"], lang="en", email=team["email"]),
         sc("SYN-DEMO-0002", "SC-04", "Alpha", dpd=45, bounces=1, missed=2, phone="+919800010002", lang="en"),
         sc("SYN-DEMO-0003", "SC-05", "Alpha", dpd=100, bounces=3, missed=3, phone="+919800010003", lang="hi"),
+        sc("SYN-DEMO-0004", "SC-06", "Alpha", dpd=25, bounces=0, missed=1, phone=team["phone"], lang="en", email=team["email"]),
         sc("SYN-DEMO-0008", "SC-10", "Delta", dpd=100, bounces=3, missed=3, phone="+919800010008", lang="en"),
         *(sc(f"SYN-DEMO-0013-{k}", "SC-13", "Bravo", dpd=20, bounces=0, missed=1, phone="+919800010013", lang="en", email="sc13@example.test")
           for k in (1, 2, 3)),
@@ -248,6 +250,11 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
             messages_service.send_nudge(conn, l1["North"], case_id=first["id"], template_key="REMINDER", channel=channel)
     finally:
         demo_service.set_simulated_time(conn, imp, None)
+
+    # SC-06: an active link. It is valid for 7 days of real time, so make the golden dump again after that (R09-BR2).
+    payments_service.create_link(
+        conn, imp, case_id=_case_of(conn, lender_id, "SYN-DEMO-0004")["id"], amount=None, purpose="MANAGER"
+    )
 
     if files_dir:
         _write_demo_files(Path(files_dir), as_of, owned["Alpha"])

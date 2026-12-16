@@ -358,6 +358,44 @@ def _build_timeline(conn, *, lender_id: UUID, case: dict) -> list[dict]:
             }
         )
 
+    for link in conn.execute(
+        """
+        SELECT l.*, u.name AS created_by_name FROM payment_link l LEFT JOIN app_user u ON u.id = l.created_by
+        WHERE l.case_id = %s AND l.lender_id = %s
+        """,
+        (case_id, lender_id),
+    ).fetchall():
+        items.append(
+            {
+                "kind": "PAYMENT",
+                "id": str(link["id"]),
+                "at": link["created_at"],
+                "actor": link["created_by_name"] or "System",
+                "summary": f"Payment link {_format_inr_label(link['amount'])} · {link['status']} ({link['purpose']})",
+                "rule_ids": None,
+                "flags": None,
+            }
+        )
+
+    for rec in conn.execute(
+        """
+        SELECT r.id, r.number, r.kind, y.confirmed_at FROM receipt r JOIN payment y ON y.id = r.payment_id
+        WHERE y.case_id = %s AND r.lender_id = %s
+        """,
+        (case_id, lender_id),
+    ).fetchall():
+        items.append(
+            {
+                "kind": "PAYMENT",
+                "id": str(rec["id"]),
+                "at": rec["confirmed_at"],
+                "actor": "System",
+                "summary": f"{rec['kind']} receipt {rec['number']}",
+                "rule_ids": None,
+                "flags": None,
+            }
+        )
+
     for ptp in conn.execute(
         """
         SELECT ptp.*, u.name AS created_by_name
@@ -521,6 +559,12 @@ def get_case_detail(conn, p: Principal, *, case_id: UUID, language: str = "en") 
         (case_id, lender_id),
     ).fetchall()
 
+    payment_link = conn.execute(
+        "SELECT id, amount, short_url, purpose, status, expire_by FROM payment_link "
+        "WHERE case_id = %s AND lender_id = %s AND status = 'CREATED'",
+        (case_id, lender_id),
+    ).fetchone()
+
     borrower_masked = pii.borrower_view(borrower, loan, p.rank)
     state_warning = (
         {
@@ -596,6 +640,7 @@ def get_case_detail(conn, p: Principal, *, case_id: UUID, language: str = "en") 
             if open_promise
             else None
         ),
+        "payment_link": payment_link if "O7" in p.permissions else None,  # short_url: own and managers (E15)
         "open_disputes": open_disputes,
         "open_escalations": open_escalations,
         "state_warning": state_warning,

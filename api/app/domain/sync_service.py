@@ -400,6 +400,14 @@ _TABLES = {
     "payments": """SELECT id, case_id, source, amount, state, collected_at, confirmed_at, created_at, updated_at,
                           deleted_at, case_id AS _case_id, updated_at AS _changed_at
                    FROM payment""",
+    # The phone shows the link as "Payment pending" (R10-BR6). The receipt goes without its public token.
+    "payment_links": """SELECT id, case_id, amount, short_url, purpose, status, expire_by, created_at, updated_at,
+                               NULL::timestamptz AS deleted_at, case_id AS _case_id, updated_at AS _changed_at
+                        FROM payment_link""",
+    "receipts": """SELECT r.id, y.case_id, r.payment_id, r.number, r.kind, r.language, r.content, r.sent_via, r.sent_at,
+                          r.created_at, r.updated_at, NULL::timestamptz AS deleted_at,
+                          y.case_id AS _case_id, r.updated_at AS _changed_at
+                   FROM receipt r JOIN payment y ON y.id = r.payment_id""",
     "contact_attempts": """SELECT id, case_id, kind, channel, template_key, language, status, guard_result, rule_ids,
                                   sent_at, created_at, NULL::timestamptz AS deleted_at,
                                   case_id AS _case_id, created_at AS _changed_at

@@ -1,11 +1,13 @@
 import React, { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { CaseDetailData, DisputeType } from "../cases";
+import { AuthError } from "../auth";
+import { CaseDetailData, DisputeType, PaymentLink } from "../cases";
+import { QrCode } from "../components/QrCode";
 import { ActionButton, Banner, FormField, RadioGroup, ScreenHeader } from "../components/Ui";
 import { addDaysIso, formatDate, formatInr, istDateIso } from "../format";
 import { disputeLabel } from "../labels";
 import { Language, translate } from "../localization";
-import { enqueue } from "../sync";
+import { call, enqueue, TokenSource } from "../sync";
 import { colors, radius, space, type } from "../theme";
 
 function validatePromiseAmount(raw: string, overduePaise: number, lang: Language): string | null {
@@ -251,21 +253,55 @@ export function DisputeScreen({
   );
 }
 
-/** M08 Collect Payment shell opened from `PAID_NOW` or M03 (`R05-BR7`, `Wireframes.md` lines 223–247). */
+/** M08 Collect payment (R09-BR1, BR2). The QR tab works here; the Cash tab comes with TK-19. */
 export function CollectScreen({
   detail,
   online,
+  tokens,
+  onSync,
   lang,
   onBack,
 }: {
   detail: CaseDetailData;
   online: boolean;
+  tokens: TokenSource;
+  onSync: () => void;
   lang: Language;
   onBack: () => void;
 }) {
-  const { item, borrower, demoMode } = detail;
+  const { item, borrower, demoMode, compliance, paymentLinks } = detail;
   const [tab, setTab] = useState<"QR" | "CASH">("QR");
-  const [amountRupees, setAmountRupees] = useState(String(Math.max(1, Math.floor(item.overdueAmount / 100))));
+  const [amountRupees, setAmountRupees] = useState(String(item.overdueAmount / 100));
+  const [created, setCreated] = useState<PaymentLink | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // The link of this visit, or the active link from the last sync. The synced copy wins: it has the newest status.
+  const shown = created ?? paymentLinks.find((l) => l.status === "CREATED") ?? null;
+  const link = shown && (paymentLinks.find((l) => l.id === shown.id) ?? shown);
+  const active = link?.status === "CREATED" && Date.parse(link.expire_by) > Date.now() ? link : null;
+
+  const showQr = async () => {
+    const paise = Math.round(Number(amountRupees.trim()) * 100);
+    if (!Number.isFinite(paise) || paise < 100 || paise > item.overdueAmount) {
+      setError(`${translate(lang, "amountRangeError")} (${formatInr(item.overdueAmount)}).`);
+      return;
+    }
+    setError(null);
+    setCreating(true);
+    try {
+      setCreated(await call<PaymentLink>(tokens, "POST", `/cases/${item.id}/payment-links`, { amount: paise, purpose: "QR" }));
+      onSync();
+    } catch (e) {
+      const code = e instanceof AuthError ? e.code : "";
+      setError(translate(lang,
+        code === "NETWORK" ? "networkError"
+        : ["STATUS_LOCKED", "OUT_OF_RANGE", "FORBIDDEN"].includes(code) ? "linkRefused"
+        : "linkFailed"));
+    } finally {
+      setCreating(false);
+    }
+  };
 
   return (
     <View style={styles.root}>
@@ -279,24 +315,22 @@ export function CollectScreen({
       />
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Banner tone="info" text={translate(lang, "collectPhaseNote")} />
-
         <View style={styles.card}>
           <Text style={styles.sectionLabel}>{translate(lang, "overdueLabel")}</Text>
           <Text style={styles.figure}>{formatInr(item.overdueAmount)}</Text>
 
           <View style={styles.quickRow}>
             {(["QR", "CASH"] as const).map((m) => {
-              const active = tab === m;
+              const selected = tab === m;
               return (
                 <Pressable
                   key={m}
                   onPress={() => setTab(m)}
                   accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  style={[styles.segmentBtn, active ? styles.segmentActive : null]}
+                  accessibilityState={{ selected }}
+                  style={[styles.segmentBtn, selected ? styles.segmentActive : null]}
                 >
-                  <Text style={[styles.segmentText, active ? styles.segmentTextActive : null]}>
+                  <Text style={[styles.segmentText, selected ? styles.segmentTextActive : null]}>
                     {translate(lang, m === "QR" ? "tabQrLink" : "tabCash")}
                   </Text>
                 </Pressable>
@@ -304,23 +338,31 @@ export function CollectScreen({
             })}
           </View>
 
-          <FormField
-            label={translate(lang, "amountRupeesLabel")}
-            helper={translate(lang, "amountRupeesHelper")}
-            value={amountRupees}
-            onChangeText={setAmountRupees}
-            keyboardType="decimal-pad"
-          />
+          {link?.status === "PAID" ? <Banner tone="info" text={translate(lang, "paymentReceived")} /> : null}
 
-          {tab === "QR" ? (
-            <ActionButton
-              label={online ? `${translate(lang, "showQrAction")} (${translate(lang, "comingLater")})` : `${translate(lang, "showQrAction")} · ${translate(lang, "needsNetwork")}`}
-              variant={online ? "secondary" : "needsNetwork"}
-              disabled
-              onPress={() => undefined}
-            />
-          ) : (
+          {tab === "QR" && compliance.canAct ? (
+            <>
+              <FormField
+                label={translate(lang, "amountRupeesLabel")}
+                helper={translate(lang, "amountRupeesHelper")}
+                error={error}
+                value={amountRupees}
+                onChangeText={setAmountRupees}
+                keyboardType="decimal-pad"
+              />
+              <ActionButton
+                label={online ? translate(lang, "showQrAction") : `${translate(lang, "showQrAction")} · ${translate(lang, "needsNetwork")}`}
+                variant={online ? "primary" : "needsNetwork"}
+                disabled={!online}
+                loading={creating}
+                onPress={() => void showQr()}
+              />
+            </>
+          ) : null}
+
+          {tab === "CASH" ? (
             <View style={styles.cashBox}>
+              <Banner tone="info" text={translate(lang, "cashPhaseNote")} />
               <Text style={styles.helperText}>{translate(lang, "cashLimitNotice")}</Text>
               <ActionButton
                 label={`${translate(lang, "recordCashAction")} (${translate(lang, "comingLater")})`}
@@ -329,8 +371,23 @@ export function CollectScreen({
                 onPress={() => undefined}
               />
             </View>
-          )}
+          ) : null}
         </View>
+
+        {tab === "QR" && active && !creating ? (
+          <View style={styles.card}>
+            <Text style={styles.figure}>{formatInr(active.amount)}</Text>
+            <QrCode value={active.short_url} label={translate(lang, "qrLabel")} />
+            <Text style={styles.helperText}>{translate(lang, "qrHelp")}</Text>
+            <Banner tone="warn" text={translate(lang, "paymentPending")} />
+            <ActionButton
+              label={translate(lang, "checkPayment")}
+              variant={online ? "secondary" : "needsNetwork"}
+              disabled={!online}
+              onPress={onSync}
+            />
+          </View>
+        ) : null}
       </ScrollView>
       <View style={styles.bottomBar}>
         <ActionButton label={translate(lang, "back")} variant="secondary" tall onPress={onBack} />

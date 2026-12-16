@@ -254,6 +254,12 @@ def transition_case(
         raise ApiError(409, "STALE_VERSION", "This case changed concurrently. Reload and try again.")
 
     if updated["status"] in TERMINAL_STATUSES:
+        # Every nudge that waits stops now (R08-BR6, R10-BR1).
+        conn.execute(
+            "UPDATE contact_attempt SET status = 'CANCELLED' WHERE case_id = %s AND lender_id = %s"
+            " AND kind = 'NUDGE' AND status IN ('SCHEDULED', 'DEFERRED')",
+            (case_id, lender_id),
+        )
         from . import allocation_service  # local: allocation_service imports the message modules
 
         allocation_service.end_for_case(
@@ -371,6 +377,7 @@ def apply_confirmed_payment(
     decided_by: UUID | None = None,
     confirmed_at: datetime | None = None,
     credited_agent_id: UUID | None = None,
+    payment_link_id: UUID | None = None,
 ) -> dict:
     """Confirm one digital or cash payment, lowering overdue_amount and checking sticky NPA & PAID transition (R10-BR1, R18-BR3, R21-BR5)."""
     if amount <= 0:
@@ -424,8 +431,8 @@ def apply_confirmed_payment(
                 """
                 INSERT INTO payment
                    (lender_id, case_id, borrower_id, source, amount, state, gateway_payment_id,
-                    credited_agent_id, bank_ref, decided_by, decided_at, confirmed_at)
-                VALUES (%s, %s, %s, %s, %s, 'CONFIRMED', %s, %s, %s, %s, %s, %s)
+                    credited_agent_id, payment_link_id, bank_ref, decided_by, decided_at, confirmed_at)
+                VALUES (%s, %s, %s, %s, %s, 'CONFIRMED', %s, %s, %s, %s, %s, %s, %s)
                 RETURNING *
                 """,
                 (
@@ -436,6 +443,7 @@ def apply_confirmed_payment(
                     amount,
                     cleaned_gid,
                     credited_agent_id,
+                    payment_link_id,
                     bank_ref,
                     decided_by,
                     now if decided_by else None,

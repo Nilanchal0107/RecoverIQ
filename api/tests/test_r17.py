@@ -76,7 +76,8 @@ def test_r17_ac1_each_route_declares_the_permission_of_its_operation():
     assert routes
     for route in routes:
         assert route.operation_id in DOC_ROWS, f"{route.path} has no operation ID from API Contracts"
-        expected = None if route.operation_id in ("O1", "O45", "O48", "O27") else route.operation_id
+        no_user = {"O1", "O45"} | NON_USER_OPERATIONS
+        expected = None if route.operation_id in no_user else route.operation_id
         assert _permission_of(route) == expected, route.path
 
 
@@ -141,12 +142,14 @@ REQUESTS = {
     "O63": ("PATCH", f"/api/agents/{uuid.uuid4()}", {}),
     "O28": ("GET", "/api/sync/pull?schema_version=2", None),
     "O30": ("POST", "/api/sync/push", {"rows": []}),
+    "O7": ("POST", f"/api/cases/{uuid.uuid4()}/payment-links", {"purpose": "QR"}),
+    "O66": ("GET", "/api/payments/pending", None),
 }
 HTTP_CELLS = [(role, op) for op in REQUESTS for role in matrix_doc.ROLES]
 
 
 def test_r17_ac1_every_built_route_with_a_token_has_a_request_here():
-    built = {r.operation_id for r in api_routes()} - {"O1", "O45", "O48", "O27"}
+    built = {r.operation_id for r in api_routes()} - {"O1", "O45"} - NON_USER_OPERATIONS
     assert built == set(REQUESTS), "Add one request for each new route to REQUESTS, so that R17-AC1 tests it"
 
 
