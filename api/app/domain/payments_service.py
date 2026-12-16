@@ -102,11 +102,11 @@ def _check_request(case: dict, amount: int) -> None:
         )
 
 
-def reusable_link(conn, case: dict) -> dict | None:
-    """The active link of the case, if a reminder can send it: for the full amount, and valid for long enough."""
+def reusable_link(conn, case: dict, amount: int) -> dict | None:
+    """The active link of the case, if a reminder can send it: for this amount, and valid for long enough."""
     return conn.execute(
         """SELECT * FROM payment_link WHERE case_id = %s AND status = 'CREATED' AND amount = %s AND expire_by > %s""",
-        (case["id"], case["overdue_amount"], datetime.now(UTC) + REUSE_MARGIN),
+        (case["id"], amount, datetime.now(UTC) + REUSE_MARGIN),
     ).fetchone()
 
 

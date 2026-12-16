@@ -51,6 +51,7 @@ const TEMPLATE_MAP: Record<string, TranslationKey> = {
   REMINDER: "tplReminder",
   PTP_DUE: "tplPtpDue",
   PAYMENT_RECEIVED: "tplPaymentReceived",
+  CASH_RECEIVED: "tplCashReceived",
   AGENT_ASSIGNED: "tplAgentAssigned",
 };
 

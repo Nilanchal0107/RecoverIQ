@@ -3,7 +3,7 @@ type: technical-doc
 doc: 18
 status: locked
 owner: AI
-updated: 2026-12-16
+updated: 2026-12-17
 tags: [technical]
 ---
 
@@ -39,7 +39,7 @@ How to read the columns:
 | [[R05 Agent Mobile App\|R5]] | F5 | W04, M02, M03, M05, M06, M14, M15 | O4, O10, O29 | E5, E8, E9, E10, E11, E12, E13, E14, E15, E16, E19, E27, E33 | — | R05-AC1 – R05-AC6 | R-note locked |
 | [[R06 Visit and Location Tracking\|R6]] | F6 | W09, M03, M04 | O30, O69, O70 | E12, E20, E22, E23, E40 | — | R06-AC1 – R06-AC6 | R-note locked |
 | [[R07 Offline Capability\|R7]] | F7 | W16, M01, M02, M03, M12 | O27, O28, O30, O83, O84 | E8, E9, E10, E11, E12, E13, E14, E21, E23, E28, E32, E34 | — | R07-AC1 – R07-AC8 | R-note locked |
-| [[R08 Digital Nudges\|R8]] | F8, F15 | W04, W05, W10, W18, M04, B01 | O6, O8, O11, O17, O18, O29, O30, O74, O75, O91, O102 | E6, E11, E21, E22, E27, E28, E40, E41 | Nudge send loop | R08-AC1 – R08-AC7 | R-note locked |
+| [[R08 Digital Nudges\|R8]] | F8, F15 | W04, W05, W10, W18, M04, B01 | O6, O8, O11, O17, O18, O29, O30, O74, O75, O91, O99, O100, O101, O102, O103 | E6, E11, E18, E21, E22, E27, E28, E40, E41 | Nudge send loop | R08-AC1 – R08-AC7 | R-note locked |
 | [[R09 Payment Collection and Receipt\|R9]] | F9 | W04, W08, M03, M08, B01, B02, B03 | O7, O30, O32, O68, O105, O107 | E15, E16, E18 | — | R09-AC1 – R09-AC6 | R-note locked |
 | [[R10 Payment Confirmation\|R10]] | F10 | W04, W08, B03 | O32, O33, O66, O67, O106 | E8, E14, E15, E16, E17, E18, E20 | Payment poller · Deposit deadline | R10-AC1 – R10-AC7 | R-note locked |
 | [[R11 Promise-to-Pay and Escalation\|R11]] | F11 | W04, W07, W19, M02, M03, M09, M10 | O14, O15, O16, O30, O52, O54, O71 | E14, E19, E20, E34, E40 | Promise breach · Escalation ageing · Dispute ageing | R11-AC1 – R11-AC6 | R-note locked |

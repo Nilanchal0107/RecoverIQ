@@ -88,6 +88,9 @@ def _sync_borrower(conn, *, lender_id: UUID, data: dict) -> tuple[dict, bool]:
             """,
             [*borrower_update, lender_id],
         )
+        # A new address ends the stop that a bounce of the old address made (R08-BR1).
+        conn.execute("UPDATE borrower SET email_bounced_at = NULL WHERE id = %s AND email_enc IS DISTINCT FROM %s",
+                     (borrower["id"], borrower["email_enc"]))
         if borrower["pincode"] != data["pincode"]:  # the borrower moved: their cases follow the new pin code (R04-BR2)
             branch = _branch_of_pincode(conn, lender_id, borrower["id"])
             conn.execute(

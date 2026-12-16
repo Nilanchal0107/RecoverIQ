@@ -145,7 +145,7 @@ def test_cr07_every_template_renders_the_gro_footer_on_every_channel(conn, clien
     assert len(items) == 3
     assert all("Grievance Officer, Synthetic GRO, +910000000000" in i["text"] for i in items)
     templates = conn.execute("SELECT body FROM message_template WHERE lender_id = %s", (a["lender"],)).fetchall()
-    assert len(templates) == 9 and all("{gro_name}" in t["body"] and "{gro_phone}" in t["body"] for t in templates)
+    assert len(templates) == 15 and all("{gro_name}" in t["body"] and "{gro_phone}" in t["body"] for t in templates)
     with pytest.raises(psycopg.errors.CheckViolation):
         conn.execute("UPDATE message_template SET body = 'Pay now'")
     conn.rollback()
@@ -201,5 +201,5 @@ def test_r08_br1_a_channel_that_is_off_or_opted_out_goes_to_the_next_allowed_one
 
 def test_r15_br5_a_key_with_no_approved_template_is_blocked(conn, client):
     _, l1, (case_id,) = setup(conn, client)
-    assert_blocked(client.post(f"/api/cases/{case_id}/nudges", headers=l1, json={"template_key": "OVERDUE_NOTICE"}),
+    assert_blocked(client.post(f"/api/cases/{case_id}/nudges", headers=l1, json={"template_key": "AGENT_ASSIGNED", "channel": "WHATSAPP"}),
                    "CR-06")

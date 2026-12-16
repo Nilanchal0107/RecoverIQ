@@ -62,12 +62,12 @@ def _leave_ptp(conn, case: dict, state: str, *, actor_id=SYSTEM_ACTOR_ID, actor_
         scoring.score_case(conn, lender_id=case["lender_id"], case_id=case["id"], trigger=f"PROMISE_{state}")
 
 
-def _open_promise(conn, case: dict) -> dict | None:
+def open_promise(conn, case: dict) -> dict | None:
     return conn.execute("SELECT * FROM promise_to_pay WHERE case_id = %s AND lender_id = %s AND state = 'CREATED'",
                         (case["id"], case["lender_id"])).fetchone()
 
 
-def _counted(conn, promise: dict) -> int:
+def counted(conn, promise: dict) -> int:
     """Confirmed money made between the creation and the deadline (R11-BR2). For cash, the time of the collection counts."""
     return conn.execute(
         """SELECT coalesce(sum(amount), 0)::bigint AS paid FROM payment
@@ -107,9 +107,9 @@ def record(conn, *, lender_id: UUID, case_id: UUID, actor_id: UUID, actor_role: 
                        rule_ids=["R11-BR1"])
 
     promise_id = promise_id or uuid4()
-    old = _open_promise(conn, case) if is_open else None
+    old = open_promise(conn, case) if is_open else None
     if old is not None:
-        _finish(conn, case, old, "CANCELLED", now=now, counted=_counted(conn, old), actor_id=actor_id,
+        _finish(conn, case, old, "CANCELLED", now=now, counted=counted(conn, old), actor_id=actor_id,
                 actor_role=actor_role, reason="replaced")
     deadline = datetime.combine(due_date + timedelta(days=1), time(23, 59), classification.IST)  # R11-BR2 grace
     conn.execute(
@@ -162,7 +162,7 @@ def cancel(conn, p: Principal, *, promise_id: UUID, version: int, reason: str) -
         raise ApiError(409, "ALREADY_DONE", "This promise is already judged or cancelled.")
     case_state.check_editable(case, version)
     now = classification.effective_now(conn, p.lender_id)
-    _finish(conn, case, promise, "CANCELLED", now=now, counted=_counted(conn, promise), actor_id=p.user_id,
+    _finish(conn, case, promise, "CANCELLED", now=now, counted=counted(conn, promise), actor_id=p.user_id,
             actor_role=p.role, reason=reason)
     _leave_ptp(conn, case, "CANCELLED", actor_id=p.user_id, actor_role=p.role, reason=reason)
     return _view(conn, promise_id)
@@ -174,22 +174,22 @@ def cancel(conn, p: Principal, *, promise_id: UUID, version: int, reason: str) -
 def check_kept(conn, *, lender_id: UUID, case_id: UUID) -> None:
     """After a payment or a new promise: at 99 % the open promise is KEPT at once (R11-BR3, T2)."""
     case = conn.execute("SELECT * FROM collection_case WHERE id = %s FOR UPDATE", (case_id,)).fetchone()
-    promise = _open_promise(conn, case)
+    promise = open_promise(conn, case)
     if promise is None:
         return
-    counted = _counted(conn, promise)
-    if _enough(counted, promise["amount"]):
-        _finish(conn, case, promise, "KEPT", now=classification.effective_now(conn, lender_id), counted=counted)
+    paid = counted(conn, promise)
+    if _enough(paid, promise["amount"]):
+        _finish(conn, case, promise, "KEPT", now=classification.effective_now(conn, lender_id), counted=paid)
         _leave_ptp(conn, case, "KEPT")
-    elif counted != promise["counted_amount"]:
-        conn.execute("UPDATE promise_to_pay SET counted_amount = %s WHERE id = %s", (counted, promise["id"]))
+    elif paid != promise["counted_amount"]:
+        conn.execute("UPDATE promise_to_pay SET counted_amount = %s WHERE id = %s", (paid, promise["id"]))
 
 
 def settle(conn, *, case: dict, state: str, now: datetime) -> None:
     """The case becomes PAID (the promise is KEPT, T3) or CLOSED (CANCELLED). Its follow-up tasks go away."""
-    promise = _open_promise(conn, case)
+    promise = open_promise(conn, case)
     if promise is not None:
-        _finish(conn, case, promise, state, now=now, counted=_counted(conn, promise),
+        _finish(conn, case, promise, state, now=now, counted=counted(conn, promise),
                 reason=None if state == "KEPT" else "case closed")
     conn.execute(
         "UPDATE agent_task SET deleted_at = now() WHERE case_id = %s AND lender_id = %s AND state = 'OPEN'"
@@ -208,9 +208,9 @@ def judge(conn, lender_id: UUID, promise_id: UUID) -> None:
     if conn.execute("SELECT 1 FROM payment WHERE case_id = %s AND source = 'CASH' AND state = 'PROVISIONAL' LIMIT 1",
                     (case["id"],)).fetchone():
         return  # wait for the deposit (R11-BR2, T6)
-    counted = _counted(conn, promise)
-    state = "KEPT" if _enough(counted, promise["amount"]) else "PARTIALLY_KEPT" if counted else "BROKEN"
-    _finish(conn, case, promise, state, now=now, counted=counted)
+    paid = counted(conn, promise)
+    state = "KEPT" if _enough(paid, promise["amount"]) else "PARTIALLY_KEPT" if paid else "BROKEN"
+    _finish(conn, case, promise, state, now=now, counted=paid)
     _leave_ptp(conn, case, state)
     if state != "KEPT":
         _follow_up(conn, case, promise, state, now)

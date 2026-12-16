@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { FlaskConical } from 'lucide-react'
+import { FlaskConical, TriangleAlert } from 'lucide-react'
 import { listDemoInbox, type InboxMessage } from '../api'
 import { formatErrorMessage, formatIstDateTime } from '../lib/format'
 
-// W18 Demo inbox (R08-BR8): the SIMULATED messages of the reader's cases. Nothing here was sent.
+// W18 Demo inbox (R08-BR8): the messages of the reader's cases that did not go out, SIMULATED or FAILED.
 export default function DemoInbox() {
   const [items, setItems] = useState<InboxMessage[]>([])
   const [cursor, setCursor] = useState<string | null>(null)
@@ -32,7 +32,7 @@ export default function DemoInbox() {
       <div className="page-head">
         <div>
           <h1>Demo inbox — not sent</h1>
-          <p>These messages are SIMULATED. No borrower received them.</p>
+          <p>These messages were simulated, or the channel failed. No borrower received them.</p>
         </div>
       </div>
       {error && (
@@ -55,21 +55,28 @@ export default function DemoInbox() {
             <tbody>
               {items.map((m) => (
                 <tr key={m.id}>
-                  <td>{formatIstDateTime(m.created_at)}</td>
+                  <td>{formatIstDateTime(m.at)}</td>
                   <td>
                     <Link to={`/cases/${m.case_id}`}>{m.borrower.name}</Link>
                     <div className="cell-sub mono">{m.channel === 'EMAIL' ? m.borrower.email : m.borrower.phone}</div>
                   </td>
                   <td>
-                    <span className="badge b-neutral">
-                      <FlaskConical size={12} />
-                      {m.channel} · Simulated
-                    </span>
+                    {m.status === 'FAILED' ? (
+                      <span className="badge b-bad">
+                        <TriangleAlert size={12} />
+                        {m.channel} · Failed
+                      </span>
+                    ) : (
+                      <span className="badge b-neutral">
+                        <FlaskConical size={12} />
+                        {m.channel} · Simulated
+                      </span>
+                    )}
                   </td>
                   <td className="mono">
                     {m.template_key} · {m.language}
                   </td>
-                  <td style={{ minWidth: 280, whiteSpace: 'normal' }}>{m.text}</td>
+                  <td style={{ minWidth: 280, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{m.text}</td>
                 </tr>
               ))}
             </tbody>

@@ -310,10 +310,10 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
                         "payload": {"meeting_date": (as_of - timedelta(days=days_back)).isoformat(), "attended": False},
                     },
                 )
-        demo_service.set_simulated_time(conn, imp, day11)
+        demo_service.set_simulated_time(conn, imp, datetime.combine(as_of, time(11, 0), tzinfo=IST))
         # SC-13: two messages already sent today, so the next one reaches the cap of three (R15-BR5).
         first = _case_of(conn, lender_id, "SYN-DEMO-0013-1")
-        # REMINDER is the only approved wording (R08-BR5), so both messages use it, on two channels.
+        # The send loop then makes the day 0 message of each of the three loans: one goes, and the daily cap blocks two (CR-06).
         for channel in ("SMS", "EMAIL"):
             messages_service.send_nudge(conn, l1["North"], case_id=first["id"], template_key="REMINDER", channel=channel)
 

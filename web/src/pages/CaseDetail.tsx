@@ -210,7 +210,13 @@ export default function CaseDetail() {
     setNudgeBusy(true)
     try {
       const sent = await sendNudge(id, 'REMINDER')
-      setNudge({ ok: true, text: `Reminder by ${sent.channel}: ${sent.status}. See the demo inbox; nothing was sent.` })
+      const what =
+        sent.status === 'SIMULATED'
+          ? 'SIMULATED. See the demo inbox; nothing was sent.'
+          : sent.status === 'UNKNOWN'
+            ? 'no answer yet. The timeline shows the result.'
+            : `${sent.status}.`
+      setNudge({ ok: true, text: `Reminder by ${sent.channel}: ${what}` })
     } catch (err) {
       // The server's message, not the attempt ID that a blocked nudge puts in `errors`.
       const reason = err instanceof Error ? err.message : 'Could not send the reminder.'

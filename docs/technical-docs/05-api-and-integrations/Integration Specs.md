@@ -3,7 +3,7 @@ type: technical-doc
 doc: 13
 status: locked
 owner: AI
-updated: 2026-12-16
+updated: 2026-12-17
 tags: [technical]
 ---
 
@@ -119,7 +119,7 @@ One subsection per note in [[Integrations Index]]. **Setup** links to the note's
 
 | Our operation | Provider call | Our side |
 |---|---|---|
-| Send | `POST {SMSGATE_BASE_URL}/message`, Basic auth; body `{ textMessage: { text }, phoneNumbers: ["+91…"] }` | Text rendered from the active `E28` template in the borrower's language. Store the returned message ID as `E11.provider_message_id` |
+| Send | `POST {SMSGATE_BASE_URL}/message`, Basic auth; body `{ id, textMessage: { text }, phoneNumbers: ["+91…"] }`; `id` is our `E11` row ID, so a status that comes after a timeout still finds its attempt | Text rendered from the active `E28` template in the borrower's language. Store the returned message ID as `E11.provider_message_id` |
 | Register webhooks (once, at setup) | `POST /webhooks` for `sms:sent`, `sms:delivered`, `sms:failed`, `sms:received` | URL = `{PUBLIC_BASE_URL}/api/webhooks/sms` |
 | Receive | Status webhooks and incoming SMS (`sms:received`: `STOP` → opt-out; any other text → `message.received`) | [[API Contracts#5. Webhooks]] `O99` |
 
@@ -141,7 +141,7 @@ One subsection per note in [[Integrations Index]]. **Setup** links to the note's
 
 | Our operation | Provider call | Our side |
 |---|---|---|
-| Send | `POST /{WHATSAPP_PHONE_NUMBER_ID}/messages`, bearer token, `type: template` with the approved `UTILITY` template | Only if `channel_switches.whatsapp` is on and `E6.whatsapp_opt_in_at` is set (Guard, [[R15 Audit and Compliance\|R15]]-BR5). Store the WAMID |
+| Send | `POST /{WHATSAPP_PHONE_NUMBER_ID}/messages`, bearer token, `type: template` with the approved `UTILITY` template. Its name is the template key in small letters, and its variables are numbered in the sequence of our text. `biz_opaque_callback_data` carries our `E11` row ID | Only if `channel_switches.whatsapp` is on and `E6.whatsapp_opt_in_at` is set (Guard, [[R15 Audit and Compliance\|R15]]-BR5). Store the WAMID |
 | Receive | `statuses[]` with `id` (WAMID) and `status`; incoming `messages[]` (`STOP` → opt-out; other text → `message.received`). Replies inside the 24-hour window still get templates only | [[API Contracts#5. Webhooks]] `O101`; verification `O103` |
 
 | Provider result | `E11.status` |
@@ -160,7 +160,7 @@ One subsection per note in [[Integrations Index]]. **Setup** links to the note's
 
 | Our operation | Provider call | Our side |
 |---|---|---|
-| Send | `POST https://api.brevo.com/v3/smtp/email`, header `api-key` | `sender` = `BREVO_SENDER_EMAIL`; `to`, `subject`, `htmlContent`, `textContent` from the `E28` email template. Every email carries our own signed unsubscribe link (`O102`). Store the returned `messageId` |
+| Send | `POST https://api.brevo.com/v3/smtp/email`, header `api-key` | `sender` = `BREVO_SENDER_EMAIL`; `to`, `subject`, `htmlContent`, `textContent` from the `E28` email template; `tags` carries our `E11` row ID. Every email carries our own signed unsubscribe link (`O102`). Store the returned `messageId` |
 | Receive | Webhook events | [[API Contracts#5. Webhooks]] `O100` |
 
 | Brevo `event` | Our effect |
@@ -276,15 +276,16 @@ Environment variable **names only** (**proposed**). Values live in the env file 
 | `RAZORPAY_MODE` | `live` (test-mode account) or `mock` (default, [[Decision Log]] 2026-12-16). In `live`, the API refuses to start without the three Razorpay secrets |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Basic auth for the Razorpay API |
 | `RAZORPAY_WEBHOOK_SECRET`, `RAZORPAY_WEBHOOK_SECRET_PREVIOUS` | Signature check; the previous secret is accepted during a rotation |
-| `SMS_MODE` | `live` or `mock` |
+| `SMS_MODE` | `live` or `mock` (default). In `live`, the API refuses to start if a key of that service is missing. The same is true for `WHATSAPP_MODE` and `EMAIL_MODE` |
 | `SMSGATE_BASE_URL` | Cloud relay or local-server address |
 | `SMSGATE_USERNAME`, `SMSGATE_PASSWORD` | Basic auth to the gateway |
 | `SMSGATE_WEBHOOK_SECRET` | `X-Signature` check |
 | `WHATSAPP_MODE` | `live` or `mock`; the per-lender switch is separate and is data (`E40`) |
 | `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN` | Send API (system-user token) |
+| `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` | Signature check of `O101`; handshake of `O103` |
 | `EMAIL_MODE` | `live` or `mock` |
 | `EMAIL_PROVIDER` | `brevo` or `resend` |
-| `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_WEBHOOK_TOKEN` | Send API, sender, webhook bearer token |
+| `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_WEBHOOK_TOKEN` | Send API, sender (Resend uses it too), webhook bearer token |
 | `RESEND_API_KEY` | Fallback email provider |
 | `DEMO_ALLOW_LIST_PHONES`, `DEMO_ALLOW_LIST_EMAILS` | Team phones and inboxes that may receive live messages ([[R08 Digital Nudges\|R8]]-BR8) |
 | `HF_TOKEN` | *worker*: Hugging Face read token for the gated speech model |

@@ -244,11 +244,11 @@ def transition_case(
         raise ApiError(409, "STALE_VERSION", "This case changed concurrently. Reload and try again.")
 
     if updated["status"] in TERMINAL_STATUSES:
-        # Every nudge that waits stops now (R08-BR6, R10-BR1).
+        # Every nudge that waits stops now, but not a receipt (R08-BR6, R10-BR1).
         conn.execute(
             "UPDATE contact_attempt SET status = 'CANCELLED' WHERE case_id = %s AND lender_id = %s"
-            " AND kind = 'NUDGE' AND status IN ('SCHEDULED', 'DEFERRED')",
-            (case_id, lender_id),
+            " AND kind = 'NUDGE' AND status IN ('SCHEDULED', 'DEFERRED') AND template_key <> ALL(%s)",
+            (case_id, lender_id, ["PAYMENT_RECEIVED", "CASH_RECEIVED"]),
         )
         # local: these modules import this one, or import the message modules
         from . import allocation_service, escalations_service, promises_service

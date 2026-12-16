@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .core import config, crypto, errors
 from .core.db import connect
-from .domain import jobs_service, payment_gateway, payments_service
+from .domain import channels, jobs_service, nudges_service, payment_gateway, payments_service
 from .routes import (
     agencies,
     agent_auth,
@@ -31,6 +31,7 @@ from .routes import (
     sync,
     users,
     visits,
+    webhooks,
     worker,
 )
 
@@ -67,6 +68,16 @@ async def _hourly_jobs():
         await asyncio.sleep(config.HOURLY_JOBS_SECONDS)
 
 
+async def _nudge_loop():
+    """Send the messages that are due (R08-BR3, BR4): at the start, then every minute."""
+    while True:
+        try:
+            await asyncio.to_thread(nudges_service.run)
+        except Exception as e:
+            logger.error("Nudge loop failed with %s", type(e).__name__)
+        await asyncio.sleep(config.NUDGE_LOOP_SECONDS)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     # Refuse to start with missing settings or with a database user that can change audit rows.
@@ -74,10 +85,11 @@ async def lifespan(_app: FastAPI):
         raise RuntimeError("Set DATABASE_URL and JWT_SECRET (Integration Specs §3).")
     crypto.check_keys()  # the personal-field keys must be present and correct (R16-BR3, R16-BR5)
     with connect() as conn:
-        problem = least_privilege_problem(conn) or payment_gateway.settings_problem()
+        problem = least_privilege_problem(conn) or payment_gateway.settings_problem() or channels.settings_problem()
     if problem:
         raise RuntimeError(problem)
-    jobs = [asyncio.create_task(_payment_poller()), asyncio.create_task(_hourly_jobs())]
+    jobs = [asyncio.create_task(_payment_poller()), asyncio.create_task(_hourly_jobs()),
+            asyncio.create_task(_nudge_loop())]
     yield
     for job in jobs:
         job.cancel()
@@ -115,6 +127,7 @@ def create_app(cors_origins: list[str] | None = None) -> FastAPI:
     application.include_router(followups.router)
     application.include_router(calls.router)
     application.include_router(notes.router)
+    application.include_router(webhooks.router)
     application.include_router(worker.router)
     return application
 
