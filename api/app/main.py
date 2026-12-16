@@ -11,7 +11,26 @@ from fastapi.middleware.cors import CORSMiddleware
 from .core import config, crypto, errors
 from .core.db import connect
 from .domain import payment_gateway, payments_service
-from .routes import agencies, agent_auth, allocations, audit, auth, cases, demo, imports, nudges, payments, pincodes, rules, settings, sync, users, visits
+from .routes import (
+    agencies,
+    agent_auth,
+    allocations,
+    audit,
+    auth,
+    calls,
+    cases,
+    demo,
+    escalations,
+    imports,
+    nudges,
+    payments,
+    pincodes,
+    rules,
+    settings,
+    sync,
+    users,
+    visits,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -80,6 +99,8 @@ def create_app(cors_origins: list[str] | None = None) -> FastAPI:
     application.include_router(sync.router)
     application.include_router(payments.router)
     application.include_router(visits.router)
+    application.include_router(calls.router)
+    application.include_router(escalations.router)
     return application
 
 

@@ -102,6 +102,12 @@ export default function Layout() {
               Visit review
             </NavLink>
           )}
+          {can('O14') && (
+            <NavLink to="/escalations">
+              <Bell size={16} />
+              Escalations
+            </NavLink>
+          )}
           <NavLink to="/field">
             <MapPinned size={16} />
             Field activity

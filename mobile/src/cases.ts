@@ -1,6 +1,12 @@
 import { openDb } from "./db";
 import { istDateIso, istHhMm, ScoreReasonItem } from "./format";
-import { recentCheckInWithinCooldown } from "./visit";
+import {
+  collectPhoneWarnings,
+  countConsecutiveMissedMeetings,
+  graceDaysRemainingWithin30d,
+  PhoneWarningItem,
+  recentCheckInWithinCooldown,
+} from "./visit";
 
 export type CaseStatus = "OPEN" | "IN_PROGRESS" | "PTP" | "DISPUTED" | "PAID" | "CLOSED";
 export type RiskBand = "HIGH" | "MEDIUM" | "LOW";
@@ -19,7 +25,7 @@ type RawCase = {
   overdue_amount: number; pending_amount: number; latest_score_id?: string | null;
   latest_score_value?: number | null; default_flag?: boolean;
   is_synthetic?: boolean; distance_km?: number | null; pin_lat?: number | null; pin_lng?: number | null;
-  opened_at?: string | null;
+  opened_at?: string | null; reassigned_at?: string | null;
 };
 type RawBorrower = {
   id: string; name: string | null; email: string | null; address: string | null;
@@ -59,7 +65,9 @@ export type PaymentLink = {
 };
 type RawAttempt = {
   id: string; case_id: string; kind: string; channel: string; template_key?: string | null;
-  status: string; guard_result: string; rule_ids?: string[] | null; sent_at?: string | null; created_at: string;
+  status: string; guard_result: string; rule_ids?: string[] | null;
+  call_duration_s?: number | null; recording_id?: string | null; retain_until?: string | null;
+  sent_at?: string | null; created_at: string;
 };
 type RawOutcome = {
   id: string; case_id: string; contact_attempt_id?: string | null; visit_id?: string | null;
@@ -75,7 +83,12 @@ export type RawVisit = {
   accuracy_band: string; fix_source: string; mocked?: boolean;
   gps_time?: string | null; device_time?: string | null; uptime_ms?: number | null;
   received_at?: string | null; distance_m?: number | null; flags?: string[] | null;
+  sync_result?: string | null; rule_ids?: string[] | null;
   created_at?: string | null;
+};
+export type RawMfiMeeting = {
+  id: string; case_id: string; borrower_id: string; meeting_date: string; attended: boolean;
+  device_time?: string | null; gps_time?: string | null; created_at?: string | null;
 };
 type RawPortfolio = { id: string; code: string; name: string; product: string };
 type RawRule = { id: string; portfolio_id: string; kind: string; params: Record<string, unknown> };
@@ -114,6 +127,7 @@ export type WorklistItem = {
   brokenSinceSync: boolean;
   unsentCount: number;
   readOnly: boolean;
+  reassignedAt: string | null;
   tier: "TOP" | "MIDDLE" | "BOTTOM";
 };
 
@@ -131,6 +145,7 @@ export type TimelineEntry = {
   | { kind: "allocation"; raw: RawAllocation }
   | { kind: "task"; raw: RawTask }
   | { kind: "visit"; raw: RawVisit }
+  | { kind: "mfi_meeting"; raw: RawMfiMeeting }
 );
 
 export type CaseDetailData = {
@@ -158,6 +173,9 @@ export type CaseDetailData = {
   contactWindow: { start: string; end: string };
   farVisitKm: number;
   recentVisitAt: string | null;
+  mfiMeetings: RawMfiMeeting[];
+  warnings: PhoneWarningItem[];
+  graceDaysLeft: number | null;
   compliance: {
     outsideWindow: boolean;
     notVisitable: boolean;
@@ -165,8 +183,12 @@ export type CaseDetailData = {
     conductDisputeOpen: boolean;
     anyDisputeOpen: boolean;
     tamilNaduWarning: boolean;
+    isMfiPortfolio: boolean;
+    missedMfiStreak: number;
+    mfiGateBlocked: boolean;
     isTerminal: boolean;
     canContact: boolean;
+    canCheckIn: boolean;
     canAct: boolean;
   };
   paymentLinks: PaymentLink[];
@@ -194,6 +216,7 @@ export type AgentProfileData = {
   home_pincode: string;
   iibf_cert_no: string | null;
   iibf_valid_until: string | null;
+  engaged_before_effective_date?: boolean;
 };
 
 function compareQueueOrder(a: WorklistItem, b: WorklistItem): number {
@@ -321,6 +344,7 @@ function buildWorklistItem(input: BuildWorklistInput): WorklistItem {
     brokenSinceSync,
     unsentCount,
     readOnly,
+    reassignedAt: c.reassigned_at ?? null,
     tier,
   };
 }
@@ -401,17 +425,18 @@ export async function readCaseDetail(caseId: string): Promise<CaseDetailData | n
   const c = JSON.parse(caseRow.data) as RawCase;
   const readOnly = caseRow.read_only === 1;
 
-  const [clockAndDemo, brokenRow, farKmRow, caseRecords, borrowerRow, globalRows, unsentRows] = await Promise.all([
+  const [clockAndDemo, brokenRow, farKmRow, caseRecords, borrowerRow, globalRows, unsentRows, agentProfile] = await Promise.all([
     readAppClockAndDemo(),
     db.getFirstAsync<{ v: string }>("SELECT v FROM meta WHERE k = 'broken_since_sync'"),
     db.getFirstAsync<{ v: string }>("SELECT v FROM meta WHERE k = 'far_visit_km'"),
     db.getAllAsync<{ tbl: string; data: string }>("SELECT tbl, data FROM records WHERE case_id = ? AND tbl <> 'cases'", caseId),
     db.getFirstAsync<{ data: string }>("SELECT data FROM records WHERE tbl = 'borrowers' AND id = ?", c.borrower_id),
-    db.getAllAsync<{ tbl: string; data: string }>("SELECT tbl, data FROM records WHERE tbl IN ('portfolios', 'portfolio_rules')"),
+    db.getAllAsync<{ tbl: string; data: string }>("SELECT tbl, data FROM records WHERE tbl IN ('portfolios', 'portfolio_rules', 'mfi_meetings')"),
     db.getAllAsync<{ client_uuid: string }>(
       "SELECT client_uuid FROM outbox WHERE case_id = ? AND status IN ('PENDING', 'SENDING')",
       caseId,
     ),
+    readAgentProfile(),
   ]);
   const parsedFarKm = farKmRow ? Number(farKmRow.v) : 5;
   const farVisitKm = Number.isFinite(parsedFarKm) && parsedFarKm > 0 ? parsedFarKm : 5;
@@ -433,12 +458,20 @@ export async function readCaseDetail(caseId: string): Promise<CaseDetailData | n
 
   const portfolios = parseJsonRows<RawPortfolio>(globalRows.filter((r) => r.tbl === "portfolios"));
   const rules = parseJsonRows<RawRule>(globalRows.filter((r) => r.tbl === "portfolio_rules"));
+  const mfiMeetings = parseJsonRows<RawMfiMeeting>(globalRows.filter((r) => r.tbl === "mfi_meetings"))
+    .filter((m) => m.borrower_id === c.borrower_id);
   const portfolio = portfolios.find((p) => p.id === c.portfolio_id) ?? null;
   const windowRule = rules.find((r) => r.portfolio_id === c.portfolio_id && r.kind === "CONTACT_WINDOW");
+  const mfiGateRule = rules.find((r) => r.portfolio_id === c.portfolio_id && r.kind === "MFI_MEETING_GATE");
   const contactWindow = {
     start: typeof windowRule?.params.start === "string" ? windowRule.params.start : portfolio?.product === "MFI" ? "09:00" : "08:00",
     end: typeof windowRule?.params.end === "string" ? windowRule.params.end : portfolio?.product === "MFI" ? "18:00" : "19:00",
   };
+  const isMfiPortfolio = Boolean(
+    typeof mfiGateRule?.params.enabled === "boolean" ? mfiGateRule.params.enabled : portfolio?.product === "MFI",
+  );
+  const missedMfiStreak = countConsecutiveMissedMeetings(mfiMeetings);
+  const mfiGateBlocked = isMfiPortfolio && missedMfiStreak < 2;
 
   const unsentIds = new Set(unsentRows.map((u) => u.client_uuid));
   const item = buildWorklistItem({
@@ -460,6 +493,8 @@ export async function readCaseDetail(caseId: string): Promise<CaseDetailData | n
   const conductDisputeOpen = disputes.some((d) => d.state === "OPEN" && d.type === "AGENT_CONDUCT");
   const anyDisputeOpen = disputes.some((d) => d.state === "OPEN");
   const tamilNaduWarning = (borrower?.state ?? "").trim().toLowerCase() === "tamil nadu";
+  const graceDaysLeft = graceDaysRemainingWithin30d(agentProfile, clockAndDemo.effectiveNowMs);
+  const warnings = collectPhoneWarnings({ borrowerState: borrower?.state ?? "", graceDaysLeft });
   const isTerminal = c.status === "PAID" || c.status === "CLOSED";
 
   const entries: TimelineEntry[] = [];
@@ -499,7 +534,16 @@ export async function readCaseDetail(caseId: string): Promise<CaseDetailData | n
       pendingSync: unsentIds.has(raw.id),
     });
   }
-  const recentVisitAt = recentCheckInWithinCooldown(visits, Date.now());
+  for (const raw of mfiMeetings) {
+    entries.push({
+      id: raw.id,
+      ...stamp(raw.gps_time ?? raw.device_time ?? raw.created_at ?? `${raw.meeting_date}T09:00:00+05:30`),
+      kind: "mfi_meeting",
+      raw,
+      pendingSync: unsentIds.has(raw.id),
+    });
+  }
+  const recentVisitAt = recentCheckInWithinCooldown(visits, clockAndDemo.effectiveNowMs);
 
   entries.sort((a, b) => (b.atMs !== a.atMs ? b.atMs - a.atMs : b.id > a.id ? 1 : -1));
 
@@ -528,6 +572,9 @@ export async function readCaseDetail(caseId: string): Promise<CaseDetailData | n
     contactWindow,
     farVisitKm,
     recentVisitAt,
+    mfiMeetings,
+    warnings,
+    graceDaysLeft,
     compliance: {
       outsideWindow,
       notVisitable: item.notVisitable,
@@ -535,8 +582,12 @@ export async function readCaseDetail(caseId: string): Promise<CaseDetailData | n
       conductDisputeOpen,
       anyDisputeOpen,
       tamilNaduWarning,
+      isMfiPortfolio,
+      missedMfiStreak,
+      mfiGateBlocked,
       isTerminal,
       canContact: !readOnly && !isTerminal && !conductDisputeOpen && !item.notVisitable && !outsideWindow,
+      canCheckIn: !readOnly && !isTerminal && !conductDisputeOpen && !item.notVisitable && !outsideWindow && !mfiGateBlocked,
       canAct: !readOnly && !isTerminal,
     },
     paymentLinks: byTbl("payment_links") as unknown as PaymentLink[],

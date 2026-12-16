@@ -12,10 +12,10 @@ from uuid import UUID
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
 
 from ..core.errors import ApiError
-from . import audit, case_state, classification, outbox, pii, rules_service, scoring, settings_service
+from . import audit, case_state, classification, guard, outbox, pii, rules_service, scoring, settings_service
 from .auth import Principal
 
-SCHEMA_VERSION = 3  # bump when the pulled tables change shape: phones then resync in full (R07-BR7)
+SCHEMA_VERSION = 5  # bump when the pulled tables change shape: phones then resync in full (R07-BR7)
 CURSOR_MAX_AGE = timedelta(days=30)  # R07-BR7
 MAX_ROWS = 50  # R07-BR5
 ActionType = Literal[
@@ -24,7 +24,7 @@ ActionType = Literal[
 # Action types whose tables arrive with a later ticket (Build Plan §3.2). Until then the row is rejected
 # with this reason and stays under "Failed" on the phone (R07-BR5).
 NOT_BUILT = {
-    "CASH": "TK-19", "NOTE_TEXT": "TK-21", "NOTE_VOICE": "TK-21", "MFI_MEETING": "TK-17",
+    "CASH": "TK-19", "NOTE_TEXT": "TK-21", "NOTE_VOICE": "TK-21",
 }
 
 
@@ -90,6 +90,11 @@ class VisitCheckinPayload(_Payload):
     mocked: bool = False
 
 
+class MfiMeetingPayload(_Payload):
+    meeting_date: date
+    attended: bool
+
+
 def _parse(model: type[_Payload], payload: dict):
     try:
         return model.model_validate(payload)
@@ -100,11 +105,12 @@ def _parse(model: type[_Payload], payload: dict):
 
 def _record(
     conn, p: Principal, case: dict, action: str, entity: str, entity_id: UUID, payload: dict,
-    *, row: dict | None = None,
+    *, row: dict | None = None, result: str = "OK", rule_ids: list[str] | None = None,
 ) -> int:
     return audit.record(
         conn, lender_id=p.lender_id, actor_id=p.user_id, actor_role=p.role, action=action, entity=entity,
-        entity_id=entity_id, payload={"case_id": case["id"], **payload}, org_unit_id=case["branch_id"],
+        entity_id=entity_id, result=result, rule_ids=rule_ids, payload={"case_id": case["id"], **payload},
+        org_unit_id=case["branch_id"],
         device_id=p.device_id if row is not None else None,
         device_time=row["device_time"] if row is not None else None,
         gps_time=row["gps_time"] if row is not None else None,
@@ -336,8 +342,10 @@ def _open_visit_escalation(
     )
 
 
-def _apply_visit_checkin(conn, p: Principal, case: dict, row: dict) -> tuple[UUID, str, list[str]]:
-    """E12, R06-BR1 to R06-BR7: validate payload, flag FAR/MOCK_LOCATION/CLOCK_MISMATCH/NO_FIX, re-check CR-01/CR-03."""
+def _apply_visit_checkin(
+    conn, p: Principal, case: dict, row: dict, *, alloc: dict | None = None,
+) -> tuple[UUID, str, list[str], list[dict]]:
+    """E12, R06-BR1 to R06-BR7, R15-BR6/7: validate payload, flag anomalies, re-check CR-01/CR-03/CR-14."""
     body = _parse(VisitCheckinPayload, row["payload"])
     if row["uptime_ms"] is None or row["uptime_ms"] < 0:
         raise Rejected("uptime_ms is required and must be >= 0 (R06-BR1)")
@@ -374,17 +382,41 @@ def _apply_visit_checkin(conn, p: Principal, case: dict, row: dict) -> tuple[UUI
 
     check_at = row["gps_time"] if has_fix else row["device_time"]
     rule_ids: list[str] = []
-    window = rules_service.ensure_portfolio_rules(
+    rules = rules_service.ensure_portfolio_rules(
         conn, lender_id=p.lender_id, portfolio_id=case["portfolio_id"],
-    )["CONTACT_WINDOW"]["params"]
+    )
+    window = rules["CONTACT_WINDOW"]["params"]
     if not window["start"] <= check_at.astimezone(classification.IST).strftime("%H:%M") < window["end"]:
         rule_ids.append("CR-01")
-    active_alloc = conn.execute(
-        "SELECT visitable_from FROM allocation WHERE case_id = %s AND lender_id = %s AND agent_id = %s AND state = 'ACTIVE' LIMIT 1",
+    active_alloc = alloc or conn.execute(
+        """SELECT visitable_from, notice_channel, notice_sent_at, posted_on
+           FROM allocation WHERE case_id = %s AND lender_id = %s AND agent_id = %s AND state = 'ACTIVE' LIMIT 1""",
         (case["id"], p.lender_id, p.user_id),
     ).fetchone()
-    if active_alloc is not None and active_alloc["visitable_from"] is not None and check_at < active_alloc["visitable_from"]:
-        rule_ids.append("CR-03")
+    if active_alloc is not None:
+        if active_alloc.get("notice_channel") == "POST" and active_alloc.get("posted_on") is None and active_alloc.get("visitable_from") is None:
+            rule_ids.append("CR-03")
+        elif active_alloc.get("visitable_from") is not None and check_at < active_alloc["visitable_from"]:
+            rule_ids.append("CR-03")
+    if guard.mfi_visit_blocked(conn, rules=rules, lender_id=p.lender_id, borrower_id=case["borrower_id"]):
+        rule_ids.extend(["R15-BR6", "CR-14"])
+
+    borrower_row = conn.execute(
+        "SELECT id, state FROM borrower WHERE id = %s AND lender_id = %s",
+        (case["borrower_id"], p.lender_id),
+    ).fetchone()
+    warnings = guard.outbound_warnings(
+        conn, lender_id=p.lender_id, borrower=borrower_row, caps=None, now=check_at,
+        actor_id=p.user_id, actor_role=p.role, will_add_contact=False,
+    )
+    if band in ("WEAK", "POOR"):
+        warnings.append({"rule_id": "R06-BR4", "message": f"GPS accuracy is {band} ({round(float(body.accuracy_m))} m)."})
+    if "FAR" in flags:
+        warnings.append({"rule_id": "R06-BR5", "message": f"Visit is {distance_m} m from pin-code centroid."})
+    if "CLOCK_MISMATCH" in flags:
+        warnings.append({"rule_id": "R06-BR6", "message": "GPS time and phone time differ by more than 5 minutes."})
+    if "NO_FIX" in flags:
+        warnings.append({"rule_id": "R06-BR3", "message": "No GPS fix captured for visit."})
 
     sync_result = "FLAGGED_VIOLATION" if rule_ids else "APPLIED"
     review_state = "FLAGGED" if flags else "NOT_FLAGGED"
@@ -413,8 +445,14 @@ def _apply_visit_checkin(conn, p: Principal, case: dict, row: dict) -> tuple[UUI
         "accuracy_band": band,
         "flags": flags,
         "distance_m": distance_m,
+        **({"warnings": warnings} if warnings else {}),
     }
-    seq = _record(conn, p, case, "VISIT_RECORDED", "visit", row["client_uuid"], event, row=row)
+    audit_rules = list(dict.fromkeys([*rule_ids, *[w["rule_id"] for w in warnings]])) or None
+    audit_result = "FLAGGED" if (flags or rule_ids) else "OK"
+    seq = _record(
+        conn, p, case, "VISIT_RECORDED", "visit", row["client_uuid"], event,
+        row=row, result=audit_result, rule_ids=audit_rules,
+    )
     outbox.emit(
         conn, lender_id=p.lender_id, event_type="visit.recorded", entity="visit", entity_id=row["client_uuid"],
         case_id=case["id"], case_version=case["version"], actor_id=p.user_id, actor_role=p.role,
@@ -451,7 +489,45 @@ def _apply_visit_checkin(conn, p: Principal, case: dict, row: dict) -> tuple[UUI
             conn, lender_id=p.lender_id, case_id=case["id"], trigger="VISIT_LOGGED",
             actor_id=p.user_id, actor_role=p.role,
         )
-    return row["client_uuid"], sync_result, rule_ids
+    return row["client_uuid"], sync_result, rule_ids, warnings
+
+
+def _apply_mfi_meeting(conn, p: Principal, case: dict, row: dict) -> UUID:
+    """E35, R15-BR6: record microfinance group-meeting attendance from M11."""
+    body = _parse(MfiMeetingPayload, row["payload"])
+    eff_today = classification.effective_today(conn, p.lender_id)
+    cap_date = (row["gps_time"] or row["device_time"]).astimezone(classification.IST).date()
+    if body.meeting_date > max(eff_today, cap_date):
+        raise Rejected("meeting_date cannot be in the future (E35)")
+    if conn.execute(
+        "SELECT 1 FROM mfi_meeting WHERE borrower_id = %s AND meeting_date = %s AND deleted_at IS NULL",
+        (case["borrower_id"], body.meeting_date),
+    ).fetchone():
+        raise Rejected("attendance for this borrower and date is already recorded (E35)")
+    conn.execute(
+        """INSERT INTO mfi_meeting
+               (id, lender_id, case_id, borrower_id, agent_id, meeting_date, attended, device_time, gps_time)
+           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+        (
+            row["client_uuid"], p.lender_id, case["id"], case["borrower_id"], p.user_id,
+            body.meeting_date, body.attended, row["device_time"], row["gps_time"],
+        ),
+    )
+    event = {
+        "borrower_id": case["borrower_id"],
+        "meeting_date": body.meeting_date.isoformat(),
+        "attended": body.attended,
+    }
+    seq = _record(
+        conn, p, case, "MFI_MEETING_RECORDED", "mfi_meeting", row["client_uuid"], event,
+        row=row, rule_ids=["R15-BR6"],
+    )
+    outbox.emit(
+        conn, lender_id=p.lender_id, event_type="mfi_meeting.recorded", entity="mfi_meeting",
+        entity_id=row["client_uuid"], case_id=case["id"], case_version=case["version"],
+        actor_id=p.user_id, actor_role=p.role, audit_seq=seq, payload=event,
+    )
+    return row["client_uuid"]
 
 
 HANDLERS = {
@@ -459,6 +535,7 @@ HANDLERS = {
     "OUTCOME": _apply_outcome,
     "PROMISE": _apply_promise,
     "DISPUTE": _apply_dispute,
+    "MFI_MEETING": _apply_mfi_meeting,
     "CALL_REMINDER": _apply_call_reminder,
 }
 
@@ -474,17 +551,40 @@ def _apply_row(conn, p: Principal, row: dict) -> dict:
     case = conn.execute(
         "SELECT * FROM collection_case WHERE id = %s AND lender_id = %s", (row["case_id"], p.lender_id)
     ).fetchone()
-    entity_id, reason, rule_ids = None, None, []
+    entity_id, reason, rule_ids, warnings = None, None, [], []
+    reassigned_at, preserved = None, False
     allocation = case and conn.execute(
-        "SELECT state, end_reason FROM allocation WHERE case_id = %s AND agent_id = %s AND state IN ('ACTIVE', 'ENDED')"
-        " ORDER BY (state = 'ACTIVE') DESC LIMIT 1",
+        """SELECT state, end_reason, ended_at, visitable_from, notice_channel, notice_sent_at, posted_on
+           FROM allocation WHERE case_id = %s AND agent_id = %s AND state IN ('ACTIVE', 'ENDED')
+           ORDER BY (state = 'ACTIVE') DESC, ended_at DESC NULLS LAST, updated_at DESC LIMIT 1""",
         (case["id"], p.user_id),
     ).fetchone()
     if allocation is None:
         result, reason = "REJECTED_INVALID", "the case is not allocated to you"
     # Paid or closed while the phone was offline: the event still goes into the timeline (R21-BR11).
     elif allocation["state"] != "ACTIVE" and allocation["end_reason"] not in ("PAID", "CLOSED"):
-        result, reason = "REJECTED_REASSIGNED", "the case was reassigned (R04-BR13)"
+        result = "REJECTED_REASSIGNED"
+        reassigned_at = allocation["ended_at"]
+        if reassigned_at is not None:
+            reason = f"Reassigned by your manager on {reassigned_at.astimezone(classification.IST).strftime('%d %b %Y')} (R04-BR13)"
+        else:
+            reason = "the case was reassigned (R04-BR13)"
+        # R04-BR13: visits (and TK-21 notes) captured before reassignment stay on the case for the new owner.
+        capture_at = row["gps_time"] if row["gps_time"] is not None else row["device_time"]
+        if (
+            allocation["end_reason"] == "REASSIGNED"
+            and row["action_type"] == "VISIT_CHECKIN"
+            and reassigned_at is not None
+            and capture_at < reassigned_at
+        ):
+            try:
+                with conn.transaction():
+                    entity_id, _visit_res, rule_ids, warnings = _apply_visit_checkin(
+                        conn, p, case, row, alloc=allocation
+                    )
+                preserved = True
+            except Rejected as exc:
+                result, reason = "REJECTED_INVALID", str(exc)
     elif row["action_type"] in NOT_BUILT:
         result, reason = "REJECTED_INVALID", f"{row['action_type']} is not accepted yet ({NOT_BUILT[row['action_type']]})"
     else:
@@ -492,7 +592,10 @@ def _apply_row(conn, p: Principal, row: dict) -> dict:
             with conn.transaction():  # a savepoint: a rejected row leaves nothing behind
                 outcome = HANDLERS[row["action_type"]](conn, p, case, row)
             if isinstance(outcome, tuple):
-                entity_id, result, rule_ids = outcome
+                if len(outcome) == 4:
+                    entity_id, result, rule_ids, warnings = outcome
+                else:
+                    entity_id, result, rule_ids = outcome
             else:
                 entity_id, result = outcome, "APPLIED"
         except Rejected as exc:
@@ -510,6 +613,9 @@ def _apply_row(conn, p: Principal, row: dict) -> dict:
         **({"entity_id": entity_id} if entity_id else {}),
         **({"reason": reason} if reason else {}),
         **({"rule_ids": rule_ids} if rule_ids else {}),
+        **({"warnings": warnings} if warnings else {}),
+        **({"reassigned_at": reassigned_at} if reassigned_at else {}),
+        **({"preserved": True} if preserved else {}),
     }
 
 
@@ -586,10 +692,13 @@ _TABLES = {
                           r.created_at, r.updated_at, NULL::timestamptz AS deleted_at,
                           y.case_id AS _case_id, r.updated_at AS _changed_at
                    FROM receipt r JOIN payment y ON y.id = r.payment_id""",
-    "contact_attempts": """SELECT id, case_id, kind, channel, template_key, language, status, guard_result, rule_ids,
-                                  sent_at, created_at, NULL::timestamptz AS deleted_at,
-                                  case_id AS _case_id, created_at AS _changed_at
-                           FROM contact_attempt""",
+    "contact_attempts": """SELECT a.id, a.case_id, a.kind, a.channel, a.template_key, a.language, a.status,
+                                  a.guard_result, a.rule_ids, a.call_duration_s, r.id AS recording_id,
+                                  r.retain_until, a.sent_at, a.created_at, NULL::timestamptz AS deleted_at,
+                                  a.case_id AS _case_id,
+                                  GREATEST(a.created_at, coalesce(r.updated_at, a.created_at)) AS _changed_at
+                           FROM contact_attempt a
+                           LEFT JOIN recording r ON r.contact_attempt_id = a.id AND r.lender_id = a.lender_id""",
     "contact_outcomes": """SELECT id, case_id, contact_attempt_id, visit_id, who_reached, result, callback_at,
                                   CASE WHEN agent_id = %(me)s THEN note ELSE NULL END AS note,
                                   received_at, updated_at, deleted_at,
@@ -598,7 +707,7 @@ _TABLES = {
     "visits": """SELECT id, case_id, (agent_id = %(me)s) AS is_mine,
                         lat::float AS lat, lng::float AS lng, accuracy_m::float AS accuracy_m,
                         accuracy_band, fix_source, mocked, gps_time, device_time, uptime_ms,
-                        received_at, distance_m, flags, updated_at, deleted_at,
+                        received_at, distance_m, flags, sync_result, rule_ids, updated_at, deleted_at,
                         case_id AS _case_id, updated_at AS _changed_at
                  FROM visit""",
     "agent_tasks": """SELECT id, case_id, kind, promise_id, due_at, state, created_at, updated_at,
@@ -630,7 +739,8 @@ def pull(conn, p: Principal, *, last_pulled_at: datetime | None, schema_version:
     _touch(conn, p)
     since = last_pulled_at - _OVERLAP if last_pulled_at is not None else None
     allocs = conn.execute(
-        "SELECT case_id, state, updated_at FROM allocation WHERE agent_id = %s AND lender_id = %s AND state IN ('ACTIVE', 'ENDED')",
+        "SELECT case_id, state, end_reason, ended_at, updated_at FROM allocation"
+        " WHERE agent_id = %s AND lender_id = %s AND state IN ('ACTIVE', 'ENDED')",
         (p.user_id, p.lender_id),
     ).fetchall()
     scope = [a["case_id"] for a in allocs if a["state"] == "ACTIVE"]
@@ -659,11 +769,28 @@ def pull(conn, p: Principal, *, last_pulled_at: datetime | None, schema_version:
         views.append({**view, "case_id": b["case_id"]})  # the phone drops it with its case
     changes["borrowers"] = {"created": [], "updated": views, "deleted": []}
 
+    mfi_rows = conn.execute(
+        """SELECT DISTINCT ON (m.id)
+                  m.id, m.case_id, m.borrower_id, m.meeting_date, m.attended,
+                  m.device_time, m.gps_time, m.created_at, m.updated_at, m.deleted_at
+           FROM mfi_meeting m
+           JOIN collection_case c ON c.borrower_id = m.borrower_id AND c.lender_id = m.lender_id
+           WHERE c.id = ANY(%(scope)s)
+             AND (%(since)s::timestamptz IS NULL OR m.updated_at > %(since)s OR c.id = ANY(%(new)s))
+           ORDER BY m.id""",
+        params,
+    ).fetchall()
+    changes["mfi_meetings"] = _split(mfi_rows)
+
     # Out of scope since the cursor (reassigned, paid, closed): a delete for this device (R07-BR3). The phone
     # keeps a case read-only instead while it still holds unsent rows for it (R04-BR13).
+    reassigned_dates: dict[str, datetime] = {}
     if since is not None:
         left = {a["case_id"] for a in allocs if a["state"] == "ENDED" and a["updated_at"] > since} - set(scope)
         changes["cases"]["deleted"].extend(left)
+        for a in allocs:
+            if a["case_id"] in left and a["end_reason"] == "REASSIGNED" and a["ended_at"] is not None:
+                reassigned_dates[str(a["case_id"])] = a["ended_at"]
 
     portfolios = conn.execute(
         """SELECT id, code, name, product FROM portfolio
@@ -698,7 +825,7 @@ def pull(conn, p: Principal, *, last_pulled_at: datetime | None, schema_version:
                   lr.gro_name, lr.gro_phone, lr.gro_email, lr.gro_address,
                   ap.id_card_no, ap.auth_letter_ref, ap.authorised_from, ap.authorised_until,
                   ap.photo_ref, ap.home_pincode, ap.iibf_cert_no, ap.iibf_valid_until,
-                  ap.updated_at
+                  ap.engaged_before_effective_date, ap.updated_at
            FROM agent_profile ap
            JOIN app_user u ON u.id = ap.user_id AND u.lender_id = ap.lender_id
            JOIN lender lr ON lr.id = ap.lender_id
@@ -719,4 +846,5 @@ def pull(conn, p: Principal, *, last_pulled_at: datetime | None, schema_version:
         "effective_now": eff_now,
         "demo_mode": demo_mode,
         "far_visit_km": far_visit_km,
+        **({"reassigned_dates": reassigned_dates} if reassigned_dates else {}),
     }

@@ -13,6 +13,8 @@ import { colors, radius, space, type } from "../theme";
 import {
   CapturedFix,
   captureVisitFix,
+  collectPhoneWarnings,
+  evaluateVisitGates,
   haversineDistanceMeters,
   previewVisitFlags,
 } from "../visit";
@@ -46,7 +48,7 @@ export function CheckInScreen({
   onBack: () => void;
   onCheckedIn: (visitId: string) => void;
 }) {
-  const { item, borrower, farVisitKm, recentVisitAt, demoMode } = detail;
+  const { item, borrower, contactWindow, compliance, farVisitKm, recentVisitAt, demoMode, effectiveNowMs } = detail;
   const [capturing, setCapturing] = useState(true);
   const [fix, setFix] = useState<CapturedFix | null>(null);
   const [saving, setSaving] = useState(false);
@@ -87,6 +89,51 @@ export function CheckInScreen({
     });
   }, [fix, distanceM, farVisitKm]);
 
+  const gatePreview = useMemo(() => {
+    if (!fix) return null;
+    const checkMs = Date.parse(fix.gpsTimeIso ?? fix.deviceTimeIso);
+    return evaluateVisitGates({
+      checkAtMs: Number.isFinite(checkMs) ? checkMs : effectiveNowMs,
+      contactWindow,
+      visitableFromIso: item.visitableFrom,
+      awaitingPostDate: item.awaitingPostDate,
+      conductDisputeOpen: compliance.conductDisputeOpen,
+      isMfiPortfolio: compliance.isMfiPortfolio,
+      missedMfiStreak: compliance.missedMfiStreak,
+      isTerminal: compliance.isTerminal,
+      readOnly: item.readOnly,
+    });
+  }, [fix, effectiveNowMs, contactWindow, item, compliance]);
+
+  const gateRefusalText = useMemo(() => {
+    if (!gatePreview || gatePreview.allowed) return null;
+    const parts: string[] = [];
+    if (gatePreview.blocks.includes("OUTSIDE_WINDOW")) {
+      parts.push(`${translate(lang, "checkInOutsideWindowGps")} (${contactWindow.start}–${contactWindow.end} · CR-01)`);
+    }
+    if (gatePreview.blocks.includes("AWAITING_POST")) {
+      parts.push(translate(lang, "awaitingPostBanner"));
+    } else if (gatePreview.blocks.includes("BEFORE_VISITABLE") && item.visitableFrom) {
+      parts.push(`${translate(lang, "beforeVisitablePrefix")} (${formatIstTime(item.visitableFrom)} · CR-03)`);
+    }
+    if (gatePreview.blocks.includes("MFI_MEETING_GATE")) {
+      parts.push(translate(lang, "mfiGateBlockedBanner"));
+    }
+    if (gatePreview.blocks.includes("CONDUCT_DISPUTE")) {
+      parts.push(translate(lang, "conductBlockBanner"));
+    }
+    return `${translate(lang, "checkInRefusedBanner")} ${parts.join(" · ") || gatePreview.ruleIds.join(", ")}`;
+  }, [gatePreview, lang, contactWindow, item.visitableFrom]);
+
+  const phoneWarnings = useMemo(() => {
+    return collectPhoneWarnings({
+      borrowerState: borrower.state,
+      graceDaysLeft: detail.graceDaysLeft,
+      flags,
+      accuracyBand: fix?.accuracyBand,
+    });
+  }, [borrower.state, detail.graceDaysLeft, flags, fix]);
+
   async function submitCheckIn() {
     if (submittedRef.current || saving) return;
     if (recentVisitAt) {
@@ -98,6 +145,24 @@ export function CheckInScreen({
     setErrorMsg(null);
     try {
       const currentFix = fix ?? (await readFixFromDevice());
+      const checkMs = Date.parse(currentFix.gpsTimeIso ?? currentFix.deviceTimeIso);
+      const freshGate = evaluateVisitGates({
+        checkAtMs: Number.isFinite(checkMs) ? checkMs : effectiveNowMs,
+        contactWindow,
+        visitableFromIso: item.visitableFrom,
+        awaitingPostDate: item.awaitingPostDate,
+        conductDisputeOpen: compliance.conductDisputeOpen,
+        isMfiPortfolio: compliance.isMfiPortfolio,
+        missedMfiStreak: compliance.missedMfiStreak,
+        isTerminal: compliance.isTerminal,
+        readOnly: item.readOnly,
+      });
+      if (!freshGate.allowed) {
+        submittedRef.current = false;
+        setFix(currentFix);
+        setErrorMsg(gateRefusalText ?? `${translate(lang, "checkInRefusedBanner")} ${freshGate.ruleIds.join(", ")}`);
+        return;
+      }
       const dist =
         currentFix.lat !== null && currentFix.lng !== null && item.pinLat !== null && item.pinLng !== null
           ? haversineDistanceMeters(currentFix.lat, currentFix.lng, item.pinLat, item.pinLng)
@@ -225,6 +290,16 @@ export function CheckInScreen({
         {fix && !flags.includes("NO_FIX") && (fix.accuracyBand === "WEAK" || fix.accuracyBand === "POOR") ? (
           <Banner tone="warn" text={translate(lang, "checkInWeakWarning")} />
         ) : null}
+        {phoneWarnings.some((w) => w.kind === "CR18") ? (
+          <Banner tone="warn" text={translate(lang, "tamilNaduBanner")} />
+        ) : null}
+        {phoneWarnings.some((w) => w.kind === "CR04") && detail.graceDaysLeft !== null ? (
+          <Banner
+            tone="warn"
+            text={`${translate(lang, "graceWarningPrefix")} ${detail.graceDaysLeft} ${translate(lang, "graceWarningSuffix")}`}
+          />
+        ) : null}
+        {gateRefusalText ? <Banner tone="bad" text={gateRefusalText} /> : null}
 
         <View style={styles.card}>
           <Text style={styles.kvLabel}>{translate(lang, "addressLabel")}</Text>

@@ -49,9 +49,13 @@ function renderTimelineContent(entry: TimelineEntry, lang: Language): { title: s
         : entry.raw.status === "DELIVERED" ? translate(lang, "tlDelivered")
         : entry.raw.status === "FAILED" ? translate(lang, "tlFailed")
         : translate(lang, "tlSent");
+      const durPart = typeof entry.raw.call_duration_s === "number" ? ` · ${entry.raw.call_duration_s}s` : "";
+      const subParts: string[] = [];
+      if (entry.raw.rule_ids?.length) subParts.push(entry.raw.rule_ids.join(", "));
+      if (entry.raw.retain_until) subParts.push(`${translate(lang, "tlRetainUntil")}: ${formatDate(entry.raw.retain_until, lang)}`);
       return {
-        title: `${prefix} · ${ch}${tplText ? ` · ${tplText}` : ""} · ${statusWord}`,
-        subtitle: entry.raw.rule_ids?.length ? entry.raw.rule_ids.join(", ") : "",
+        title: `${prefix} · ${ch}${tplText ? ` · ${tplText}` : ""} · ${statusWord}${durPart}`,
+        subtitle: subParts.join(" · "),
       };
     }
     case "promise": {
@@ -121,9 +125,18 @@ function renderTimelineContent(entry: TimelineEntry, lang: Language): { title: s
         parts.push(`${(entry.raw.distance_m / 1000).toFixed(1)} ${translate(lang, "kmUnit")}`);
       }
       const subParts = (entry.raw.flags ?? []).map((f) => visitFlagLabel(f, lang));
+      if (entry.raw.sync_result === "FLAGGED_VIOLATION" && entry.raw.rule_ids?.length) {
+        subParts.push(`FLAGGED_VIOLATION (${entry.raw.rule_ids.join(", ")})`);
+      }
       return {
         title: parts.join(" · "),
         subtitle: subParts.join(" · "),
+      };
+    }
+    case "mfi_meeting": {
+      return {
+        title: `${translate(lang, "tlMfiMeeting")} · ${entry.raw.attended ? translate(lang, "mfiAttended") : translate(lang, "mfiMissed")}`,
+        subtitle: `${formatDate(entry.raw.meeting_date, lang)} · R15-BR6`,
       };
     }
   }
@@ -154,7 +167,9 @@ export function CaseScreen({
   onBack,
   onOpenSync,
   onOpenIdCard,
+  onOpenCall,
   onOpenCheckIn,
+  onOpenMfiMeeting,
   onOpenOutcome,
   onOpenPromise,
   onOpenDispute,
@@ -172,7 +187,9 @@ export function CaseScreen({
   onBack: () => void;
   onOpenSync: () => void;
   onOpenIdCard: () => void;
+  onOpenCall: () => void;
   onOpenCheckIn: () => void;
+  onOpenMfiMeeting: () => void;
   onOpenOutcome: (mode: "CALL" | "VISIT") => void;
   onOpenPromise: () => void;
   onOpenDispute: () => void;
@@ -255,8 +272,31 @@ export function CaseScreen({
           </Pressable>
         ) : null}
 
-        {item.readOnly ? <Banner tone="warn" text={translate(lang, "readOnlyBanner")} /> : null}
+        {item.readOnly ? (
+          <Banner
+            tone="warn"
+            text={
+              item.reassignedAt
+                ? `${translate(lang, "reassignedByManagerPrefix")} ${formatDate(item.reassignedAt, lang)}`
+                : translate(lang, "readOnlyBanner")
+            }
+          />
+        ) : null}
         {compliance.tamilNaduWarning ? <Banner tone="warn" text={translate(lang, "tamilNaduBanner")} /> : null}
+        {detail.graceDaysLeft !== null ? (
+          <Banner
+            tone="warn"
+            text={`${translate(lang, "graceWarningPrefix")} ${detail.graceDaysLeft} ${translate(lang, "graceWarningSuffix")}`}
+          />
+        ) : null}
+        {compliance.isMfiPortfolio ? (
+          <Banner
+            tone={compliance.mfiGateBlocked ? "bad" : "info"}
+            text={`${translate(lang, "mfiStreakPrefix")} ${compliance.missedMfiStreak}/2 · ${
+              compliance.mfiGateBlocked ? translate(lang, "mfiGateBlockedBanner") : translate(lang, "mfiGateUnlocked")
+            }`}
+          />
+        ) : null}
         {compliance.conductDisputeOpen ? (
           <Banner tone="bad" text={translate(lang, "conductBlockBanner")} />
         ) : compliance.anyDisputeOpen ? (
@@ -337,6 +377,9 @@ export function CaseScreen({
               <ActionButton label={translate(lang, "actionPromise")} variant="secondary" onPress={onOpenPromise} style={styles.halfBtn} />
               <ActionButton label={translate(lang, "actionDispute")} variant="secondary" onPress={onOpenDispute} style={styles.halfBtn} />
               <ActionButton label={translate(lang, "actionCollect")} variant="secondary" onPress={onOpenCollect} style={styles.halfBtn} />
+              {compliance.isMfiPortfolio ? (
+                <ActionButton label={translate(lang, "actionRecordMfiMeeting")} variant="secondary" onPress={onOpenMfiMeeting} style={styles.halfBtn} />
+              ) : null}
               {!compliance.conductDisputeOpen ? (
                 <ActionButton label={translate(lang, "actionRemindMe")} variant="secondary" onPress={() => void scheduleCallReminder()} style={styles.halfBtn} />
               ) : null}
@@ -373,7 +416,7 @@ export function CaseScreen({
             disabled={visitableBlocked}
             onPress={() => {
               if (!online) setInlineHint(translate(lang, "callOfflineHint"));
-              else onOpenOutcome("CALL");
+              else onOpenCall();
             }}
             style={styles.barBtn}
           />
@@ -381,7 +424,7 @@ export function CaseScreen({
             label={translate(lang, "actionCheckIn")}
             variant="secondary"
             tall
-            disabled={visitableBlocked}
+            disabled={visitableBlocked || compliance.mfiGateBlocked}
             onPress={() => {
               if (detail.recentVisitAt) {
                 setInlineHint(`${translate(lang, "alreadyCheckedInPrefix")} ${formatIstTime(detail.recentVisitAt)}`);

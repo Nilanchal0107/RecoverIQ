@@ -191,3 +191,145 @@ export async function captureVisitFix(provider: LocationProvider): Promise<Captu
     uptimeMs,
   };
 }
+
+export const GRACE_ENDS_ISO = "2028-01-01";
+const IST_OFFSET_MS = 330 * 60_000;
+
+/** Format UTC epoch milliseconds as IST HH:MM independently of device local timezone (R06-AC6, CR-01). */
+export function istHhmm(ms: number): string {
+  const ist = new Date(ms + IST_OFFSET_MS);
+  const hh = String(ist.getUTCHours()).padStart(2, "0");
+  const mm = String(ist.getUTCMinutes()).padStart(2, "0");
+  return `${hh}:${mm}`;
+}
+
+/** Format UTC epoch milliseconds as IST YYYY-MM-DD independently of device local timezone (CR-04). */
+export function istDayIso(ms: number): string {
+  const ist = new Date(ms + IST_OFFSET_MS);
+  const y = ist.getUTCFullYear();
+  const m = String(ist.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(ist.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+/** Count consecutive recent missed MFI group meetings up to 2 (R15-BR6, CR-14). */
+export function countConsecutiveMissedMeetings(
+  meetings: { meeting_date: string; attended: boolean; created_at?: string | null }[],
+): number {
+  const sorted = [...meetings].sort((a, b) => {
+    if (a.meeting_date !== b.meeting_date) return a.meeting_date < b.meeting_date ? 1 : -1;
+    const ca = a.created_at ?? "";
+    const cb = b.created_at ?? "";
+    return ca === cb ? 0 : ca < cb ? 1 : -1;
+  });
+  let streak = 0;
+  for (const m of sorted) {
+    if (m.attended) break;
+    streak += 1;
+    if (streak >= 2) break;
+  }
+  return streak;
+}
+
+export type VisitBlockCode =
+  | "READ_ONLY"
+  | "TERMINAL"
+  | "CONDUCT_DISPUTE"
+  | "AWAITING_POST"
+  | "BEFORE_VISITABLE"
+  | "OUTSIDE_WINDOW"
+  | "MFI_MEETING_GATE";
+
+export type VisitGateResult = {
+  allowed: boolean;
+  blocks: VisitBlockCode[];
+  ruleIds: string[];
+};
+
+/** Evaluate every phone-side visit check-in guard before queueing (R04-AC5, R06-AC6, R15-AC7, CR-01/03/14). */
+export function evaluateVisitGates(params: {
+  checkAtMs: number;
+  contactWindow: { start: string; end: string };
+  visitableFromIso: string | null;
+  awaitingPostDate: boolean;
+  conductDisputeOpen: boolean;
+  isMfiPortfolio: boolean;
+  missedMfiStreak: number;
+  isTerminal: boolean;
+  readOnly: boolean;
+}): VisitGateResult {
+  const blocks: VisitBlockCode[] = [];
+  const rules: string[] = [];
+  const push = (code: VisitBlockCode, ...ruleCodes: string[]) => {
+    blocks.push(code);
+    for (const r of ruleCodes) {
+      if (!rules.includes(r)) rules.push(r);
+    }
+  };
+
+  if (params.readOnly) push("READ_ONLY", "R04-BR13");
+  if (params.isTerminal) push("TERMINAL", "R21-BR2");
+  if (params.conductDisputeOpen) push("CONDUCT_DISPUTE", "R11-BR7");
+  if (params.awaitingPostDate) {
+    push("AWAITING_POST", "CR-03");
+  } else if (params.visitableFromIso) {
+    const vfMs = Date.parse(params.visitableFromIso);
+    if (Number.isFinite(vfMs) && params.checkAtMs < vfMs) {
+      push("BEFORE_VISITABLE", "CR-03", "R04-BR9");
+    }
+  }
+  const hhmm = istHhmm(params.checkAtMs);
+  if (!(hhmm >= params.contactWindow.start && hhmm < params.contactWindow.end)) {
+    push("OUTSIDE_WINDOW", "CR-01");
+  }
+  if (params.isMfiPortfolio && params.missedMfiStreak < 2) {
+    push("MFI_MEETING_GATE", "R15-BR6", "CR-14");
+  }
+  return { allowed: blocks.length === 0, blocks, ruleIds: rules };
+}
+
+/** Days left in CR-04 IIBF certificate grace when <= 30 days, or null (R15-BR7). */
+export function graceDaysRemainingWithin30d(
+  profile: {
+    iibf_cert_no?: string | null;
+    iibf_valid_until?: string | null;
+    engaged_before_effective_date?: boolean;
+  } | null,
+  effectiveNowMs: number,
+): number | null {
+  if (!profile || !profile.engaged_before_effective_date) return null;
+  const todayIso = istDayIso(effectiveNowMs);
+  if (profile.iibf_cert_no && profile.iibf_valid_until && profile.iibf_valid_until >= todayIso) {
+    return null;
+  }
+  const todayMs = Date.parse(`${todayIso}T00:00:00Z`);
+  const graceMs = Date.parse(`${GRACE_ENDS_ISO}T00:00:00Z`);
+  const days = Math.round((graceMs - todayMs) / 86_400_000);
+  return days > 0 && days <= 30 ? days : null;
+}
+
+export type PhoneWarningItem = { ruleId: string; kind: "CR18" | "CR04" | "GPS_WEAK_OR_POOR" | "GPS_FAR" | "GPS_CLOCK" | "GPS_NO_FIX" };
+
+/** Non-blocking warnings shown on the phone (R15-BR7, CR-18, CR-04, R06). */
+export function collectPhoneWarnings(params: {
+  borrowerState: string;
+  graceDaysLeft: number | null;
+  flags?: VisitFlag[];
+  accuracyBand?: AccuracyBand;
+}): PhoneWarningItem[] {
+  const out: PhoneWarningItem[] = [];
+  if ((params.borrowerState ?? "").trim().toLowerCase() === "tamil nadu") {
+    out.push({ ruleId: "CR-18", kind: "CR18" });
+  }
+  if (params.graceDaysLeft !== null) {
+    out.push({ ruleId: "CR-04", kind: "CR04" });
+  }
+  const flags = params.flags ?? [];
+  if (flags.includes("NO_FIX")) out.push({ ruleId: "R06-BR3", kind: "GPS_NO_FIX" });
+  if (flags.includes("FAR")) out.push({ ruleId: "R06-BR5", kind: "GPS_FAR" });
+  if (flags.includes("CLOCK_MISMATCH")) out.push({ ruleId: "R06-BR6", kind: "GPS_CLOCK" });
+  if (!flags.includes("NO_FIX") && (params.accuracyBand === "WEAK" || params.accuracyBand === "POOR")) {
+    out.push({ ruleId: "R06-BR4", kind: "GPS_WEAK_OR_POOR" });
+  }
+  return out;
+}
