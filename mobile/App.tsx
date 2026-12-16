@@ -15,6 +15,7 @@ import { Language, TranslationKey, translate, translations } from "./src/localiz
 import { clearPinData, clearPinVerifier, clearSessionData, createPin, DEVICE_KEY, hasPinVerifier, LANGUAGE_KEY, PHONE_KEY, SESSION_KEY, verifyPin } from "./src/pin";
 import { AuthLetterScreen, MeScreen, ProgressScreen, SettingsScreen } from "./src/screens/AgentProfileScreens";
 import { CaseScreen } from "./src/screens/CaseScreen";
+import { CheckInScreen } from "./src/screens/CheckInScreen";
 import { CollectScreen, DisputeScreen, PromiseScreen } from "./src/screens/FlowScreens";
 import { OutcomeScreen } from "./src/screens/OutcomeScreen";
 import { SyncScreen } from "./src/screens/SyncScreen";
@@ -27,7 +28,8 @@ type TabName = "cases" | "sync" | "progress" | "me";
 type AppRoute =
   | { name: "tabs" }
   | { name: "case"; caseId: string }
-  | { name: "outcome"; caseId: string; mode: "CALL" | "VISIT" }
+  | { name: "checkin"; caseId: string }
+  | { name: "outcome"; caseId: string; mode: "CALL" | "VISIT"; visitId?: string }
   | { name: "promise"; caseId: string }
   | { name: "dispute"; caseId: string; initialType?: DisputeType }
   | { name: "collect"; caseId: string }
@@ -82,7 +84,7 @@ export default function App() {
   const { state: sync, syncNow } = useSync(tokens, signedIn, onRevoked);
 
   const activeCaseId =
-    route.name === "case" || route.name === "outcome" || route.name === "promise" || route.name === "dispute" || route.name === "collect"
+    route.name === "case" || route.name === "checkin" || route.name === "outcome" || route.name === "promise" || route.name === "dispute" || route.name === "collect"
       ? route.caseId
       : null;
 
@@ -120,7 +122,7 @@ export default function App() {
   useEffect(() => {
     if (screen !== "app") return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (route.name === "outcome" || route.name === "promise" || route.name === "dispute" || route.name === "collect") {
+      if (route.name === "checkin" || route.name === "outcome" || route.name === "promise" || route.name === "dispute" || route.name === "collect") {
         setRoute({ name: "case", caseId: route.caseId });
         return true;
       }
@@ -530,10 +532,23 @@ export default function App() {
               setRoute({ name: "tabs" });
             }}
           />
+        ) : route.name === "checkin" && caseDetail ? (
+          <CheckInScreen
+            detail={caseDetail}
+            online={sync.online}
+            lang={language}
+            onBack={() => setRoute({ name: "case", caseId: route.caseId })}
+            onCheckedIn={(visitId) => {
+              bumpRevision();
+              setToast(translate(language, "checkInSavedNotice"));
+              setRoute({ name: "outcome", caseId: route.caseId, mode: "VISIT", visitId });
+            }}
+          />
         ) : route.name === "outcome" && caseDetail ? (
           <OutcomeScreen
             detail={caseDetail}
             mode={route.mode}
+            visitId={route.visitId}
             lang={language}
             onBack={() => setRoute({ name: "case", caseId: route.caseId })}
             onSaved={(res) => handleOutcomeSaved(route.caseId, res)}
@@ -577,6 +592,7 @@ export default function App() {
             }}
             onOpenSync={goSyncTab}
             onOpenIdCard={goAuthLetter}
+            onOpenCheckIn={() => setRoute({ name: "checkin", caseId: route.caseId })}
             onOpenOutcome={(mode) => setRoute({ name: "outcome", caseId: route.caseId, mode })}
             onOpenPromise={() => setRoute({ name: "promise", caseId: route.caseId })}
             onOpenDispute={() => setRoute({ name: "dispute", caseId: route.caseId })}

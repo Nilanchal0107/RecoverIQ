@@ -484,6 +484,31 @@ def _build_timeline(conn, *, lender_id: UUID, case: dict) -> list[dict]:
             }
         )
 
+    for v in conn.execute(
+        """
+        SELECT v.*, u.name AS agent_name
+        FROM visit v
+        LEFT JOIN app_user u ON u.id = v.agent_id
+        WHERE v.case_id = %s AND v.lender_id = %s AND v.deleted_at IS NULL
+        """,
+        (case_id, lender_id),
+    ).fetchall():
+        at = v["gps_time"] or v["device_time"] or v["received_at"]
+        dist_part = f" · {v['distance_m'] / 1000.0:.1f} km from pin centre" if v["distance_m"] is not None else ""
+        acc_part = f" ({round(float(v['accuracy_m']))} m)" if v["accuracy_m"] is not None else ""
+        rev_part = f" · {v['review_state']}" if v["review_state"] in ("ACCEPTED", "QUERIED") else ""
+        items.append(
+            {
+                "kind": "VISIT",
+                "id": str(v["id"]),
+                "at": at,
+                "actor": v["agent_name"] or "Agent",
+                "summary": f"Visit · {v['fix_source']} · {v['accuracy_band']}{acc_part}{dist_part}{rev_part}",
+                "rule_ids": v["rule_ids"] or None,
+                "flags": v["flags"] or None,
+            }
+        )
+
     if case["opened_at"] is not None:
         items.append(
             {

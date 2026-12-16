@@ -20,6 +20,7 @@ import Agencies from './pages/Agencies'
 import Settings from './pages/Settings'
 import DemoInbox from './pages/DemoInbox'
 import Payments from './pages/Payments'
+import Visits from './pages/Visits'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
@@ -32,6 +33,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="cases/:id" element={<CaseDetail />} />
           <Route path="allocation" element={<Allocation />} />
           <Route path="payments" element={<Payments />} />
+          <Route path="visits" element={<Visits />} />
           <Route path="field" element={<Field />} />
           <Route path="compliance" element={<Compliance />} />
           <Route path="agents" element={<Agents />} />

@@ -573,8 +573,12 @@ def needs_attention(conn, p: Principal, *, branch_id: UUID) -> list[dict]:
     active = conn.execute(
         f"""
         SELECT {_CASE_SELECT}, a.agent_id, a.confirmed_at, u.name AS agent_name, ap.capacity,
-          (SELECT max(o.received_at) + %(shift)s FROM contact_outcome o
-           WHERE o.case_id = c.id AND o.received_at + %(shift)s >= a.confirmed_at) AS last_activity
+          GREATEST(
+            (SELECT max(o.received_at) + %(shift)s FROM contact_outcome o
+             WHERE o.case_id = c.id AND o.received_at + %(shift)s >= a.confirmed_at),
+            (SELECT max(v.received_at) + %(shift)s FROM visit v
+             WHERE v.case_id = c.id AND v.received_at + %(shift)s >= a.confirmed_at AND v.deleted_at IS NULL)
+          ) AS last_activity
         {_CASE_FROM}
         JOIN allocation a ON a.case_id = c.id AND a.state = 'ACTIVE'
         JOIN app_user u ON u.id = a.agent_id JOIN agent_profile ap ON ap.user_id = a.agent_id
@@ -588,7 +592,7 @@ def needs_attention(conn, p: Principal, *, branch_id: UUID) -> list[dict]:
     ).fetchall()
     held = defaultdict(int)
     for row in active:
-        # Field activity is a logged outcome for now; visits join it when they are built (TK-15).
+        # Field activity includes both check-in visits and logged outcomes (R04-BR11).
         last = row["last_activity"] or row["confirmed_at"]
         item = {**_case_item(p, row), "agent_id": row["agent_id"], "agent_name": row["agent_name"]}
         if last <= now - timedelta(days=IDLE_DAYS):

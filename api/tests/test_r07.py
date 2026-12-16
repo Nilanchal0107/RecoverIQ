@@ -114,7 +114,7 @@ def test_r07_ac3_a_rejected_row_gets_its_reason_and_no_row_is_dropped(conn, clie
     rows = [
         promise(conn, a, case_id, days=45),  # R11-BR1: more than 30 days ahead
         row(case_id, "DISPUTE", {"type": "OTHER"}),  # OTHER needs a note
-        row(case_id, "VISIT_CHECKIN", {"fix_source": "NONE", "mocked": False}),  # its ticket is not built yet
+        row(case_id, "CASH", {"amount": 1000}),  # its ticket is not built yet
         row(case_id, "CALL_REMINDER", {"due_at": "2026-12-15T05:00:00Z"}),
     ]
     results = push(client, headers, rows)

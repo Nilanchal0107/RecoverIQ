@@ -525,6 +525,7 @@ export default function CaseDetail() {
               <option value="PROMISE">Promises</option>
               <option value="DISPUTE">Disputes</option>
               <option value="ESCALATION">Escalations</option>
+              <option value="VISIT">Visits</option>
               <option value="OUTCOME">Outcomes</option>
             </select>
           </div>
@@ -543,6 +544,9 @@ export default function CaseDetail() {
                       {item.seq && <span className="mono">seq {item.seq}</span>}
                     </div>
                     <div className="tl-title">{item.summary}</div>
+                    {item.flags && item.flags.length > 0 && (
+                      <div className="tl-note mono">Flags: {item.flags.join(', ')}</div>
+                    )}
                     {item.rule_ids && item.rule_ids.length > 0 && (
                       <div className="tl-note mono">Rules: {item.rule_ids.join(', ')}</div>
                     )}

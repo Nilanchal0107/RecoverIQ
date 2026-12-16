@@ -15,7 +15,7 @@ from ..core.errors import ApiError
 from . import audit, case_state, classification, outbox, pii, rules_service, scoring, settings_service
 from .auth import Principal
 
-SCHEMA_VERSION = 2  # bump when the pulled tables change shape: phones then resync in full (R07-BR7)
+SCHEMA_VERSION = 3  # bump when the pulled tables change shape: phones then resync in full (R07-BR7)
 CURSOR_MAX_AGE = timedelta(days=30)  # R07-BR7
 MAX_ROWS = 50  # R07-BR5
 ActionType = Literal[
@@ -24,7 +24,7 @@ ActionType = Literal[
 # Action types whose tables arrive with a later ticket (Build Plan §3.2). Until then the row is rejected
 # with this reason and stays under "Failed" on the phone (R07-BR5).
 NOT_BUILT = {
-    "VISIT_CHECKIN": "TK-16", "CASH": "TK-19", "NOTE_TEXT": "TK-21", "NOTE_VOICE": "TK-21", "MFI_MEETING": "TK-17",
+    "CASH": "TK-19", "NOTE_TEXT": "TK-21", "NOTE_VOICE": "TK-21", "MFI_MEETING": "TK-17",
 }
 
 
@@ -80,6 +80,14 @@ class OutcomePayload(_Payload):
     ] | None = None
     callback_at: AwareDatetime | None = None
     note: str | None = Field(default=None, max_length=2000)
+
+
+class VisitCheckinPayload(_Payload):
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lng: float | None = Field(default=None, ge=-180, le=180)
+    accuracy_m: float | None = Field(default=None, ge=0)
+    fix_source: Literal["FRESH", "LAST_KNOWN", "NONE"]
+    mocked: bool = False
 
 
 def _parse(model: type[_Payload], payload: dict):
@@ -288,7 +296,166 @@ def _apply_outcome(conn, p: Principal, case: dict, row: dict) -> UUID:
     return row["client_uuid"]
 
 
+def _accuracy_band(fix_source: str, accuracy_m: float | None) -> str:
+    """R06-BR2: GOOD <= 50 m, WEAK 51-200 m, POOR > 200 m, NONE when fix_source = NONE."""
+    if fix_source == "NONE" or accuracy_m is None:
+        return "NONE"
+    if accuracy_m <= 50:
+        return "GOOD"
+    if accuracy_m <= 200:
+        return "WEAK"
+    return "POOR"
+
+
+def _open_visit_escalation(
+    conn, p: Principal, case: dict, *, cause: str, visit_id: UUID, next_action: str,
+) -> None:
+    """Open an L2 escalation for a mocked visit (R06-BR4) or offline guard violation (R15-BR5)."""
+    owner, level = case_state.manager_for(conn, lender_id=p.lender_id, branch_id=case["branch_id"], level="L2")
+    if owner is None:
+        return
+    now = classification.effective_now(conn, p.lender_id)
+    esc = conn.execute(
+        """INSERT INTO escalation (
+               lender_id, case_id, cause, source_entity, source_id, owner_user_id, level, next_action, due_at, state
+           )
+           VALUES (%s, %s, %s, 'visit', %s, %s, %s, %s, %s, 'OPEN')
+           RETURNING *""",
+        (p.lender_id, case["id"], cause, visit_id, owner, level, next_action, now + timedelta(days=3)),
+    ).fetchone()
+    seq = audit.record(
+        conn, lender_id=p.lender_id, actor_id=case_state.SYSTEM_ACTOR_ID, actor_role="SYSTEM",
+        action="ESCALATION_OPENED", entity="escalation", entity_id=esc["id"],
+        payload={"case_id": case["id"], "cause": cause, "level": level, "owner_user_id": owner, "visit_id": visit_id},
+        org_unit_id=case["branch_id"],
+    )
+    outbox.emit(
+        conn, lender_id=p.lender_id, event_type="escalation.opened", entity="escalation", entity_id=esc["id"],
+        case_id=case["id"], actor_id=case_state.SYSTEM_ACTOR_ID, actor_role="SYSTEM", audit_seq=seq,
+        payload={"cause": cause, "level": level, "owner_user_id": owner, "visit_id": visit_id},
+    )
+
+
+def _apply_visit_checkin(conn, p: Principal, case: dict, row: dict) -> tuple[UUID, str, list[str]]:
+    """E12, R06-BR1 to R06-BR7: validate payload, flag FAR/MOCK_LOCATION/CLOCK_MISMATCH/NO_FIX, re-check CR-01/CR-03."""
+    body = _parse(VisitCheckinPayload, row["payload"])
+    if row["uptime_ms"] is None or row["uptime_ms"] < 0:
+        raise Rejected("uptime_ms is required and must be >= 0 (R06-BR1)")
+    has_fix = body.fix_source in ("FRESH", "LAST_KNOWN")
+    if has_fix:
+        if body.lat is None or body.lng is None or body.accuracy_m is None or row["gps_time"] is None:
+            raise Rejected("lat, lng, accuracy_m and gps_time are required when a GPS fix is present (R06-BR1)")
+    elif any(v is not None for v in (body.lat, body.lng, body.accuracy_m, row["gps_time"])):
+        raise Rejected("lat, lng, accuracy_m and gps_time must be omitted when fix_source is NONE (E12)")
+
+    _ensure_no_conduct_block(conn, p.lender_id, case)
+    band = _accuracy_band(body.fix_source, body.accuracy_m)
+    distance_m = None
+    if has_fix:
+        dist_row = conn.execute(
+            """SELECT round(ST_Distance(ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography, pc.centroid))::int AS d
+               FROM borrower b LEFT JOIN pincode pc ON pc.pincode = b.pincode
+               WHERE b.id = %s AND b.lender_id = %s""",
+            (body.lng, body.lat, case["borrower_id"], p.lender_id),
+        ).fetchone()
+        distance_m = dist_row["d"] if dist_row is not None else None
+
+    flags: list[str] = []
+    if body.fix_source == "NONE":
+        flags.append("NO_FIX")
+    else:
+        far_m = settings_service.far_visit_km(conn, p.lender_id) * 1000.0
+        if distance_m is not None and (distance_m - float(body.accuracy_m)) > far_m:
+            flags.append("FAR")
+        if abs((row["gps_time"] - row["device_time"]).total_seconds()) > 300:
+            flags.append("CLOCK_MISMATCH")
+    if body.mocked:
+        flags.append("MOCK_LOCATION")
+
+    check_at = row["gps_time"] if has_fix else row["device_time"]
+    rule_ids: list[str] = []
+    window = rules_service.ensure_portfolio_rules(
+        conn, lender_id=p.lender_id, portfolio_id=case["portfolio_id"],
+    )["CONTACT_WINDOW"]["params"]
+    if not window["start"] <= check_at.astimezone(classification.IST).strftime("%H:%M") < window["end"]:
+        rule_ids.append("CR-01")
+    active_alloc = conn.execute(
+        "SELECT visitable_from FROM allocation WHERE case_id = %s AND lender_id = %s AND agent_id = %s AND state = 'ACTIVE' LIMIT 1",
+        (case["id"], p.lender_id, p.user_id),
+    ).fetchone()
+    if active_alloc is not None and active_alloc["visitable_from"] is not None and check_at < active_alloc["visitable_from"]:
+        rule_ids.append("CR-03")
+
+    sync_result = "FLAGGED_VIOLATION" if rule_ids else "APPLIED"
+    review_state = "FLAGGED" if flags else "NOT_FLAGGED"
+
+    conn.execute(
+        """INSERT INTO visit (
+               id, lender_id, case_id, agent_id, lat, lng, geog, accuracy_m, accuracy_band,
+               fix_source, mocked, gps_time, device_time, uptime_ms, distance_m,
+               flags, sync_result, rule_ids, review_state
+           )
+           VALUES (
+               %s, %s, %s, %s, %s, %s,
+               CASE WHEN %s THEN ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography ELSE NULL END,
+               %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
+           )""",
+        (
+            row["client_uuid"], p.lender_id, case["id"], p.user_id, body.lat, body.lng,
+            has_fix, body.lng, body.lat,
+            body.accuracy_m, band, body.fix_source, body.mocked, row["gps_time"], row["device_time"], row["uptime_ms"],
+            distance_m, flags, sync_result, rule_ids, review_state,
+        ),
+    )
+
+    event = {
+        "fix_source": body.fix_source,
+        "accuracy_band": band,
+        "flags": flags,
+        "distance_m": distance_m,
+    }
+    seq = _record(conn, p, case, "VISIT_RECORDED", "visit", row["client_uuid"], event, row=row)
+    outbox.emit(
+        conn, lender_id=p.lender_id, event_type="visit.recorded", entity="visit", entity_id=row["client_uuid"],
+        case_id=case["id"], case_version=case["version"], actor_id=p.user_id, actor_role=p.role,
+        audit_seq=seq, payload=event,
+    )
+    if flags:
+        outbox.emit(
+            conn, lender_id=p.lender_id, event_type="visit.flagged", entity="visit", entity_id=row["client_uuid"],
+            case_id=case["id"], case_version=case["version"], actor_id=p.user_id, actor_role=p.role,
+            audit_seq=seq, payload={"flags": flags, "distance_m": distance_m, "accuracy_band": band, "fix_source": body.fix_source},
+        )
+    if "MOCK_LOCATION" in flags:
+        _open_visit_escalation(
+            conn, p, case, cause="FLAGGED_VISIT", visit_id=row["client_uuid"],
+            next_action="Review mock-location check-in (R06-BR4)",
+        )
+    if rule_ids:
+        outbox.emit(
+            conn, lender_id=p.lender_id, event_type="guard.flagged_violation", entity="visit", entity_id=row["client_uuid"],
+            case_id=case["id"], case_version=case["version"], actor_id=p.user_id, actor_role=p.role,
+            audit_seq=seq, payload={"rule_ids": rule_ids, "action": "VISIT_CHECKIN"},
+        )
+        _open_visit_escalation(
+            conn, p, case, cause="LATE_VIOLATION", visit_id=row["client_uuid"],
+            next_action=f"Review offline visit check-in rule violation ({', '.join(rule_ids)})",
+        )
+    if case["status"] not in case_state.TERMINAL_STATUSES:
+        if case["status"] == "OPEN":
+            case_state.transition_case(
+                conn, lender_id=p.lender_id, case_id=case["id"], to_status="IN_PROGRESS",
+                cause="FIRST_CONTACT", actor_id=case_state.SYSTEM_ACTOR_ID, actor_role="SYSTEM",
+            )
+        scoring.score_case(
+            conn, lender_id=p.lender_id, case_id=case["id"], trigger="VISIT_LOGGED",
+            actor_id=p.user_id, actor_role=p.role,
+        )
+    return row["client_uuid"], sync_result, rule_ids
+
+
 HANDLERS = {
+    "VISIT_CHECKIN": _apply_visit_checkin,
     "OUTCOME": _apply_outcome,
     "PROMISE": _apply_promise,
     "DISPUTE": _apply_dispute,
@@ -307,7 +474,7 @@ def _apply_row(conn, p: Principal, row: dict) -> dict:
     case = conn.execute(
         "SELECT * FROM collection_case WHERE id = %s AND lender_id = %s", (row["case_id"], p.lender_id)
     ).fetchone()
-    entity_id, reason = None, None
+    entity_id, reason, rule_ids = None, None, []
     allocation = case and conn.execute(
         "SELECT state, end_reason FROM allocation WHERE case_id = %s AND agent_id = %s AND state IN ('ACTIVE', 'ENDED')"
         " ORDER BY (state = 'ACTIVE') DESC LIMIT 1",
@@ -323,8 +490,11 @@ def _apply_row(conn, p: Principal, row: dict) -> dict:
     else:
         try:
             with conn.transaction():  # a savepoint: a rejected row leaves nothing behind
-                entity_id = HANDLERS[row["action_type"]](conn, p, case, row)
-            result = "APPLIED"
+                outcome = HANDLERS[row["action_type"]](conn, p, case, row)
+            if isinstance(outcome, tuple):
+                entity_id, result, rule_ids = outcome
+            else:
+                entity_id, result = outcome, "APPLIED"
         except Rejected as exc:
             result, reason = "REJECTED_INVALID", str(exc)
 
@@ -334,7 +504,13 @@ def _apply_row(conn, p: Principal, row: dict) -> dict:
            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)""",
         (key, p.lender_id, p.device_id, p.user_id, row["action_type"], case and case["id"], entity_id, result, reason),
     )
-    return {**out, "result": result, **({"entity_id": entity_id} if entity_id else {}), **({"reason": reason} if reason else {})}
+    return {
+        **out,
+        "result": result,
+        **({"entity_id": entity_id} if entity_id else {}),
+        **({"reason": reason} if reason else {}),
+        **({"rule_ids": rule_ids} if rule_ids else {}),
+    }
 
 
 def push(conn, p: Principal, rows: list[dict]) -> dict:
@@ -362,6 +538,8 @@ _TABLES = {
                        c.close_reason, c.opened_at, c.paid_at, c.closed_at, c.reopened_at,
                        c.version, c.is_synthetic, c.updated_at, c.deleted_at,
                        round((ST_Distance(pc_a.centroid, pc_c.centroid) / 1000.0)::numeric, 1)::float AS distance_km,
+                       ST_Y(pc_c.centroid::geometry)::float AS pin_lat,
+                       ST_X(pc_c.centroid::geometry)::float AS pin_lng,
                        c.id AS _case_id,
                        GREATEST(c.updated_at, b.updated_at, coalesce(ap.updated_at, c.updated_at)) AS _changed_at
                 FROM collection_case c
@@ -417,6 +595,12 @@ _TABLES = {
                                   received_at, updated_at, deleted_at,
                                   case_id AS _case_id, updated_at AS _changed_at
                            FROM contact_outcome""",
+    "visits": """SELECT id, case_id, (agent_id = %(me)s) AS is_mine,
+                        lat::float AS lat, lng::float AS lng, accuracy_m::float AS accuracy_m,
+                        accuracy_band, fix_source, mocked, gps_time, device_time, uptime_ms,
+                        received_at, distance_m, flags, updated_at, deleted_at,
+                        case_id AS _case_id, updated_at AS _changed_at
+                 FROM visit""",
     "agent_tasks": """SELECT id, case_id, kind, promise_id, due_at, state, created_at, updated_at,
                              deleted_at, case_id AS _case_id, updated_at AS _changed_at
                       FROM agent_task WHERE agent_id = %(me)s""",
@@ -528,4 +712,11 @@ def pull(conn, p: Principal, *, last_pulled_at: datetime | None, schema_version:
     lender = conn.execute("SELECT demo_mode, simulated_offset FROM lender WHERE id = %s", (p.lender_id,)).fetchone()
     demo_mode = bool(lender and lender["demo_mode"])
     eff_now = (now + lender["simulated_offset"]) if (demo_mode and lender["simulated_offset"]) else now
-    return {"changes": changes, "timestamp": now, "effective_now": eff_now, "demo_mode": demo_mode}
+    far_visit_km = settings_service.far_visit_km(conn, p.lender_id)
+    return {
+        "changes": changes,
+        "timestamp": now,
+        "effective_now": eff_now,
+        "demo_mode": demo_mode,
+        "far_visit_km": far_visit_km,
+    }
