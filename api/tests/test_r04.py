@@ -2,6 +2,8 @@
 TK-11: run, confirm, reassign and the "Needs attention" list on W05 (AC1, AC2, AC3, AC5, AC7, AC8)."""
 from datetime import datetime, timedelta
 
+import pytest
+
 from app.domain.classification import IST
 from app.seed import seed_lender
 from tests.conftest import PASSWORD, events, sign_in
@@ -259,9 +261,37 @@ def test_r04_ac3_an_expired_certificate_is_never_proposed_and_a_manual_move_to_i
     r = reassign(client, l2, conn, ids["0001"], expired)
     assert (r.status_code, r.json()["code"]) == (422, "INELIGIBLE_AGENT"), r.text
     assert r.json()["errors"][0]["code"] == "CERTIFICATE"
+    # R15-AC1: the manager reads why, with the rule ID, and not only the name of the filter.
+    assert r.json()["errors"][0]["message"] == "The agent has no valid certificate (CR-04)."
+    assert r.json()["rule_ids"] == ["CR-04", "R15-BR5", "R04-BR3", "R04-BR10"]
     agents = {x["id"]: x for x in client.get(f"/api/agents?branch_id={a['branches']['Alpha']}", headers=l2).json()}
     assert agents[str(expired)]["eligible"] is False
     assert (agents[str(grace)]["eligible"], agents[str(grace)]["grace_ends"]) == (True, "2028-01-01")
+
+
+@pytest.mark.parametrize("agent, code, message", [
+    ({"branch": "Bravo"}, "BRANCH", "The agent is not in the branch of the case (R04-BR3)."),
+    ({"skills": ("NPA",)}, "BUCKET_SKILL", "The agent does not have the skill for the bucket of the case (R04-BR3)."),
+    ({"capacity": 0}, "CAPACITY", "The agent is at full capacity (R04-BR3)."),
+])
+def test_r04_br10_a_manual_move_says_in_words_which_filter_failed(conn, client, admin, agent, code, message):
+    a, _, l2, ids = field_setup(conn, client, admin, "r04-words", [("0001", 90, "SMA_0", "411001")])
+    r = reassign(client, l2, conn, ids["0001"], add_agent(conn, a, "other", **agent))
+    assert (r.status_code, r.json()["code"]) == (422, "INELIGIBLE_AGENT"), r.text
+    assert [(e["code"], e["message"]) for e in r.json()["errors"]] == [(code, message)]
+    assert r.json()["rule_ids"] == ["R04-BR3", "R04-BR10"]
+
+
+def test_r15_ac1_confirm_names_cr_04_when_the_certificate_ended_after_the_run(conn, client, admin):
+    a, _, l2, ids = field_setup(conn, client, admin, "r04-late", [("0001", 90, "SMA_0", "411001")])
+    agent = add_agent(conn, a, "late")
+    (p,) = run(client, l2, a)["proposed"]
+    conn.execute("UPDATE agent_profile SET iibf_valid_until = '2026-12-01' WHERE user_id = %s", (agent,))
+    conn.commit()
+    r = client.post("/api/allocations/confirm", headers=l2, json={"items": [
+        {"allocation_id": p["allocation_id"], "case_version": p["case_version"], "notice_channel": "SMS"}]})
+    (failed,) = r.json()["failed"]
+    assert (failed["code"], failed["message"]) == ("INELIGIBLE_AGENT", "The agent has no valid certificate (CR-04).")
 
 
 def test_r04_ac5_confirm_sends_the_agent_notice_and_sets_visitable_from_24_hours_later(conn, client, admin):
