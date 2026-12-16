@@ -12,10 +12,10 @@ from uuid import UUID
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
 
 from ..core.errors import ApiError
-from . import audit, case_state, classification, outbox, pii, settings_service
+from . import audit, case_state, classification, outbox, pii, rules_service, scoring, settings_service
 from .auth import Principal
 
-SCHEMA_VERSION = 1  # bump when the pulled tables change shape: phones then resync in full (R07-BR7)
+SCHEMA_VERSION = 2  # bump when the pulled tables change shape: phones then resync in full (R07-BR7)
 CURSOR_MAX_AGE = timedelta(days=30)  # R07-BR7
 MAX_ROWS = 50  # R07-BR5
 ActionType = Literal[
@@ -24,8 +24,7 @@ ActionType = Literal[
 # Action types whose tables arrive with a later ticket (Build Plan §3.2). Until then the row is rejected
 # with this reason and stays under "Failed" on the phone (R07-BR5).
 NOT_BUILT = {
-    "VISIT_CHECKIN": "TK-16", "OUTCOME": "TK-15", "CASH": "TK-19", "NOTE_TEXT": "TK-21", "NOTE_VOICE": "TK-21",
-    "MFI_MEETING": "TK-17",
+    "VISIT_CHECKIN": "TK-16", "CASH": "TK-19", "NOTE_TEXT": "TK-21", "NOTE_VOICE": "TK-21", "MFI_MEETING": "TK-17",
 }
 
 
@@ -69,6 +68,20 @@ class CallReminderPayload(_Payload):
     due_at: AwareDatetime
 
 
+class OutcomePayload(_Payload):
+    contact_attempt_id: UUID | None = None
+    visit_id: UUID | None = None
+    who_reached: Literal[
+        "BORROWER", "GUARANTOR", "OTHER_PERSON", "NO_ANSWER", "UNREACHABLE",
+        "WRONG_NUMBER", "NOBODY_HOME", "ADDRESS_NOT_FOUND", "SHIFTED",
+    ]
+    result: Literal[
+        "PROMISED", "PAID_NOW", "CLAIMS_PAID", "DISPUTE", "CALLBACK", "REFUSED", "HARDSHIP",
+    ] | None = None
+    callback_at: AwareDatetime | None = None
+    note: str | None = Field(default=None, max_length=2000)
+
+
 def _parse(model: type[_Payload], payload: dict):
     try:
         return model.model_validate(payload)
@@ -77,10 +90,16 @@ def _parse(model: type[_Payload], payload: dict):
         raise Rejected(f"payload.{'.'.join(map(str, first['loc']))}: {first['msg']}") from None
 
 
-def _record(conn, p: Principal, case: dict, action: str, entity: str, entity_id: UUID, payload: dict) -> int:
+def _record(
+    conn, p: Principal, case: dict, action: str, entity: str, entity_id: UUID, payload: dict,
+    *, row: dict | None = None,
+) -> int:
     return audit.record(
         conn, lender_id=p.lender_id, actor_id=p.user_id, actor_role=p.role, action=action, entity=entity,
         entity_id=entity_id, payload={"case_id": case["id"], **payload}, org_unit_id=case["branch_id"],
+        device_id=p.device_id if row is not None else None,
+        device_time=row["device_time"] if row is not None else None,
+        gps_time=row["gps_time"] if row is not None else None,
     )
 
 
@@ -161,9 +180,22 @@ def _apply_dispute(conn, p: Principal, case: dict, row: dict) -> UUID:
     return row["client_uuid"]
 
 
+def _ensure_no_conduct_block(conn, lender_id: UUID, case: dict) -> None:
+    """R11-BR7: agent cannot make contact or schedule calls while an AGENT_CONDUCT dispute is open."""
+    if case["status"] in case_state.TERMINAL_STATUSES:
+        return
+    conduct_block = conn.execute(
+        "SELECT 1 FROM dispute WHERE case_id = %s AND lender_id = %s AND type = 'AGENT_CONDUCT' AND state = 'OPEN' LIMIT 1",
+        (case["id"], lender_id),
+    ).fetchone()
+    if conduct_block is not None:
+        raise Rejected("agent conduct dispute is open (R11-BR7)")
+
+
 def _apply_call_reminder(conn, p: Principal, case: dict, row: dict) -> UUID:
     """R07-BR1: the agent's "call when online" reminder, pushed so managers see it."""
     body = _parse(CallReminderPayload, row["payload"])
+    _ensure_no_conduct_block(conn, p.lender_id, case)
     conn.execute(
         "INSERT INTO agent_task (id, lender_id, case_id, agent_id, kind, due_at, state)"
         " VALUES (%s, %s, %s, %s, 'CALL_REMINDER', %s, 'OPEN')",
@@ -173,7 +205,95 @@ def _apply_call_reminder(conn, p: Principal, case: dict, row: dict) -> UUID:
     return row["client_uuid"]
 
 
-HANDLERS = {"PROMISE": _apply_promise, "DISPUTE": _apply_dispute, "CALL_REMINDER": _apply_call_reminder}
+def _apply_outcome(conn, p: Principal, case: dict, row: dict) -> UUID:
+    """E33, R05-BR7: validate who_reached/result, CR-01 callback window, complete tasks, update status/score."""
+    body = _parse(OutcomePayload, row["payload"])
+    if (body.contact_attempt_id is not None) == (body.visit_id is not None):
+        raise Rejected("exactly one of contact_attempt_id or visit_id is required (E33)")
+
+    answered = body.who_reached in ("BORROWER", "GUARANTOR")
+    if answered and body.result is None:
+        raise Rejected("payload.result is required when borrower or guarantor was reached (R05-BR7)")
+    if not answered and body.result is not None:
+        raise Rejected("payload.result is allowed only when borrower or guarantor was reached (R05-BR7)")
+
+    if body.result == "CALLBACK":
+        if body.callback_at is None:
+            raise Rejected("payload.callback_at is required for CALLBACK (R05-BR7)")
+        window = rules_service.ensure_portfolio_rules(
+            conn, lender_id=p.lender_id, portfolio_id=case["portfolio_id"],
+        )["CONTACT_WINDOW"]["params"]
+        hhmm = body.callback_at.astimezone(classification.IST).strftime("%H:%M")
+        if not window["start"] <= hhmm < window["end"]:
+            raise Rejected(
+                f"callback_at must fall within the contact window {window['start']}-{window['end']} IST (CR-01)"
+            )
+    elif body.callback_at is not None:
+        raise Rejected("payload.callback_at is allowed only for CALLBACK (R05-BR7)")
+
+    note = (body.note or "").strip() or None
+    if body.result == "HARDSHIP" and note is None:
+        raise Rejected("payload.note is required for HARDSHIP (R05-BR7)")
+
+    _ensure_no_conduct_block(conn, p.lender_id, case)
+    conn.execute(
+        """INSERT INTO contact_outcome (
+               id, lender_id, case_id, agent_id, contact_attempt_id, visit_id,
+               who_reached, result, callback_at, note, device_time, gps_time
+           )
+           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+        (
+            row["client_uuid"], p.lender_id, case["id"], p.user_id, body.contact_attempt_id, body.visit_id,
+            body.who_reached, body.result, body.callback_at, note, row["device_time"], row["gps_time"],
+        ),
+    )
+
+    # Never put raw free-text notes into the audit chain or event outbox (R15-BR2, R16-BR2).
+    event = {
+        "who_reached": body.who_reached,
+        "via": "CALL" if body.contact_attempt_id is not None else "VISIT",
+        **({"result": body.result} if body.result is not None else {}),
+        **({"callback_at": body.callback_at.isoformat()} if body.callback_at is not None else {}),
+    }
+    seq = _record(conn, p, case, "OUTCOME_LOGGED", "contact_outcome", row["client_uuid"], event, row=row)
+    outbox.emit(
+        conn, lender_id=p.lender_id, event_type="outcome.logged", entity="contact_outcome",
+        entity_id=row["client_uuid"], case_id=case["id"], case_version=case["version"],
+        actor_id=p.user_id, actor_role=p.role, audit_seq=seq, payload=event,
+    )
+
+    # Paid or closed while offline: outcome still enters timeline without moving terminal state (R21-BR11).
+    if case["status"] not in case_state.TERMINAL_STATUSES:
+        done_tasks = conn.execute(
+            """UPDATE agent_task SET state = 'DONE', done_by_outcome_id = %s
+               WHERE case_id = %s AND lender_id = %s AND state = 'OPEN'
+               RETURNING id, kind""",
+            (row["client_uuid"], case["id"], p.lender_id),
+        ).fetchall()
+        for task in done_tasks:
+            outbox.emit(
+                conn, lender_id=p.lender_id, event_type="task.done", entity="agent_task",
+                entity_id=task["id"], case_id=case["id"], actor_id=p.user_id, actor_role=p.role,
+                payload={"outcome_id": row["client_uuid"], "kind": task["kind"]},
+            )
+        if (answered or body.visit_id is not None) and case["status"] == "OPEN":
+            case_state.transition_case(
+                conn, lender_id=p.lender_id, case_id=case["id"], to_status="IN_PROGRESS",
+                cause="FIRST_CONTACT", actor_id=case_state.SYSTEM_ACTOR_ID, actor_role="SYSTEM",
+            )
+        scoring.score_case(
+            conn, lender_id=p.lender_id, case_id=case["id"], trigger="CONTACT_OUTCOME",
+            actor_id=p.user_id, actor_role=p.role,
+        )
+    return row["client_uuid"]
+
+
+HANDLERS = {
+    "OUTCOME": _apply_outcome,
+    "PROMISE": _apply_promise,
+    "DISPUTE": _apply_dispute,
+    "CALL_REMINDER": _apply_call_reminder,
+}
 
 
 def _apply_row(conn, p: Principal, row: dict) -> dict:
@@ -235,34 +355,62 @@ def push(conn, p: Principal, rows: list[dict]) -> dict:
 # Pull -----------------------------------------------------------------------------------------------------
 
 # Each pulled table as a query with `_case_id` (scope) and `_changed_at` (cursor). Agents get masked data
-# only, and never a borrower phone (R07-BR4, R16-BR1). The rule table and templates come with TK-17.
+# only, and never a borrower phone or internal rendered text (R05-BR2, R05-BR4, R07-BR4, R16-BR1).
 _TABLES = {
-    "cases": """SELECT id, borrower_id, loan_account_id, portfolio_id, status, dpd, asset_tag, track, overdue_amount,
-                       pending_amount, latest_score_value, legal_hold, version, updated_at, deleted_at,
-                       id AS _case_id, updated_at AS _changed_at
-                FROM collection_case""",
+    "cases": """SELECT c.id, c.borrower_id, c.loan_account_id, c.portfolio_id, c.status, c.dpd, c.asset_tag, c.track,
+                       c.overdue_amount, c.pending_amount, c.latest_score_id, c.latest_score_value, c.default_flag,
+                       c.close_reason, c.opened_at, c.paid_at, c.closed_at, c.reopened_at,
+                       c.version, c.is_synthetic, c.updated_at, c.deleted_at,
+                       round((ST_Distance(pc_a.centroid, pc_c.centroid) / 1000.0)::numeric, 1)::float AS distance_km,
+                       c.id AS _case_id,
+                       GREATEST(c.updated_at, b.updated_at, coalesce(ap.updated_at, c.updated_at)) AS _changed_at
+                FROM collection_case c
+                JOIN borrower b ON b.id = c.borrower_id AND b.lender_id = c.lender_id
+                LEFT JOIN agent_profile ap ON ap.user_id = %(me)s AND ap.lender_id = c.lender_id
+                LEFT JOIN pincode pc_a ON pc_a.pincode = ap.home_pincode
+                LEFT JOIN pincode pc_c ON pc_c.pincode = b.pincode""",
     "loan_accounts": """SELECT l.id, l.borrower_id, 'XXXX' || l.loan_account_last4 AS loan_account_no, l.emi_amount,
-                               l.overdue_principal, l.overdue_interest, l.penal_charges, l.outstanding_total,
-                               l.oldest_unpaid_due_date, l.missed_emis, l.updated_at, l.deleted_at, c.id AS case_id,
-                               c.id AS _case_id, l.updated_at AS _changed_at
+                               l.overdue_principal, l.overdue_interest, l.penal_charges, l.penal_reason,
+                               l.outstanding_total, l.oldest_unpaid_due_date, l.missed_emis, l.updated_at, l.deleted_at,
+                               c.id AS case_id, c.id AS _case_id, l.updated_at AS _changed_at
                         FROM loan_account l JOIN collection_case c ON c.loan_account_id = l.id""",
-    "allocations": """SELECT id, case_id, state, visitable_from, updated_at, NULL::timestamptz AS deleted_at,
+    "allocations": """SELECT id, case_id, state, end_reason, ended_at, confirmed_at,
+                             (state = 'ACTIVE' AND agent_id = %(me)s) AS is_mine,
+                             CASE WHEN state = 'ACTIVE' AND agent_id = %(me)s THEN visitable_from ELSE NULL END AS visitable_from,
+                             (state = 'ACTIVE' AND agent_id = %(me)s AND notice_channel = 'POST' AND visitable_from IS NULL) AS awaiting_post_date,
+                             updated_at, NULL::timestamptz AS deleted_at,
                              case_id AS _case_id, updated_at AS _changed_at
-                      FROM allocation WHERE agent_id = %(me)s AND state = 'ACTIVE'""",
-    "promises": """SELECT id, case_id, amount, due_date, deadline_at, state, borrower_words, created_at, updated_at,
-                          deleted_at, case_id AS _case_id, updated_at AS _changed_at
+                      FROM allocation WHERE state IN ('ACTIVE', 'ENDED')""",
+    "scores": """SELECT s.id, s.case_id, s.value, s.band, s.reasons, s.model_version_id,
+                        mv.version AS model_version, mv.kind AS model_kind, s.source,
+                        s.computed_at, s.updated_at, s.deleted_at,
+                        s.case_id AS _case_id, s.updated_at AS _changed_at
+                 FROM score s
+                 JOIN model_version mv ON mv.id = s.model_version_id AND mv.lender_id = s.lender_id""",
+    "promises": """SELECT id, case_id, amount, due_date, deadline_at, state,
+                          CASE WHEN created_by = %(me)s THEN borrower_words ELSE NULL END AS borrower_words,
+                          counted_amount, judged_at, created_at, updated_at, deleted_at,
+                          case_id AS _case_id, updated_at AS _changed_at
                    FROM promise_to_pay""",
-    "disputes": """SELECT id, case_id, type, state, level, due_at, created_at, updated_at, deleted_at,
+    "disputes": """SELECT id, case_id, type,
+                          CASE WHEN raised_by = %(me)s THEN note ELSE NULL END AS note,
+                          state, created_at, updated_at, deleted_at,
                           case_id AS _case_id, updated_at AS _changed_at
                    FROM dispute""",
     "payments": """SELECT id, case_id, source, amount, state, collected_at, confirmed_at, created_at, updated_at,
                           deleted_at, case_id AS _case_id, updated_at AS _changed_at
                    FROM payment""",
-    "contact_outcomes": """SELECT id, case_id, who_reached, result, callback_at, received_at, updated_at, deleted_at,
+    "contact_attempts": """SELECT id, case_id, kind, channel, template_key, language, status, guard_result, rule_ids,
+                                  sent_at, created_at, NULL::timestamptz AS deleted_at,
+                                  case_id AS _case_id, created_at AS _changed_at
+                           FROM contact_attempt""",
+    "contact_outcomes": """SELECT id, case_id, contact_attempt_id, visit_id, who_reached, result, callback_at,
+                                  CASE WHEN agent_id = %(me)s THEN note ELSE NULL END AS note,
+                                  received_at, updated_at, deleted_at,
                                   case_id AS _case_id, updated_at AS _changed_at
                            FROM contact_outcome""",
-    "agent_tasks": """SELECT id, case_id, kind, due_at, state, created_at, updated_at, deleted_at,
-                             case_id AS _case_id, updated_at AS _changed_at
+    "agent_tasks": """SELECT id, case_id, kind, promise_id, due_at, state, created_at, updated_at,
+                             deleted_at, case_id AS _case_id, updated_at AS _changed_at
                       FROM agent_task WHERE agent_id = %(me)s""",
 }
 # shortcut: a row written by a transaction that commits after the pull started but stamped before its cursor is
@@ -296,7 +444,7 @@ def pull(conn, p: Principal, *, last_pulled_at: datetime | None, schema_version:
     scope = [a["case_id"] for a in allocs if a["state"] == "ACTIVE"]
     # A newly allocated case arrives with its whole timeline, whatever the cursor.
     new = [a["case_id"] for a in allocs if a["state"] == "ACTIVE" and (since is None or a["updated_at"] > since)]
-    params = {"me": p.user_id, "scope": scope, "new": new, "since": since}
+    params = {"me": p.user_id, "lender": p.lender_id, "scope": scope, "new": new, "since": since}
     changes = {}
     for name, sql in _TABLES.items():
         rows = conn.execute(
@@ -315,6 +463,7 @@ def pull(conn, p: Principal, *, last_pulled_at: datetime | None, schema_version:
     for b in borrowers:
         view = pii.borrower_view(b, None, p.rank)
         view.pop("phone", None)  # never on the phone, whatever the rank (R07-BR4)
+        view["sentiment_band"] = b["sentiment_band"]
         views.append({**view, "case_id": b["case_id"]})  # the phone drops it with its case
     changes["borrowers"] = {"created": [], "updated": views, "deleted": []}
 
@@ -324,10 +473,51 @@ def pull(conn, p: Principal, *, last_pulled_at: datetime | None, schema_version:
         left = {a["case_id"] for a in allocs if a["state"] == "ENDED" and a["updated_at"] > since} - set(scope)
         changes["cases"]["deleted"].extend(left)
 
+    portfolios = conn.execute(
+        """SELECT id, code, name, product FROM portfolio
+           WHERE lender_id = %(lender)s
+             AND (%(since)s::timestamptz IS NULL
+                  OR EXISTS (SELECT 1 FROM collection_case c
+                             WHERE c.portfolio_id = portfolio.id AND c.id = ANY(%(new)s)))""",
+        params,
+    ).fetchall()
+    changes["portfolios"] = {"created": [], "updated": portfolios, "deleted": []}
+
+    rules = conn.execute(
+        """SELECT id, portfolio_id, kind, version, params, rule_ids, active, updated_at, deleted_at
+           FROM portfolio_rule
+           WHERE lender_id = %(lender)s
+             AND (%(since)s::timestamptz IS NULL OR updated_at > %(since)s
+                  OR EXISTS (SELECT 1 FROM collection_case c
+                             WHERE c.portfolio_id = portfolio_rule.portfolio_id AND c.id = ANY(%(new)s)))""",
+        params,
+    ).fetchall()
+    changes["portfolio_rules"] = {
+        "created": [],
+        "updated": [r for r in rules if r["active"] and r["deleted_at"] is None],
+        "deleted": [r["id"] for r in rules if not r["active"] or r["deleted_at"] is not None],
+    }
+
     profile = conn.execute(
-        """SELECT user_id AS id, id_card_no, auth_letter_ref, authorised_from, authorised_until, photo_ref, updated_at
-           FROM agent_profile WHERE user_id = %(me)s AND (%(since)s::timestamptz IS NULL OR updated_at > %(since)s)""",
+        """SELECT ap.user_id AS id, u.name AS agent_name,
+                  coalesce(ag.name, lr.name) AS agency_name,
+                  coalesce(ag.correspondence_address, lr.gro_address) AS agency_address,
+                  lr.name AS lender_name, lr.type AS lender_type,
+                  lr.gro_name, lr.gro_phone, lr.gro_email, lr.gro_address,
+                  ap.id_card_no, ap.auth_letter_ref, ap.authorised_from, ap.authorised_until,
+                  ap.photo_ref, ap.home_pincode, ap.iibf_cert_no, ap.iibf_valid_until,
+                  ap.updated_at
+           FROM agent_profile ap
+           JOIN app_user u ON u.id = ap.user_id AND u.lender_id = ap.lender_id
+           JOIN lender lr ON lr.id = ap.lender_id
+           LEFT JOIN agency ag ON ag.id = ap.agency_id AND ag.lender_id = ap.lender_id
+           WHERE ap.user_id = %(me)s AND ap.lender_id = %(lender)s
+             AND (%(since)s::timestamptz IS NULL OR ap.updated_at > %(since)s OR ag.updated_at > %(since)s)""",
         params,
     ).fetchall()
     changes["agent_profile"] = {"created": [], "updated": profile, "deleted": []}
-    return {"changes": changes, "timestamp": now}
+
+    lender = conn.execute("SELECT demo_mode, simulated_offset FROM lender WHERE id = %s", (p.lender_id,)).fetchone()
+    demo_mode = bool(lender and lender["demo_mode"])
+    eff_now = (now + lender["simulated_offset"]) if (demo_mode and lender["simulated_offset"]) else now
+    return {"changes": changes, "timestamp": now, "effective_now": eff_now, "demo_mode": demo_mode}

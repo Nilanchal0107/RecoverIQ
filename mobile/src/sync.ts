@@ -7,7 +7,7 @@ import { openDb, wipeDb } from "./db";
 
 // Offline sync: outbox push, then cursor pull (Offline Sync Spec §2, §3; R07-BR5 to R07-BR9, R21-BR8).
 
-export const SCHEMA_VERSION = 1;  // the server's sync_service.SCHEMA_VERSION
+export const SCHEMA_VERSION = 2;  // the server's sync_service.SCHEMA_VERSION
 const BATCH = 50;  // R07-BR5
 export const BACKOFF_MS = [5_000, 30_000, 120_000, 300_000];  // 5 s, 30 s, 2 min, then every 5 min (R07-BR5)
 const PULL_EVERY_MS = 60_000;  // R21-BR8
@@ -26,7 +26,8 @@ type OutboxRow = {
   device_time: string; gps_time: string | null; uptime_ms: number | null;
 };
 type PushResult = { client_uuid: string; result: string; reason?: string };
-type Changes = Record<string, { updated: { id: string; case_id?: string }[]; deleted: string[] }>;
+type Changes = Record<string, { updated: { id: string; case_id?: string; state?: string }[]; deleted: string[] }>;
+type PullResponse = { changes: Changes; timestamp: string; effective_now?: string; demo_mode?: boolean };
 export type TokenSource = { current: () => string; refresh: () => Promise<string> };
 export type SyncCounts = { pending: number; sent: number; failed: number };
 export type FailedRow = { client_uuid: string; action_type: string; case_id: string; reason: string | null };
@@ -43,16 +44,57 @@ export async function enqueue(action: ActionType, caseId: string, payload: objec
   const db = await openDb();
   const id = Crypto.randomUUID();
   const now = new Date().toISOString();
+  const extra: Record<string, unknown> =
+    action === "PROMISE" ? { state: "CREATED" }
+    : action === "DISPUTE" ? { state: "OPEN" }
+    : action === "CALL_REMINDER" ? { state: "OPEN" }
+    : action === "OUTCOME" ? { received_at: now }
+    : {};
   await db.withTransactionAsync(async () => {
+    if (action === "PROMISE") {
+      // One open promise per case: mark local CREATED promise with sentinel so rejection can restore it cleanly.
+      const prevPromises = await db.getAllAsync<{ id: string; data: string }>(
+        "SELECT id, data FROM records WHERE tbl = 'promises' AND case_id = ?",
+        caseId,
+      );
+      for (const prev of prevPromises) {
+        const parsed = JSON.parse(prev.data) as { state?: string; [k: string]: unknown };
+        if (parsed.state === "CREATED") {
+          parsed.state = "CANCELLED_LOCAL";
+          await db.runAsync("UPDATE records SET data = ? WHERE tbl = 'promises' AND id = ?", JSON.stringify(parsed), prev.id);
+        }
+      }
+    }
+    if (action === "OUTCOME") {
+      // An outcome completes open tasks on the case immediately offline (`R11-BR5`, `State Machines` §3).
+      const prevTasks = await db.getAllAsync<{ id: string; data: string }>(
+        "SELECT id, data FROM records WHERE tbl = 'agent_tasks' AND case_id = ?",
+        caseId,
+      );
+      for (const t of prevTasks) {
+        const parsed = JSON.parse(t.data) as { state?: string; [k: string]: unknown };
+        if (parsed.state === "OPEN") {
+          parsed.state = "DONE";
+          await db.runAsync("UPDATE records SET data = ? WHERE tbl = 'agent_tasks' AND id = ?", JSON.stringify(parsed), t.id);
+        }
+      }
+    }
     await db.runAsync(
       "INSERT INTO records (tbl, id, case_id, data) VALUES (?, ?, ?, ?)",
-      LOCAL_TABLE[action], id, caseId, JSON.stringify({ id, case_id: caseId, ...payload, created_at: now }),
+      LOCAL_TABLE[action], id, caseId, JSON.stringify({ id, case_id: caseId, ...payload, ...extra, created_at: now }),
     );
     // shortcut: uptime_ms stays null until a native uptime (SystemClock.elapsedRealtime) lands with the clock check (TK-17).
     await db.runAsync(
       "INSERT INTO outbox (client_uuid, action_type, case_id, payload, device_time, gps_time) VALUES (?, ?, ?, ?, ?, ?)",
       id, action, caseId, JSON.stringify(payload), now, gpsTime,
     );
+    if (action === "OUTCOME" || action === "PROMISE" || action === "DISPUTE" || action === "CALL_REMINDER") {
+      const brokenMeta = await db.getFirstAsync<{ v: string }>("SELECT v FROM meta WHERE k = 'broken_since_sync'");
+      if (brokenMeta) {
+        const nextBroken = (JSON.parse(brokenMeta.v) as string[]).filter((cid) => cid !== caseId);
+        await db.runAsync("INSERT OR REPLACE INTO meta (k, v) VALUES ('broken_since_sync', ?)", JSON.stringify(nextBroken));
+      }
+    }
   });
   listeners.forEach((l) => l());  // a new row while online pushes at once (Offline Sync Spec §3)
   return id;
@@ -94,9 +136,28 @@ async function pushAll(tokens: TokenSource) {
       await db.runAsync(`UPDATE outbox SET status = 'PENDING' WHERE seq IN (${marks})`, ...rows.map((r) => r.seq));
       throw e;
     }
+    const rowById = new Map(rows.map((r) => [r.client_uuid, r]));
     await db.withTransactionAsync(async () => {
       for (const r of results) {
         await db.runAsync("UPDATE outbox SET status = ?, reason = ? WHERE client_uuid = ?", r.result, r.reason ?? null, r.client_uuid);
+        if (r.result.startsWith("REJECTED")) {
+          // A rejected row stays under Failed (`R07-BR5`), so remove its optimistic local cache record.
+          await db.runAsync("DELETE FROM records WHERE id = ?", r.client_uuid);
+          const rejectedRow = rowById.get(r.client_uuid);
+          if (rejectedRow?.action_type === "PROMISE") {
+            const oldPromises = await db.getAllAsync<{ id: string; data: string }>(
+              "SELECT id, data FROM records WHERE tbl = 'promises' AND case_id = ?",
+              rejectedRow.case_id,
+            );
+            for (const p of oldPromises) {
+              const parsed = JSON.parse(p.data) as { state?: string; [k: string]: unknown };
+              if (parsed.state === "CANCELLED_LOCAL") {
+                parsed.state = "CREATED";
+                await db.runAsync("UPDATE records SET data = ? WHERE tbl = 'promises' AND id = ?", JSON.stringify(parsed), p.id);
+              }
+            }
+          }
+        }
       }
     });
   }
@@ -106,8 +167,11 @@ async function pull(tokens: TokenSource, full: boolean) {
   const db = await openDb();
   const cursor = full ? null : (await db.getFirstAsync<{ v: string }>("SELECT v FROM meta WHERE k = 'cursor'"))?.v;
   const query = `schema_version=${SCHEMA_VERSION}${cursor ? `&last_pulled_at=${encodeURIComponent(cursor)}` : ""}`;
-  const res = await call<{ changes: Changes; timestamp: string }>(tokens, "GET", `/sync/pull?${query}`);
+  const res = await call<PullResponse>(tokens, "GET", `/sync/pull?${query}`);
   await db.withTransactionAsync(async () => {
+    const prevBrokenRow = full ? null : await db.getFirstAsync<{ v: string }>("SELECT v FROM meta WHERE k = 'broken_since_sync'");
+    const brokenSinceSync = new Set<string>(prevBrokenRow ? (JSON.parse(prevBrokenRow.v) as string[]) : []);
+
     // A full resync replaces the cache, except the records of rows not yet sent.
     if (full) await db.runAsync(`DELETE FROM records WHERE id NOT IN (SELECT client_uuid FROM outbox WHERE status IN ('PENDING', 'SENDING'))`);
     for (const [tbl, change] of Object.entries(res.changes)) {
@@ -118,10 +182,21 @@ async function pull(tokens: TokenSource, full: boolean) {
           + " ON CONFLICT (tbl, id) DO UPDATE SET case_id = excluded.case_id, data = excluded.data, read_only = 0",
           tbl, rec.id, tbl === "cases" ? rec.id : rec.case_id ?? null, JSON.stringify(rec),
         );
+        if (!full && cursor && tbl === "promises" && rec.case_id) {
+          if (rec.state === "BROKEN") brokenSinceSync.add(rec.case_id);
+          else if (rec.state === "CREATED" || rec.state === "KEPT") brokenSinceSync.delete(rec.case_id);
+        }
+        if (tbl === "agent_tasks" && rec.case_id && rec.state === "DONE") {
+          brokenSinceSync.delete(rec.case_id);
+        }
       }
       for (const id of change.deleted) {
-        if (tbl === "cases") await db.runAsync("UPDATE records SET read_only = 1 WHERE case_id = ?", id);
-        else await db.runAsync("DELETE FROM records WHERE tbl = ? AND id = ?", tbl, id);
+        if (tbl === "cases") {
+          await db.runAsync("UPDATE records SET read_only = 1 WHERE case_id = ?", id);
+          brokenSinceSync.delete(id);
+        } else {
+          await db.runAsync("DELETE FROM records WHERE tbl = ? AND id = ?", tbl, id);
+        }
       }
     }
     // A case out of scope goes once all its rows are resolved; until then it stays read-only (R07-BR3).
@@ -129,8 +204,13 @@ async function pull(tokens: TokenSource, full: boolean) {
       "DELETE FROM records WHERE read_only = 1 AND case_id NOT IN"
       + " (SELECT case_id FROM outbox WHERE status IN ('PENDING', 'SENDING'))",
     );
+    const effNowMs = res.effective_now ? Date.parse(res.effective_now) : NaN;
+    const offsetMs = Number.isFinite(effNowMs) ? effNowMs - Date.now() : 0;
     await db.runAsync("INSERT OR REPLACE INTO meta (k, v) VALUES ('cursor', ?)", res.timestamp);
     await db.runAsync("INSERT OR REPLACE INTO meta (k, v) VALUES ('last_synced_at', ?)", new Date().toISOString());
+    await db.runAsync("INSERT OR REPLACE INTO meta (k, v) VALUES ('broken_since_sync', ?)", JSON.stringify(Array.from(brokenSinceSync)));
+    await db.runAsync("INSERT OR REPLACE INTO meta (k, v) VALUES ('time_offset_ms', ?)", String(offsetMs));
+    await db.runAsync("INSERT OR REPLACE INTO meta (k, v) VALUES ('demo_mode', ?)", res.demo_mode ? "1" : "0");
   });
 }
 
@@ -156,22 +236,6 @@ export async function readCounts(): Promise<SyncCounts> {
 export async function readFailed(): Promise<FailedRow[]> {
   const db = await openDb();
   return db.getAllAsync<FailedRow>("SELECT client_uuid, action_type, case_id, reason FROM outbox WHERE status LIKE 'REJECTED%' ORDER BY seq");
-}
-
-export type CachedCase = { id: string; status: string; borrower: string | null; unsent: number; readOnly: boolean };
-
-/** Cached cases with their unsent-row count, for the badge (R07-BR9). */
-export async function readCases(): Promise<CachedCase[]> {
-  const db = await openDb();
-  const rows = await db.getAllAsync<{ id: string; data: string; read_only: number; name: string | null; unsent: number }>(
-    `SELECT c.id, c.data, c.read_only, json_extract(b.data, '$.name') AS name,
-            (SELECT count(*) FROM outbox o WHERE o.case_id = c.id AND o.status IN ('PENDING', 'SENDING')) AS unsent
-     FROM records c LEFT JOIN records b ON b.tbl = 'borrowers' AND b.id = json_extract(c.data, '$.borrower_id')
-     WHERE c.tbl = 'cases' ORDER BY c.id`,
-  );
-  return rows.map((r) => ({
-    id: r.id, status: JSON.parse(r.data).status, borrower: r.name, unsent: r.unsent, readOnly: r.read_only === 1,
-  }));
 }
 
 export async function readLastSynced(): Promise<string | null> {

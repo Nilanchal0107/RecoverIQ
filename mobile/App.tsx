@@ -1,16 +1,43 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  ActivityIndicator, BackHandler, Platform, Pressable, SafeAreaView,
+  ScrollView, StatusBar, StyleSheet, Text, View,
+} from "react-native";
 import * as SecureStore from "expo-secure-store";
 import * as Crypto from "expo-crypto";
 import { AuthError, authApi, DeviceSession, isDeviceSession } from "./src/auth";
+import {
+  AgentProfileData, CaseDetailData, DisputeType, OutcomeResult,
+  readAgentProfile, readCaseDetail, readWorklist, SortMode, WorklistItem,
+} from "./src/cases";
+import { ActionButton, Banner, FormField, HiddenSymbol, HonestyStrip, LanguagePicker } from "./src/components/Ui";
 import { Language, TranslationKey, translate, translations } from "./src/localization";
 import { clearPinData, clearPinVerifier, clearSessionData, createPin, DEVICE_KEY, hasPinVerifier, LANGUAGE_KEY, PHONE_KEY, SESSION_KEY, verifyPin } from "./src/pin";
-import { CachedCase, FailedRow, readCases, readCounts, readFailed, readLastSynced, SyncCounts, useSync } from "./src/sync";
+import { AuthLetterScreen, MeScreen, ProgressScreen, SettingsScreen } from "./src/screens/AgentProfileScreens";
+import { CaseScreen } from "./src/screens/CaseScreen";
+import { CollectScreen, DisputeScreen, PromiseScreen } from "./src/screens/FlowScreens";
+import { OutcomeScreen } from "./src/screens/OutcomeScreen";
+import { SyncScreen } from "./src/screens/SyncScreen";
+import { WorklistScreen } from "./src/screens/WorklistScreen";
+import { FailedRow, readCounts, readFailed, readLastSynced, SyncCounts, useSync } from "./src/sync";
+import { colors, radius, space, type } from "./src/theme";
 
-type Screen = "loading" | "welcome" | "phone" | "otp" | "createPin" | "pinLogin" | "home" | "sync" | "revoked" | "expired";
+type AuthScreen = "loading" | "welcome" | "phone" | "otp" | "createPin" | "pinLogin" | "app" | "revoked" | "expired";
+type TabName = "cases" | "sync" | "progress" | "me";
+type AppRoute =
+  | { name: "tabs" }
+  | { name: "case"; caseId: string }
+  | { name: "outcome"; caseId: string; mode: "CALL" | "VISIT" }
+  | { name: "promise"; caseId: string }
+  | { name: "dispute"; caseId: string; initialType?: DisputeType }
+  | { name: "collect"; caseId: string }
+  | { name: "authLetter" }
+  | { name: "settings" };
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>("loading");
+  const [screen, setScreen] = useState<AuthScreen>("loading");
+  const [tab, setTab] = useState<TabName>("cases");
+  const [route, setRoute] = useState<AppRoute>({ name: "tabs" });
   const [language, setLanguage] = useState<Language>("en");
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
@@ -18,46 +45,93 @@ export default function App() {
   const [confirmPin, setConfirmPin] = useState("");
   const [errorKey, setErrorKey] = useState<TranslationKey | null>(null);
   const [noticeKey, setNoticeKey] = useState<TranslationKey | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
   const [session, setSession] = useState<DeviceSession | null>(null);
   const [busy, setBusy] = useState(false);
   const [offlineUnlock, setOfflineUnlock] = useState(false);
+  const [sortMode, setSortMode] = useState<SortMode>("queue");
+  const [dataRevision, setDataRevision] = useState(0);
+
   const t = translations[language];
   const sessionRef = useRef(session);
   sessionRef.current = session;
+
   const [counts, setCounts] = useState<SyncCounts>({ pending: 0, sent: 0, failed: 0 });
   const [failedRows, setFailedRows] = useState<FailedRow[]>([]);
-  const [cases, setCases] = useState<CachedCase[]>([]);
+  const [worklist, setWorklist] = useState<WorklistItem[]>([]);
+  const [demoMode, setDemoMode] = useState(false);
+  const [caseDetail, setCaseDetail] = useState<CaseDetailData | null>(null);
+  const [agentProfile, setAgentProfile] = useState<AgentProfileData | null>(null);
   const [lastSynced, setLastSynced] = useState<string | null>(null);
   const [storageError, setStorageError] = useState(false);
-  const signedIn = Boolean(session) && (screen === "home" || screen === "sync");
+
+  const signedIn = Boolean(session) && screen === "app";
+  const bumpRevision = useCallback(() => setDataRevision((r) => r + 1), []);
 
   const onRevoked = useCallback(() => {
-    // The sync engine already deleted the database and its key (R07-BR4); now the session and PIN.
     setSession(null);
+    setRoute({ name: "tabs" });
     setScreen("revoked");
     clearPinData().catch(() => setErrorKey("secureStorageError"));
   }, []);
+
   const tokens = useMemo(() => ({
     current: () => sessionRef.current?.access_token ?? "",
     refresh: async () => (await refreshSavedSession()).access_token,
   }), []);
   const { state: sync, syncNow } = useSync(tokens, signedIn, onRevoked);
 
+  const activeCaseId =
+    route.name === "case" || route.name === "outcome" || route.name === "promise" || route.name === "dispute" || route.name === "collect"
+      ? route.caseId
+      : null;
+
   useEffect(() => {
     if (!signedIn) return;
+    let cancelled = false;
     (async () => {
       try {
-        const [c, f, list, last] = await Promise.all([readCounts(), readFailed(), readCases(), readLastSynced()]);
+        const [c, f, wl, last, prof, detail] = await Promise.all([
+          readCounts(),
+          readFailed(),
+          readWorklist(sortMode),
+          readLastSynced(),
+          readAgentProfile(),
+          activeCaseId ? readCaseDetail(activeCaseId) : Promise.resolve(null),
+        ]);
+        if (cancelled) return;
         setCounts(c);
         setFailedRows(f);
-        setCases(list);
+        setWorklist(wl.items);
+        setDemoMode(wl.demoMode);
         setLastSynced(last);
+        setAgentProfile(prof);
+        setCaseDetail(detail);
         setStorageError(false);
       } catch {
-        setStorageError(true);  // SQLCIPHER_MISSING or no secure storage: nothing is stored in the clear
+        if (!cancelled) setStorageError(true);
       }
     })();
-  }, [signedIn, sync.tick, screen]);
+    return () => {
+      cancelled = true;
+    };
+  }, [signedIn, sync.tick, sortMode, dataRevision, activeCaseId]);
+
+  useEffect(() => {
+    if (screen !== "app") return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (route.name === "outcome" || route.name === "promise" || route.name === "dispute" || route.name === "collect") {
+        setRoute({ name: "case", caseId: route.caseId });
+        return true;
+      }
+      if (route.name === "case" || route.name === "authLetter" || route.name === "settings") {
+        setRoute({ name: "tabs" });
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [screen, route]);
 
   useEffect(() => {
     (async () => {
@@ -187,7 +261,9 @@ export default function App() {
       setPin("");
       setConfirmPin("");
       setOfflineUnlock(false);
-      setScreen("home");
+      setTab("cases");
+      setRoute({ name: "tabs" });
+      setScreen("app");
     } catch {
       setErrorKey("secureStorageError");
     } finally {
@@ -244,7 +320,9 @@ export default function App() {
       await refreshSavedSession();
       setPin("");
       setOfflineUnlock(false);
-      setScreen("home");
+      setTab("cases");
+      setRoute({ name: "tabs" });
+      setScreen("app");
     } catch (e) {
       if (e instanceof AuthError && e.code === "DEVICE_REVOKED") {
         setSession(null);
@@ -266,7 +344,9 @@ export default function App() {
       } else if (e instanceof AuthError && e.code === "NETWORK") {
         setPin("");
         setOfflineUnlock(true);
-        setScreen("home");
+        setTab("cases");
+        setRoute({ name: "tabs" });
+        setScreen("app");
       } else {
         setErrorKey(e instanceof AuthError ? errorKeyFor(e) : "secureStorageError");
       }
@@ -280,6 +360,7 @@ export default function App() {
     try {
       await refreshSavedSession();
       setOfflineUnlock(false);
+      void syncNow();
     } catch (e) {
       if (e instanceof AuthError && e.code === "DEVICE_REVOKED") {
         setSession(null);
@@ -314,11 +395,11 @@ export default function App() {
     }
     try {
       if ((await readCounts()).pending > 0) {
-        setErrorKey("unsentBlocksLogout");  // signing out wipes the database: never lose unsent work (R07-BR5)
+        setErrorKey("unsentBlocksLogout");
         return;
       }
     } catch {
-      // no readable database means nothing unsent to lose
+      // ignore missing DB
     }
     let serverRevoked = false;
     try {
@@ -347,6 +428,7 @@ export default function App() {
       setPin("");
       setConfirmPin("");
       setOfflineUnlock(false);
+      setRoute({ name: "tabs" });
       setScreen("welcome");
     } catch (e) {
       if (serverRevoked) {
@@ -393,166 +475,317 @@ export default function App() {
     }
   }
 
-  const languages: Language[] = ["en", "hi", "mr"];
+  function handleOutcomeSaved(caseId: string, result: OutcomeResult | null) {
+    bumpRevision();
+    if (result === "PROMISED") setRoute({ name: "promise", caseId });
+    else if (result === "PAID_NOW") setRoute({ name: "collect", caseId });
+    else if (result === "CLAIMS_PAID") setRoute({ name: "dispute", caseId, initialType: "PAID_CLAIM" });
+    else if (result === "DISPUTE") setRoute({ name: "dispute", caseId });
+    else {
+      setToast(translate(language, "outcomeSavedNotice"));
+      setRoute({ name: "case", caseId });
+    }
+  }
 
-  function Header() {
+  function handleFlowSaved(caseId: string, msg: string) {
+    bumpRevision();
+    setToast(msg);
+    setRoute({ name: "case", caseId });
+  }
+
+  if (screen === "loading") {
     return (
-      <View style={styles.header}>
-        <Text style={styles.brand}>{t.appName}</Text>
+      <View style={styles.center}>
+        <ActivityIndicator color={colors.brand} />
+        <Text style={styles.loadingText}>{t.loading}</Text>
       </View>
     );
   }
 
-  function LanguagePicker() {
+  if (screen === "app" && session) {
+    const syncAttention = counts.pending + counts.failed;
+    const goSyncTab = () => {
+      setRoute({ name: "tabs" });
+      setTab("sync");
+    };
+    const goAuthLetter = () => setRoute({ name: "authLetter" });
+
     return (
-      <View style={styles.languageRow}>
-        {languages.map((value) => (
-          <Pressable
-            key={value}
-            onPress={() => chooseLanguage(value)}
-            style={[styles.chip, language === value && styles.chipActive]}
-            accessibilityRole="button"
-            accessibilityLabel={value.toUpperCase()}
-            accessibilityState={{ selected: language === value }}
-          >
-            <Text style={[styles.chipText, language === value && styles.chipTextActive]}>{value.toUpperCase()}</Text>
-          </Pressable>
-        ))}
-      </View>
+      <SafeAreaView style={styles.page}>
+        <StatusBar barStyle="dark-content" backgroundColor={colors.surface} />
+        {route.name === "authLetter" ? (
+          <AuthLetterScreen profile={agentProfile} demoMode={demoMode} lang={language} onClose={() => setRoute({ name: "tabs" })} />
+        ) : route.name === "settings" ? (
+          <SettingsScreen
+            lang={language}
+            demoMode={demoMode}
+            deviceId={session.device_id}
+            pendingCount={counts.pending}
+            errorKey={errorKey}
+            busy={busy}
+            onSelectLanguage={(l) => void chooseLanguage(l)}
+            onLogout={() => void logout()}
+            onBack={() => {
+              setErrorKey(null);
+              setRoute({ name: "tabs" });
+            }}
+          />
+        ) : route.name === "outcome" && caseDetail ? (
+          <OutcomeScreen
+            detail={caseDetail}
+            mode={route.mode}
+            lang={language}
+            onBack={() => setRoute({ name: "case", caseId: route.caseId })}
+            onSaved={(res) => handleOutcomeSaved(route.caseId, res)}
+          />
+        ) : route.name === "promise" && caseDetail ? (
+          <PromiseScreen
+            detail={caseDetail}
+            lang={language}
+            onBack={() => setRoute({ name: "case", caseId: route.caseId })}
+            onSaved={(msg) => handleFlowSaved(route.caseId, msg)}
+          />
+        ) : route.name === "dispute" && caseDetail ? (
+          <DisputeScreen
+            detail={caseDetail}
+            initialType={route.initialType}
+            lang={language}
+            onBack={() => setRoute({ name: "case", caseId: route.caseId })}
+            onSaved={(msg) => handleFlowSaved(route.caseId, msg)}
+          />
+        ) : route.name === "collect" && caseDetail ? (
+          <CollectScreen
+            detail={caseDetail}
+            online={sync.online}
+            lang={language}
+            onBack={() => setRoute({ name: "case", caseId: route.caseId })}
+          />
+        ) : route.name === "case" && caseDetail ? (
+          <CaseScreen
+            detail={caseDetail}
+            lang={language}
+            online={sync.online}
+            running={sync.running}
+            counts={counts}
+            toast={toast}
+            onClearToast={() => setToast(null)}
+            onBack={() => {
+              setToast(null);
+              setRoute({ name: "tabs" });
+            }}
+            onOpenSync={goSyncTab}
+            onOpenIdCard={goAuthLetter}
+            onOpenOutcome={(mode) => setRoute({ name: "outcome", caseId: route.caseId, mode })}
+            onOpenPromise={() => setRoute({ name: "promise", caseId: route.caseId })}
+            onOpenDispute={() => setRoute({ name: "dispute", caseId: route.caseId })}
+            onOpenCollect={() => setRoute({ name: "collect", caseId: route.caseId })}
+            onRefresh={() => void syncNow()}
+            onReminderSaved={(msg) => {
+              bumpRevision();
+              setToast(msg);
+            }}
+          />
+        ) : (
+          <View style={styles.tabHost}>
+            <View style={styles.tabBody}>
+              {tab === "cases" && (
+                <WorklistScreen
+                  items={worklist}
+                  sortMode={sortMode}
+                  onChangeSortMode={setSortMode}
+                  onSelectCase={(caseId) => {
+                    setToast(null);
+                    setRoute({ name: "case", caseId });
+                  }}
+                  lang={language}
+                  online={sync.online}
+                  running={sync.running}
+                  lastSynced={lastSynced}
+                  counts={counts}
+                  demoMode={demoMode}
+                  storageError={storageError}
+                  offlineUnlock={offlineUnlock}
+                  onOpenSync={goSyncTab}
+                  onRefresh={() => void syncNow()}
+                  onRetryConnection={() => void retryConnection()}
+                  busy={busy}
+                />
+              )}
+              {tab === "sync" && (
+                <SyncScreen
+                  lang={language}
+                  online={sync.online}
+                  running={sync.running}
+                  syncError={sync.error}
+                  lastSynced={lastSynced}
+                  counts={counts}
+                  failedRows={failedRows}
+                  demoMode={demoMode}
+                  onSyncNow={() => void syncNow()}
+                />
+              )}
+              {tab === "progress" && <ProgressScreen lang={language} demoMode={demoMode} />}
+              {tab === "me" && (
+                <MeScreen
+                  profile={agentProfile}
+                  demoMode={demoMode}
+                  lang={language}
+                  running={sync.running}
+                  pendingCount={counts.pending}
+                  onOpenAuthLetter={goAuthLetter}
+                  onOpenSettings={() => {
+                    setErrorKey(null);
+                    setRoute({ name: "settings" });
+                  }}
+                  onRefresh={() => void syncNow()}
+                />
+              )}
+            </View>
+
+            {/* 4-tab bottom navigation (`User Flows` §4, `Wireframes` M02 line 88, 56dp minHeight). */}
+            <View style={styles.tabBar}>
+              {([
+                { id: "cases", sym: "≡", label: t.tabCases },
+                { id: "sync", sym: "⟳", label: syncAttention > 0 ? `${t.tabSync} (${syncAttention})` : t.tabSync },
+                { id: "progress", sym: "◔", label: t.tabProgress },
+                { id: "me", sym: "▪", label: t.tabMe },
+              ] as const).map((item) => {
+                const active = tab === item.id;
+                return (
+                  <Pressable
+                    key={item.id}
+                    onPress={() => setTab(item.id)}
+                    accessibilityRole="tab"
+                    accessibilityLabel={item.label}
+                    accessibilityState={{ selected: active }}
+                    style={[styles.tabBtn, active ? styles.tabBtnActive : null]}
+                  >
+                    <HiddenSymbol symbol={item.sym} color={active ? colors.brand : colors.ink2} sizeStyle={type.body} />
+                    <Text style={[styles.tabLabel, active ? styles.tabTextActive : null]} numberOfLines={1}>{item.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        )}
+      </SafeAreaView>
     );
   }
-
-  if (screen === "loading") return <View style={styles.center}><ActivityIndicator /><Text>{t.loading}</Text></View>;
 
   return (
-    <View style={styles.page}>
-      <StatusBar barStyle="dark-content" />
-      <Header />
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        refreshControl={signedIn ? <RefreshControl refreshing={sync.running} onRefresh={() => void syncNow()} /> : undefined}
-      >
-        {screen !== "home" && screen !== "pinLogin" && <LanguagePicker />}
+    <SafeAreaView style={styles.page}>
+      <StatusBar barStyle="dark-content" backgroundColor={colors.surface} />
+      <View style={styles.authHeader}>
+        <Text style={styles.brand}>{t.appName}</Text>
+        <HonestyStrip isSynthetic demoMode={false} lang={language} />
+      </View>
+      <ScrollView contentContainerStyle={styles.authContent} keyboardShouldPersistTaps="handled">
+        {screen !== "pinLogin" ? (
+          <View style={styles.langWrap}>
+            <LanguagePicker language={language} onSelect={(l) => void chooseLanguage(l)} />
+          </View>
+        ) : null}
 
         {screen === "welcome" && (
           <View style={styles.card}>
             <Text style={styles.title}>{t.welcome}</Text>
-            {errorKey ? <Text style={styles.error} accessibilityRole="alert">{translate(language, errorKey)}</Text> : null}
-            <Button label={t.continue} onPress={() => setScreen("phone")} disabled={busy} />
+            {errorKey ? <Banner tone="bad" text={translate(language, errorKey)} /> : null}
+            <ActionButton label={t.continue} tall onPress={() => setScreen("phone")} disabled={busy} />
           </View>
         )}
         {screen === "phone" && (
           <View style={styles.card}>
             <Text style={styles.title}>{t.phoneTitle}</Text>
-            <TextInput style={styles.input} value={phone} onChangeText={setPhone} placeholder={t.phonePlaceholder} keyboardType="phone-pad" accessibilityLabel={t.phoneTitle} />
-            {errorKey ? <Text style={styles.error} accessibilityRole="alert">{translate(language, errorKey)}</Text> : null}
-            <Button label={t.sendOtp} onPress={sendOtp} disabled={busy} />
+            <FormField
+              label={t.phoneTitle}
+              helper={t.phoneHelper}
+              value={phone}
+              onChangeText={setPhone}
+              placeholder={t.phonePlaceholder}
+              keyboardType="phone-pad"
+            />
+            {errorKey ? <Banner tone="bad" text={translate(language, errorKey)} /> : null}
+            <ActionButton label={t.sendOtp} tall loading={busy} onPress={() => void sendOtp()} disabled={busy} />
           </View>
         )}
         {screen === "otp" && (
           <View style={styles.card}>
             <Text style={styles.title}>{t.otpTitle}</Text>
-            {noticeKey ? <Text style={styles.notice}>{translate(language, noticeKey)}</Text> : null}
-            <TextInput style={styles.input} value={otp} onChangeText={setOtp} placeholder={t.otpPlaceholder} keyboardType="number-pad" maxLength={6} accessibilityLabel={t.otpTitle} />
-            {errorKey ? <Text style={styles.error} accessibilityRole="alert">{translate(language, errorKey)}</Text> : null}
-            <Button label={t.verify} onPress={register} disabled={busy} />
+            {noticeKey ? <Banner tone="info" text={translate(language, noticeKey)} /> : null}
+            <FormField
+              label={t.otpTitle}
+              helper={t.otpHelper}
+              value={otp}
+              onChangeText={setOtp}
+              placeholder={t.otpPlaceholder}
+              keyboardType="number-pad"
+              maxLength={6}
+            />
+            {errorKey ? <Banner tone="bad" text={translate(language, errorKey)} /> : null}
+            <ActionButton label={t.verify} tall loading={busy} onPress={() => void register()} disabled={busy} />
           </View>
         )}
         {screen === "createPin" && (
           <View style={styles.card}>
             <Text style={styles.title}>{t.createPin}</Text>
-            <TextInput style={styles.input} value={pin} onChangeText={setPin} placeholder={t.pinPlaceholder} secureTextEntry keyboardType="number-pad" maxLength={6} accessibilityLabel={t.createPin} />
-            <Text style={styles.label}>{t.confirmPin}</Text>
-            <TextInput style={styles.input} value={confirmPin} onChangeText={setConfirmPin} placeholder={t.pinPlaceholder} secureTextEntry keyboardType="number-pad" maxLength={6} accessibilityLabel={t.confirmPin} />
-            {errorKey ? <Text style={styles.error} accessibilityRole="alert">{translate(language, errorKey)}</Text> : null}
-            <Button label={t.continue} onPress={savePin} disabled={busy} />
+            <FormField
+              label={t.createPin}
+              helper={t.pinHelper}
+              value={pin}
+              onChangeText={setPin}
+              placeholder={t.pinPlaceholder}
+              secureTextEntry
+              keyboardType="number-pad"
+              maxLength={6}
+            />
+            <FormField
+              label={t.confirmPin}
+              value={confirmPin}
+              onChangeText={setConfirmPin}
+              placeholder={t.pinPlaceholder}
+              secureTextEntry
+              keyboardType="number-pad"
+              maxLength={6}
+            />
+            {errorKey ? <Banner tone="bad" text={translate(language, errorKey)} /> : null}
+            <ActionButton label={t.continue} tall loading={busy} onPress={() => void savePin()} disabled={busy} />
           </View>
         )}
         {screen === "pinLogin" && (
           <View style={styles.card}>
             <Text style={styles.title}>{t.enterPin}</Text>
-            <TextInput style={styles.input} value={pin} onChangeText={setPin} placeholder={t.pinPlaceholder} secureTextEntry keyboardType="number-pad" maxLength={6} accessibilityLabel={t.enterPin} />
-            {errorKey ? <Text style={styles.error} accessibilityRole="alert">{translate(language, errorKey)}</Text> : null}
-            <Button label={t.continue} onPress={signInWithPin} disabled={busy} />
+            <FormField
+              label={t.enterPin}
+              value={pin}
+              onChangeText={setPin}
+              placeholder={t.pinPlaceholder}
+              secureTextEntry
+              keyboardType="number-pad"
+              maxLength={6}
+            />
+            {errorKey ? <Banner tone="bad" text={translate(language, errorKey)} /> : null}
+            <ActionButton label={t.continue} tall loading={busy} onPress={() => void signInWithPin()} disabled={busy} />
           </View>
         )}
-        {screen === "home" && (
-          <View style={styles.card}>
-            <Text style={styles.title}>{t.home}</Text>
-            {offlineUnlock ? <Text style={styles.notice}>{translate(language, "offlineUnlock")}</Text> : null}
-            {offlineUnlock ? <Button label={t.retryConnection} onPress={retryConnection} disabled={busy} /> : null}
-            {storageError ? <Text style={styles.error} accessibilityRole="alert">{t.storageUnavailable}</Text> : null}
-            <Text style={styles.label}>
-              {lastSynced ? `${t.lastSynced} ${hhmm(lastSynced)}` : t.notSynced}
-              {sync.online ? "" : ` · ${t.offline}`}
-            </Text>
-            {cases.length === 0 ? (
-              <View style={styles.empty}><Text style={styles.emptyText}>{t.emptyWork}</Text></View>
-            ) : (
-              cases.map((c) => (
-                <View key={c.id} style={styles.caseRow}>
-                  <Text style={styles.caseName}>{c.borrower ?? c.id.slice(0, 8)}</Text>
-                  <Text style={styles.caseMeta}>{c.status}{c.readOnly ? ` · ${t.readOnly}` : ""}</Text>
-                  {c.unsent > 0 ? <Text style={styles.badge}>{`${t.unsent} ${c.unsent}`}</Text> : null}
-                </View>
-              ))
-            )}
-            <Button label={`${t.syncTitle} (${counts.pending})`} onPress={() => setScreen("sync")} />
-            <Text style={styles.label}>{t.languageSettings}</Text>
-            <LanguagePicker />
-            {errorKey ? <Text style={styles.error} accessibilityRole="alert">{translate(language, errorKey)}</Text> : null}
-            <Button label={t.logout} onPress={logout} disabled={busy} />
-          </View>
-        )}
-        {screen === "sync" && (
-          <View style={styles.card}>
-            <Text style={styles.title}>{t.syncTitle}</Text>
-            <Text style={styles.label}>{lastSynced ? `${t.lastSynced} ${hhmm(lastSynced)}` : t.notSynced}</Text>
-            <View style={styles.countRow}>
-              {([["pending", counts.pending], ["sent", counts.sent], ["failed", counts.failed]] as const).map(([key, n]) => (
-                <View key={key} style={styles.count}>
-                  <Text style={styles.countNumber}>{n}</Text>
-                  <Text style={styles.caseMeta}>{t[key]}</Text>
-                </View>
-              ))}
-            </View>
-            {sync.error && sync.error !== "NETWORK" ? <Text style={styles.error}>{t.syncFailed}</Text> : null}
-            {failedRows.length > 0 ? <Text style={styles.label}>{t.failed}</Text> : null}
-            {failedRows.map((r) => (
-              <View key={r.client_uuid} style={styles.caseRow}>
-                <Text style={styles.caseName}>{r.action_type}</Text>
-                <Text style={styles.caseMeta}>{r.reason}</Text>
-              </View>
-            ))}
-            <Button label={sync.online ? t.syncNow : t.offline} onPress={() => void syncNow()} disabled={!sync.online || sync.running} />
-            <Button label={t.back} onPress={() => setScreen("home")} />
-          </View>
-        )}
-        {(screen === "revoked") && (
+        {screen === "revoked" && (
           <View style={styles.card}>
             <Text style={styles.title}>{t.revoked}</Text>
             <Text style={styles.emptyText}>{t.revokedText}</Text>
-            {errorKey ? <Text style={styles.error} accessibilityRole="alert">{translate(language, errorKey)}</Text> : null}
-            <Button label={t.continue} onPress={reregisterAfterRevocation} />
+            {errorKey ? <Banner tone="bad" text={translate(language, errorKey)} /> : null}
+            <ActionButton label={t.continue} tall onPress={() => void reregisterAfterRevocation()} />
           </View>
         )}
         {screen === "expired" && (
           <View style={styles.card}>
             <Text style={styles.title}>{t.sessionExpired}</Text>
             <Text style={styles.emptyText}>{t.sessionExpiredText}</Text>
-            {errorKey ? <Text style={styles.error} accessibilityRole="alert">{translate(language, errorKey)}</Text> : null}
-            <Button label={t.continue} onPress={() => setScreen("phone")} />
+            {errorKey ? <Banner tone="bad" text={translate(language, errorKey)} /> : null}
+            <ActionButton label={t.continue} tall onPress={() => setScreen("phone")} />
           </View>
         )}
       </ScrollView>
-    </View>
+    </SafeAreaView>
   );
-}
-
-function hhmm(iso: string) {
-  const d = new Date(iso);
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
 function errorKeyFor(error: unknown): TranslationKey {
@@ -564,48 +797,54 @@ function errorKeyFor(error: unknown): TranslationKey {
   return "serverError";
 }
 
-function Button({ label, onPress, disabled = false }: { label: string; onPress: () => void; disabled?: boolean }) {
-  return (
-    <Pressable
-      style={[styles.button, disabled && styles.buttonDisabled]}
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-    >
-      {disabled ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.buttonText}>{label}</Text>}
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: "#f4f7f9" },
-  center: { flex: 1, alignItems: "center", justifyContent: "center" },
-  header: { height: 64, paddingHorizontal: 20, justifyContent: "flex-end", paddingBottom: 10, backgroundColor: "#ffffff", borderBottomWidth: 1, borderColor: "#dce4e8" },
-  brand: { fontSize: 22, fontWeight: "800", color: "#123d52" },
-  content: { padding: 16, paddingBottom: 40 },
-  card: { backgroundColor: "#ffffff", borderRadius: 12, padding: 20, borderWidth: 1, borderColor: "#dce4e8" },
-  title: { fontSize: 24, lineHeight: 32, fontWeight: "700", color: "#17364a", marginBottom: 18 },
-  label: { marginTop: 10, marginBottom: 6, color: "#17364a" },
-  input: { minHeight: 52, borderWidth: 1, borderColor: "#8aa1ac", borderRadius: 8, paddingHorizontal: 14, fontSize: 18, color: "#17364a", backgroundColor: "#ffffff" },
-  button: { minHeight: 52, marginTop: 16, borderRadius: 8, backgroundColor: "#087a8b", alignItems: "center", justifyContent: "center", paddingHorizontal: 16 },
-  buttonDisabled: { opacity: 0.7 },
-  buttonText: { color: "#ffffff", fontSize: 18, fontWeight: "700" },
-  error: { marginTop: 10, color: "#9b2c2c", fontSize: 16 },
-  notice: { marginBottom: 12, color: "#365b68", fontSize: 16, lineHeight: 23 },
-  languageRow: { flexDirection: "row", gap: 8, marginBottom: 12 },
-  chip: { minWidth: 64, minHeight: 44, borderWidth: 1, borderColor: "#8aa1ac", borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "#ffffff" },
-  chipActive: { backgroundColor: "#087a8b", borderColor: "#087a8b" },
-  chipText: { color: "#17364a", fontWeight: "700" },
-  chipTextActive: { color: "#ffffff" },
-  empty: { minHeight: 120, borderRadius: 8, backgroundColor: "#edf4f6", alignItems: "center", justifyContent: "center", padding: 16 },
-  caseRow: { paddingVertical: 10, borderBottomWidth: 1, borderColor: "#dce4e8" },
-  caseName: { fontSize: 17, fontWeight: "700", color: "#17364a" },
-  caseMeta: { fontSize: 15, color: "#365b68" },
-  badge: { alignSelf: "flex-start", marginTop: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, backgroundColor: "#fdecc8", color: "#7a4a00", fontWeight: "700" },
-  countRow: { flexDirection: "row", gap: 8, marginVertical: 8 },
-  count: { flex: 1, alignItems: "center", padding: 12, borderRadius: 8, backgroundColor: "#edf4f6" },
-  countNumber: { fontSize: 26, fontWeight: "800", color: "#17364a" },
-  emptyText: { fontSize: 18, lineHeight: 26, color: "#17364a", textAlign: "center" },
+  page: {
+    flex: 1,
+    backgroundColor: colors.bg,
+    paddingTop: Platform.OS === "android" ? StatusBar.currentHeight ?? 0 : 0,
+  },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.bg, gap: space.s2 },
+  loadingText: { ...type.body, color: colors.ink },
+  tabHost: { flex: 1 },
+  tabBody: { flex: 1 },
+  tabBar: {
+    minHeight: 56,
+    flexDirection: "row",
+    backgroundColor: colors.surface,
+    borderTopWidth: 1,
+    borderColor: colors.line,
+  },
+  tabBtn: {
+    flex: 1,
+    minHeight: 56,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: space.s1,
+    paddingVertical: space.s1,
+    gap: space.s1,
+  },
+  tabBtnActive: { backgroundColor: colors.brandSoft },
+  tabLabel: { ...type.caption, ...type.tabular, color: colors.ink2, fontWeight: "600" },
+  tabTextActive: { color: colors.brand, fontWeight: "700" },
+  authHeader: {
+    minHeight: 56,
+    paddingHorizontal: space.s4,
+    paddingVertical: space.s2,
+    backgroundColor: colors.surface,
+    borderBottomWidth: 1,
+    borderColor: colors.line,
+  },
+  brand: { ...type.title2, color: colors.brand },
+  authContent: { padding: space.s4, paddingBottom: space.s6 },
+  langWrap: { marginBottom: space.s3 },
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.card,
+    padding: space.s5,
+    borderWidth: 1,
+    borderColor: colors.line,
+    gap: space.s3,
+  },
+  title: { ...type.title2, color: colors.ink },
+  emptyText: { ...type.body, color: colors.ink, textAlign: "center" },
 });

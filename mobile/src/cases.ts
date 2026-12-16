@@ -1,0 +1,513 @@
+import { openDb } from "./db";
+import { istDateIso, istHhMm, ScoreReasonItem } from "./format";
+
+export type CaseStatus = "OPEN" | "IN_PROGRESS" | "PTP" | "DISPUTED" | "PAID" | "CLOSED";
+export type RiskBand = "HIGH" | "MEDIUM" | "LOW";
+export type AssetTag = "STANDARD" | "SMA_0" | "SMA_1" | "SMA_2" | "NPA";
+export type WhoReached =
+  | "BORROWER" | "GUARANTOR" | "OTHER_PERSON" | "NO_ANSWER" | "UNREACHABLE"
+  | "WRONG_NUMBER" | "NOBODY_HOME" | "ADDRESS_NOT_FOUND" | "SHIFTED";
+export type OutcomeResult =
+  | "PROMISED" | "PAID_NOW" | "CLAIMS_PAID" | "DISPUTE" | "CALLBACK" | "REFUSED" | "HARDSHIP";
+export type DisputeType = "PAID_CLAIM" | "AMOUNT_WRONG" | "NOT_MY_LOAN" | "AGENT_CONDUCT" | "OTHER";
+export type SortMode = "queue" | "nearest";
+
+type RawCase = {
+  id: string; borrower_id: string; loan_account_id: string; portfolio_id: string;
+  status: CaseStatus; dpd: number; asset_tag: AssetTag; track: string;
+  overdue_amount: number; pending_amount: number; latest_score_id?: string | null;
+  latest_score_value?: number | null; default_flag?: boolean;
+  is_synthetic?: boolean; distance_km?: number | null; opened_at?: string | null;
+};
+type RawBorrower = {
+  id: string; name: string | null; email: string | null; address: string | null;
+  pincode: string; city: string | null; state: string; preferred_language: "en" | "hi" | "mr";
+  sentiment_band?: "NEGATIVE" | "NEUTRAL" | "POSITIVE" | null;
+};
+type RawLoan = {
+  id: string; case_id: string; loan_account_no: string; emi_amount: number;
+  overdue_principal: number; overdue_interest: number; penal_charges: number;
+  penal_reason?: string | null; oldest_unpaid_due_date: string; missed_emis?: number | null;
+};
+type RawAllocation = {
+  id: string; case_id: string; state: "ACTIVE" | "ENDED"; end_reason?: string | null;
+  ended_at?: string | null; confirmed_at?: string | null; is_mine?: boolean;
+  visitable_from: string | null; awaiting_post_date?: boolean;
+};
+type RawScore = {
+  id: string; case_id: string; value: number; band: RiskBand; reasons: ScoreReasonItem[];
+  source: "AI" | "RULES"; model_version?: number; computed_at: string;
+};
+type RawPromise = {
+  id: string; case_id: string; amount: number; due_date: string; state: string;
+  borrower_words?: string | null; judged_at?: string | null; created_at: string;
+};
+type RawDispute = {
+  id: string; case_id: string; type: DisputeType; note?: string | null; state: string;
+  updated_at?: string | null; created_at: string;
+};
+type RawPayment = {
+  id: string; case_id: string; source: string; amount: number; state: string;
+  collected_at?: string | null; confirmed_at?: string | null; created_at: string;
+};
+type RawAttempt = {
+  id: string; case_id: string; kind: string; channel: string; template_key?: string | null;
+  status: string; guard_result: string; rule_ids?: string[] | null; sent_at?: string | null; created_at: string;
+};
+type RawOutcome = {
+  id: string; case_id: string; contact_attempt_id?: string | null; visit_id?: string | null;
+  who_reached: WhoReached; result?: OutcomeResult | null; callback_at?: string | null;
+  note?: string | null; received_at?: string | null; created_at?: string | null;
+};
+type RawTask = {
+  id: string; case_id: string; kind: string; due_at: string; state: string; created_at: string;
+};
+type RawPortfolio = { id: string; code: string; name: string; product: string };
+type RawRule = { id: string; portfolio_id: string; kind: string; params: Record<string, unknown> };
+
+export type WorklistItem = {
+  id: string;
+  borrowerId: string;
+  borrowerName: string;
+  pincode: string;
+  city: string | null;
+  state: string;
+  address: string | null;
+  preferredLanguage: "en" | "hi" | "mr";
+  loanAccountNo: string;
+  assetTag: AssetTag;
+  dpd: number;
+  overdueAmount: number;
+  pendingAmount: number;
+  status: CaseStatus;
+  defaultFlag: boolean;
+  isSynthetic: boolean;
+  scoreValue: number | null;
+  scoreBand: RiskBand | null;
+  scoreSource: "AI" | "RULES" | null;
+  modelVersion: number | null;
+  scoreReasons: ScoreReasonItem[];
+  distanceKm: number | null;
+  visitableFrom: string | null;
+  awaitingPostDate: boolean;
+  notVisitable: boolean;
+  openPromiseDue: string | null;
+  openPromiseAmount: number | null;
+  dueToday: boolean;
+  brokenSinceSync: boolean;
+  unsentCount: number;
+  readOnly: boolean;
+  tier: "TOP" | "MIDDLE" | "BOTTOM";
+};
+
+export type TimelineEntry = {
+  id: string;
+  atMs: number;
+  timestampIso: string;
+  pendingSync: boolean;
+} & (
+  | { kind: "outcome"; raw: RawOutcome }
+  | { kind: "attempt"; raw: RawAttempt }
+  | { kind: "promise"; raw: RawPromise }
+  | { kind: "dispute"; raw: RawDispute }
+  | { kind: "payment"; raw: RawPayment }
+  | { kind: "allocation"; raw: RawAllocation }
+  | { kind: "task"; raw: RawTask }
+);
+
+export type CaseDetailData = {
+  item: WorklistItem;
+  loan: {
+    emiAmount: number;
+    overduePrincipal: number;
+    overdueInterest: number;
+    penalCharges: number;
+    penalReason: string | null;
+    oldestUnpaidDueDate: string;
+    missedEmis: number | null;
+  };
+  borrower: {
+    name: string;
+    email: string | null;
+    address: string | null;
+    pincode: string;
+    city: string | null;
+    state: string;
+    preferredLanguage: "en" | "hi" | "mr";
+    sentimentBand: "NEGATIVE" | "NEUTRAL" | "POSITIVE" | null;
+  };
+  portfolio: RawPortfolio | null;
+  contactWindow: { start: string; end: string };
+  compliance: {
+    outsideWindow: boolean;
+    notVisitable: boolean;
+    awaitingPostDate: boolean;
+    conductDisputeOpen: boolean;
+    anyDisputeOpen: boolean;
+    tamilNaduWarning: boolean;
+    isTerminal: boolean;
+    canContact: boolean;
+    canAct: boolean;
+  };
+  timeline: TimelineEntry[];
+  effectiveNowMs: number;
+  demoMode: boolean;
+};
+
+export type AgentProfileData = {
+  id: string;
+  agent_name: string;
+  agency_name: string;
+  agency_address: string;
+  lender_name: string;
+  lender_type?: string;
+  gro_name: string;
+  gro_phone: string;
+  gro_email: string;
+  gro_address: string;
+  id_card_no: string;
+  auth_letter_ref: string;
+  authorised_from: string;
+  authorised_until: string;
+  photo_ref: string;
+  home_pincode: string;
+  iibf_cert_no: string | null;
+  iibf_valid_until: string | null;
+};
+
+function compareQueueOrder(a: WorklistItem, b: WorklistItem): number {
+  if (a.scoreValue !== b.scoreValue) {
+    if (a.scoreValue === null) return 1;
+    if (b.scoreValue === null) return -1;
+    return b.scoreValue - a.scoreValue;
+  }
+  if (a.dpd !== b.dpd) return b.dpd - a.dpd;
+  if (a.overdueAmount !== b.overdueAmount) return b.overdueAmount - a.overdueAmount;
+  return a.id === b.id ? 0 : b.id > a.id ? 1 : -1;
+}
+
+/** R05-BR3 ordering: promises due today or broken since last sync float to top, not-visitable sink to bottom. */
+export function sortWorklist(items: WorklistItem[], mode: SortMode): WorklistItem[] {
+  const rankTier = (item: WorklistItem): number => {
+    if (mode === "nearest") return item.notVisitable ? 1 : 0;
+    if (item.tier === "TOP") return 0;
+    if (item.tier === "BOTTOM") return 2;
+    return 1;
+  };
+  return [...items].sort((a, b) => {
+    const tierDiff = rankTier(a) - rankTier(b);
+    if (tierDiff !== 0) return tierDiff;
+    if (mode === "nearest" && a.distanceKm !== b.distanceKm) {
+      if (a.distanceKm === null) return 1;
+      if (b.distanceKm === null) return -1;
+      return a.distanceKm - b.distanceKm;
+    }
+    return compareQueueOrder(a, b);
+  });
+}
+
+function parseJsonRows<T>(rows: { data: string }[]): T[] {
+  return rows.map((r) => JSON.parse(r.data) as T);
+}
+
+function latestScoreForCase(caseRec: RawCase, scores: RawScore[]): RawScore | null {
+  if (scores.length === 0) return null;
+  if (caseRec.latest_score_id) {
+    const exact = scores.find((s) => s.id === caseRec.latest_score_id);
+    if (exact) return exact;
+  }
+  return [...scores].sort((a, b) => Date.parse(b.computed_at) - Date.parse(a.computed_at))[0];
+}
+
+export async function readAppClockAndDemo(): Promise<{ effectiveNowMs: number; demoMode: boolean }> {
+  const db = await openDb();
+  const metaRows = await db.getAllAsync<{ k: string; v: string }>(
+    "SELECT k, v FROM meta WHERE k IN ('time_offset_ms', 'demo_mode')",
+  );
+  const meta = Object.fromEntries(metaRows.map((m) => [m.k, m.v]));
+  const offset = Number(meta.time_offset_ms ?? 0);
+  return {
+    effectiveNowMs: Date.now() + (Number.isFinite(offset) ? offset : 0),
+    demoMode: meta.demo_mode === "1",
+  };
+}
+
+type BuildWorklistInput = {
+  caseRec: RawCase;
+  readOnly: boolean;
+  borrower?: RawBorrower;
+  loan?: RawLoan;
+  activeAlloc?: RawAllocation;
+  score: RawScore | null;
+  promises: RawPromise[];
+  tasks: RawTask[];
+  unsentCount: number;
+  brokenIds: Set<string>;
+  effectiveNowMs: number;
+};
+
+function buildWorklistItem(input: BuildWorklistInput): WorklistItem {
+  const {
+    caseRec: c, readOnly, borrower, loan, activeAlloc, score,
+    promises, tasks, unsentCount, brokenIds, effectiveNowMs,
+  } = input;
+  const todayIst = istDateIso(effectiveNowMs);
+  const visitableFrom = activeAlloc?.visitable_from ?? null;
+  const awaitingPostDate = Boolean(activeAlloc?.awaiting_post_date || (activeAlloc && !visitableFrom));
+  const visitMs = visitableFrom ? Date.parse(visitableFrom) : NaN;
+  const notVisitable = Boolean(activeAlloc && (awaitingPostDate || !visitableFrom || (Number.isFinite(visitMs) && visitMs > effectiveNowMs)));
+
+  const openPromise = promises.find((p) => p.state === "CREATED") ?? null;
+  const dueToday = !notVisitable && Boolean(openPromise && openPromise.due_date === todayIst);
+  const hasOpenFollowUp = tasks.some(
+    (t) => t.state === "OPEN" && (t.kind === "FOLLOW_UP_CALL" || t.kind === "FOLLOW_UP_REST"),
+  );
+  const hasBrokenPromise = promises.some((p) => p.state === "BROKEN");
+  const brokenSinceSync = !notVisitable && (brokenIds.has(c.id) || (hasBrokenPromise && hasOpenFollowUp));
+  const tier: "TOP" | "MIDDLE" | "BOTTOM" = notVisitable ? "BOTTOM" : dueToday || brokenSinceSync ? "TOP" : "MIDDLE";
+
+  return {
+    id: c.id,
+    borrowerId: c.borrower_id,
+    borrowerName: borrower?.name ?? c.id.slice(0, 8),
+    pincode: borrower?.pincode ?? "",
+    city: borrower?.city ?? null,
+    state: borrower?.state ?? "",
+    address: borrower?.address ?? null,
+    preferredLanguage: borrower?.preferred_language ?? "en",
+    loanAccountNo: loan?.loan_account_no ?? "XXXX",
+    assetTag: c.asset_tag,
+    dpd: c.dpd,
+    overdueAmount: c.overdue_amount,
+    pendingAmount: c.pending_amount ?? 0,
+    status: c.status,
+    defaultFlag: Boolean(c.default_flag),
+    isSynthetic: Boolean(c.is_synthetic),
+    scoreValue: score?.value ?? c.latest_score_value ?? null,
+    scoreBand: score?.band ?? null,
+    scoreSource: score?.source ?? null,
+    modelVersion: score?.model_version ?? null,
+    scoreReasons: score?.reasons ?? [],
+    distanceKm: typeof c.distance_km === "number" ? c.distance_km : null,
+    visitableFrom,
+    awaitingPostDate,
+    notVisitable,
+    openPromiseDue: openPromise?.due_date ?? null,
+    openPromiseAmount: openPromise?.amount ?? null,
+    dueToday,
+    brokenSinceSync,
+    unsentCount,
+    readOnly,
+    tier,
+  };
+}
+
+/** Load and sort all in-scope cases on M02 from the encrypted local SQLite store. */
+export async function readWorklist(mode: SortMode): Promise<{ items: WorklistItem[]; effectiveNowMs: number; demoMode: boolean }> {
+  const db = await openDb();
+  const [clockAndDemo, brokenRow, recordRows, outboxRows] = await Promise.all([
+    readAppClockAndDemo(),
+    db.getFirstAsync<{ v: string }>("SELECT v FROM meta WHERE k = 'broken_since_sync'"),
+    db.getAllAsync<{ tbl: string; id: string; case_id: string | null; data: string; read_only: number }>(
+      "SELECT tbl, id, case_id, data, read_only FROM records WHERE tbl IN ('cases', 'borrowers', 'loan_accounts', 'allocations', 'scores', 'promises', 'agent_tasks')",
+    ),
+    db.getAllAsync<{ case_id: string; n: number }>(
+      "SELECT case_id, count(*) AS n FROM outbox WHERE status IN ('PENDING', 'SENDING') GROUP BY case_id",
+    ),
+  ]);
+  const brokenIds = new Set<string>(brokenRow ? (JSON.parse(brokenRow.v) as string[]) : []);
+  const unsentByCase = new Map(outboxRows.map((o) => [o.case_id, o.n]));
+  const borrowersById = new Map<string, RawBorrower>();
+  const loansByCase = new Map<string, RawLoan>();
+  const activeAllocByCase = new Map<string, RawAllocation>();
+  const scoresByCase = new Map<string, RawScore[]>();
+  const promisesByCase = new Map<string, RawPromise[]>();
+  const tasksByCase = new Map<string, RawTask[]>();
+  const caseRows: { rec: RawCase; readOnly: boolean }[] = [];
+
+  for (const row of recordRows) {
+    const parsed = JSON.parse(row.data);
+    if (row.tbl === "cases") caseRows.push({ rec: parsed as RawCase, readOnly: row.read_only === 1 });
+    else if (row.tbl === "borrowers") borrowersById.set(row.id, parsed as RawBorrower);
+    else if (row.tbl === "loan_accounts" && row.case_id) loansByCase.set(row.case_id, parsed as RawLoan);
+    else if (row.tbl === "allocations" && row.case_id) {
+      const al = parsed as RawAllocation;
+      if (al.state === "ACTIVE" && al.is_mine !== false) activeAllocByCase.set(row.case_id, al);
+    } else if (row.tbl === "scores" && row.case_id) {
+      const list = scoresByCase.get(row.case_id) ?? [];
+      list.push(parsed as RawScore);
+      scoresByCase.set(row.case_id, list);
+    } else if (row.tbl === "promises" && row.case_id) {
+      const list = promisesByCase.get(row.case_id) ?? [];
+      list.push(parsed as RawPromise);
+      promisesByCase.set(row.case_id, list);
+    } else if (row.tbl === "agent_tasks" && row.case_id) {
+      const list = tasksByCase.get(row.case_id) ?? [];
+      list.push(parsed as RawTask);
+      tasksByCase.set(row.case_id, list);
+    }
+  }
+
+  const items = caseRows.map(({ rec, readOnly }) =>
+    buildWorklistItem({
+      caseRec: rec,
+      readOnly,
+      borrower: borrowersById.get(rec.borrower_id),
+      loan: loansByCase.get(rec.id),
+      activeAlloc: activeAllocByCase.get(rec.id),
+      score: latestScoreForCase(rec, scoresByCase.get(rec.id) ?? []),
+      promises: promisesByCase.get(rec.id) ?? [],
+      tasks: tasksByCase.get(rec.id) ?? [],
+      unsentCount: unsentByCase.get(rec.id) ?? 0,
+      brokenIds,
+      effectiveNowMs: clockAndDemo.effectiveNowMs,
+    }),
+  );
+
+  return { items: sortWorklist(items, mode), ...clockAndDemo };
+}
+
+/** Load one full case for M03 with split amounts, 3 reasons, newest-first timeline, and CR gates. */
+export async function readCaseDetail(caseId: string): Promise<CaseDetailData | null> {
+  const db = await openDb();
+  const caseRow = await db.getFirstAsync<{ data: string; read_only: number }>(
+    "SELECT data, read_only FROM records WHERE tbl = 'cases' AND id = ?",
+    caseId,
+  );
+  if (!caseRow) return null;
+  const c = JSON.parse(caseRow.data) as RawCase;
+  const readOnly = caseRow.read_only === 1;
+
+  const [clockAndDemo, brokenRow, caseRecords, borrowerRow, globalRows, unsentRows] = await Promise.all([
+    readAppClockAndDemo(),
+    db.getFirstAsync<{ v: string }>("SELECT v FROM meta WHERE k = 'broken_since_sync'"),
+    db.getAllAsync<{ tbl: string; data: string }>("SELECT tbl, data FROM records WHERE case_id = ? AND tbl <> 'cases'", caseId),
+    db.getFirstAsync<{ data: string }>("SELECT data FROM records WHERE tbl = 'borrowers' AND id = ?", c.borrower_id),
+    db.getAllAsync<{ tbl: string; data: string }>("SELECT tbl, data FROM records WHERE tbl IN ('portfolios', 'portfolio_rules')"),
+    db.getAllAsync<{ client_uuid: string }>(
+      "SELECT client_uuid FROM outbox WHERE case_id = ? AND status IN ('PENDING', 'SENDING')",
+      caseId,
+    ),
+  ]);
+
+  const brokenIds = new Set<string>(brokenRow ? (JSON.parse(brokenRow.v) as string[]) : []);
+  const byTbl = (tbl: string) => parseJsonRows<Record<string, unknown>>(caseRecords.filter((r) => r.tbl === tbl));
+  const borrower = borrowerRow ? (JSON.parse(borrowerRow.data) as RawBorrower) : undefined;
+  const loan = (byTbl("loan_accounts") as unknown as RawLoan[])[0];
+  const allocs = byTbl("allocations") as unknown as RawAllocation[];
+  const activeAlloc = allocs.find((a) => a.state === "ACTIVE" && a.is_mine !== false);
+  const scores = byTbl("scores") as unknown as RawScore[];
+  const promises = byTbl("promises") as unknown as RawPromise[];
+  const disputes = byTbl("disputes") as unknown as RawDispute[];
+  const payments = byTbl("payments") as unknown as RawPayment[];
+  const attempts = byTbl("contact_attempts") as unknown as RawAttempt[];
+  const outcomes = byTbl("contact_outcomes") as unknown as RawOutcome[];
+  const tasks = byTbl("agent_tasks") as unknown as RawTask[];
+
+  const portfolios = parseJsonRows<RawPortfolio>(globalRows.filter((r) => r.tbl === "portfolios"));
+  const rules = parseJsonRows<RawRule>(globalRows.filter((r) => r.tbl === "portfolio_rules"));
+  const portfolio = portfolios.find((p) => p.id === c.portfolio_id) ?? null;
+  const windowRule = rules.find((r) => r.portfolio_id === c.portfolio_id && r.kind === "CONTACT_WINDOW");
+  const contactWindow = {
+    start: typeof windowRule?.params.start === "string" ? windowRule.params.start : portfolio?.product === "MFI" ? "09:00" : "08:00",
+    end: typeof windowRule?.params.end === "string" ? windowRule.params.end : portfolio?.product === "MFI" ? "18:00" : "19:00",
+  };
+
+  const unsentIds = new Set(unsentRows.map((u) => u.client_uuid));
+  const item = buildWorklistItem({
+    caseRec: c,
+    readOnly,
+    borrower,
+    loan,
+    activeAlloc,
+    score: latestScoreForCase(c, scores),
+    promises,
+    tasks,
+    unsentCount: unsentIds.size,
+    brokenIds,
+    effectiveNowMs: clockAndDemo.effectiveNowMs,
+  });
+
+  const hhmmNow = istHhMm(clockAndDemo.effectiveNowMs);
+  const outsideWindow = !(hhmmNow >= contactWindow.start && hhmmNow < contactWindow.end);
+  const conductDisputeOpen = disputes.some((d) => d.state === "OPEN" && d.type === "AGENT_CONDUCT");
+  const anyDisputeOpen = disputes.some((d) => d.state === "OPEN");
+  const tamilNaduWarning = (borrower?.state ?? "").trim().toLowerCase() === "tamil nadu";
+  const isTerminal = c.status === "PAID" || c.status === "CLOSED";
+
+  const entries: TimelineEntry[] = [];
+  const stamp = (iso: string | null | undefined) => {
+    const ms = iso ? Date.parse(iso) : NaN;
+    return { atMs: Number.isFinite(ms) ? ms : 0, timestampIso: iso ?? "" };
+  };
+
+  for (const raw of outcomes) {
+    entries.push({ id: raw.id, ...stamp(raw.received_at ?? raw.created_at), kind: "outcome", raw, pendingSync: unsentIds.has(raw.id) });
+  }
+  for (const raw of attempts) {
+    entries.push({ id: raw.id, ...stamp(raw.sent_at ?? raw.created_at), kind: "attempt", raw, pendingSync: unsentIds.has(raw.id) });
+  }
+  for (const raw of promises) {
+    entries.push({ id: raw.id, ...stamp(raw.judged_at ?? raw.created_at), kind: "promise", raw, pendingSync: unsentIds.has(raw.id) });
+  }
+  for (const raw of disputes) {
+    entries.push({ id: raw.id, ...stamp(raw.updated_at ?? raw.created_at), kind: "dispute", raw, pendingSync: unsentIds.has(raw.id) });
+  }
+  for (const raw of payments) {
+    entries.push({ id: raw.id, ...stamp(raw.confirmed_at ?? raw.collected_at ?? raw.created_at), kind: "payment", raw, pendingSync: unsentIds.has(raw.id) });
+  }
+  for (const raw of allocs) {
+    const iso = raw.state === "ENDED" ? (raw.ended_at ?? raw.confirmed_at) : raw.confirmed_at;
+    if (iso) entries.push({ id: `${raw.id}-${raw.state}`, ...stamp(iso), kind: "allocation", raw, pendingSync: false });
+  }
+  for (const raw of tasks) {
+    entries.push({ id: raw.id, ...stamp(raw.created_at), kind: "task", raw, pendingSync: unsentIds.has(raw.id) });
+  }
+
+  entries.sort((a, b) => (b.atMs !== a.atMs ? b.atMs - a.atMs : b.id > a.id ? 1 : -1));
+
+  return {
+    item,
+    loan: {
+      emiAmount: loan?.emi_amount ?? 0,
+      overduePrincipal: loan?.overdue_principal ?? c.overdue_amount,
+      overdueInterest: loan?.overdue_interest ?? 0,
+      penalCharges: loan?.penal_charges ?? 0,
+      penalReason: loan?.penal_reason ?? null,
+      oldestUnpaidDueDate: loan?.oldest_unpaid_due_date ?? "",
+      missedEmis: loan?.missed_emis ?? null,
+    },
+    borrower: {
+      name: borrower?.name ?? item.borrowerName,
+      email: borrower?.email ?? null,
+      address: borrower?.address ?? null,
+      pincode: borrower?.pincode ?? "",
+      city: borrower?.city ?? null,
+      state: borrower?.state ?? "",
+      preferredLanguage: borrower?.preferred_language ?? "en",
+      sentimentBand: borrower?.sentiment_band ?? null,
+    },
+    portfolio,
+    contactWindow,
+    compliance: {
+      outsideWindow,
+      notVisitable: item.notVisitable,
+      awaitingPostDate: item.awaitingPostDate,
+      conductDisputeOpen,
+      anyDisputeOpen,
+      tamilNaduWarning,
+      isTerminal,
+      canContact: !readOnly && !isTerminal && !conductDisputeOpen && !item.notVisitable && !outsideWindow,
+      canAct: !readOnly && !isTerminal,
+    },
+    timeline: entries,
+    ...clockAndDemo,
+  };
+}
+
+/** Load the agent's offline ID card and CR-17 authorisation letter fields (M14). */
+export async function readAgentProfile(): Promise<AgentProfileData | null> {
+  const db = await openDb();
+  const row = await db.getFirstAsync<{ data: string }>("SELECT data FROM records WHERE tbl = 'agent_profile' LIMIT 1");
+  return row ? (JSON.parse(row.data) as AgentProfileData) : null;
+}
