@@ -9,6 +9,7 @@ import { disputeLabel } from "../labels";
 import { Language, translate } from "../localization";
 import { call, enqueue, TokenSource } from "../sync";
 import { colors, radius, space, type } from "../theme";
+import { CashPanel } from "./CashPanel";
 
 function validatePromiseAmount(raw: string, overduePaise: number, lang: Language): string | null {
   const parsed = Number(raw.trim());
@@ -253,12 +254,13 @@ export function DisputeScreen({
   );
 }
 
-/** M08 Collect payment (R09-BR1, BR2). The QR tab works here; the Cash tab comes with TK-19. */
+/** M08 Collect payment (R09-BR1 to R09-BR5). The QR tab needs a network. The Cash tab works offline. */
 export function CollectScreen({
   detail,
   online,
   tokens,
   onSync,
+  onRecorded,
   lang,
   onBack,
 }: {
@@ -266,6 +268,7 @@ export function CollectScreen({
   online: boolean;
   tokens: TokenSource;
   onSync: () => void;
+  onRecorded: () => void;
   lang: Language;
   onBack: () => void;
 }) {
@@ -360,18 +363,10 @@ export function CollectScreen({
             </>
           ) : null}
 
-          {tab === "CASH" ? (
-            <View style={styles.cashBox}>
-              <Banner tone="info" text={translate(lang, "cashPhaseNote")} />
-              <Text style={styles.helperText}>{translate(lang, "cashLimitNotice")}</Text>
-              <ActionButton
-                label={`${translate(lang, "recordCashAction")} (${translate(lang, "comingLater")})`}
-                variant="secondary"
-                disabled
-                onPress={() => undefined}
-              />
-            </View>
-          ) : null}
+          {/* Hidden, not removed: a tap on the other tab must not lose the receipt or the checked amount. */}
+          <View style={tab === "CASH" ? null : styles.hidden}>
+            <CashPanel detail={detail} online={online} tokens={tokens} lang={lang} onRecorded={onRecorded} />
+          </View>
         </View>
 
         {tab === "QR" && active && !creating ? (
@@ -440,7 +435,7 @@ const styles = StyleSheet.create({
   segmentActive: { backgroundColor: colors.brand, borderColor: colors.brand },
   segmentText: { ...type.body, fontWeight: "600", color: colors.ink },
   segmentTextActive: { color: colors.white },
-  cashBox: { gap: space.s2, marginTop: space.s2 },
+  hidden: { display: "none" },
   bottomBar: {
     backgroundColor: colors.surface,
     borderTopWidth: 1,

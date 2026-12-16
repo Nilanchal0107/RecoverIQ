@@ -1,4 +1,5 @@
-"""Payment routes: links (O7), webhook (O33), pending list (O66), receipt page (O68), simulated page (O105, O106)."""
+"""Payment routes: links (O7), webhook (O33), pending list (O66), cash (O107, O32, O67), receipt page (O68),
+simulated page (O105, O106)."""
 
 import html
 from typing import Literal
@@ -6,10 +7,10 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Request
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel, ConfigDict, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 from ..core.db import get_db
-from ..domain import payments_service, receipts_service
+from ..domain import cash_service, payments_service, receipts_service
 from ..domain.auth import Principal, require
 from ..domain.scoring import format_inr
 
@@ -62,6 +63,40 @@ def razorpay_webhook(
 @router.get("/payments/pending", operation_id="O66")  # W08 (R10-BR6)
 def pending_payments(branch_id: UUID | None = None, p: Principal = Depends(require("O66")), conn=Depends(get_db)):
     return payments_service.pending(conn, p, branch_id=branch_id)
+
+
+class CashCheckBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    amount: StrictInt  # paise
+
+
+@router.post("/cases/{case_id}/cash-check", operation_id="O107")  # M08, online only (R09-BR3, CR-19)
+def check_cash(case_id: UUID, body: CashCheckBody, p: Principal = Depends(require("O107")), conn=Depends(get_db)):
+    return cash_service.check(conn, p, case_id=case_id, amount=body.amount)
+
+
+class DepositConfirmation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    bank_ref: str = Field(max_length=100)
+
+
+@router.post("/payments/{payment_id}/deposit-confirmation", operation_id="O32")  # W08 (R10-BR5)
+def confirm_deposit(
+    payment_id: UUID, body: DepositConfirmation, p: Principal = Depends(require("O32")), conn=Depends(get_db)
+):
+    return cash_service.confirm_deposit(conn, p, payment_id=payment_id, bank_ref=body.bank_ref)
+
+
+class DepositRejection(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(max_length=500)
+
+
+@router.post("/payments/{payment_id}/deposit-rejection", operation_id="O67")  # W08 (R10-BR5)
+def reject_deposit(
+    payment_id: UUID, body: DepositRejection, p: Principal = Depends(require("O67")), conn=Depends(get_db)
+):
+    return cash_service.reject_deposit(conn, p, payment_id=payment_id, reason=body.reason)
 
 
 @router.get("/receipts/{public_token}", operation_id="O68", response_class=HTMLResponse)  # B03 (R09-BR4)

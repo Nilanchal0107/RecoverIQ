@@ -15,6 +15,7 @@ from ..core.errors import ApiError
 from . import (
     audit,
     case_state,
+    cash_service,
     classification,
     disputes_service,
     escalations_service,
@@ -35,13 +36,8 @@ MAX_ROWS = 50  # R07-BR5
 ActionType = Literal[
     "VISIT_CHECKIN", "OUTCOME", "PROMISE", "DISPUTE", "CASH", "NOTE_TEXT", "NOTE_VOICE", "MFI_MEETING", "CALL_REMINDER",
 ]
-# Action types whose tables arrive with a later ticket (Build Plan §3.2). Until then the row is rejected
-# with this reason and stays under "Failed" on the phone (R07-BR5).
-NOT_BUILT = {
-    "CASH": "TK-19",
-}
-# R04-BR13: captured before the reassignment, these stay on the case for the new owner.
-KEPT_AFTER_REASSIGN = {"VISIT_CHECKIN", "NOTE_TEXT", "NOTE_VOICE"}
+# R04-BR13: captured before the reassignment, these stay on the case. The borrower has a receipt for the cash.
+KEPT_AFTER_REASSIGN = {"VISIT_CHECKIN", "NOTE_TEXT", "NOTE_VOICE", "CASH"}
 
 
 class Rejected(Exception):
@@ -104,6 +100,14 @@ class VisitCheckinPayload(_Payload):
     accuracy_m: float | None = Field(default=None, ge=0)
     fix_source: Literal["FRESH", "LAST_KNOWN", "NONE"]
     mocked: bool = False
+
+
+class CashPayload(_Payload):
+    amount: int = Field(gt=0)  # paise
+    collected_at: AwareDatetime
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lng: float | None = Field(default=None, ge=-180, le=180)
+    accuracy_m: float | None = Field(default=None, ge=0)
 
 
 class NoteTextPayload(_Payload):
@@ -176,6 +180,18 @@ def _apply_dispute(conn, p: Principal, case: dict, row: dict) -> UUID:
     except ApiError as exc:
         fields = exc.extra.get("errors")
         raise Rejected(f"payload.{fields[0]['field']}: {fields[0]['message']}" if fields else exc.message) from None
+
+
+def _apply_cash(conn, p: Principal, case: dict, row: dict) -> tuple[UUID, str, list[str]]:
+    """R09-BR3. The agent has the money, so no state of the case rejects the row: not a dispute, not a paid case, and
+    not an amount above an overdue amount that became smaller while the phone was offline (R21-BR5, R21-BR11)."""
+    body = _parse(CashPayload, row["payload"])
+    if len({v is None for v in (body.lat, body.lng, body.accuracy_m)}) > 1:
+        raise Rejected("lat, lng and accuracy_m go together (R06-BR1)")
+    return cash_service.record(
+        conn, p, case=case, payment_id=row["client_uuid"], amount=body.amount,
+        captured_at=row["gps_time"] or body.collected_at, gps_time=row["gps_time"], device_time=row["device_time"],
+        lat=body.lat, lng=body.lng, accuracy_m=body.accuracy_m)
 
 
 def _ensure_no_conduct_block(conn, lender_id: UUID, case: dict) -> None:
@@ -522,6 +538,7 @@ HANDLERS = {
     "OUTCOME": _apply_outcome,
     "PROMISE": _apply_promise,
     "DISPUTE": _apply_dispute,
+    "CASH": _apply_cash,
     "MFI_MEETING": _apply_mfi_meeting,
     "CALL_REMINDER": _apply_call_reminder,
 }
@@ -535,6 +552,12 @@ def _apply_row(conn, p: Principal, row: dict) -> dict:
     if conn.execute("SELECT 1 FROM sync_change WHERE idempotency_key = %s", (key,)).fetchone():
         return {**out, "result": "DUPLICATE"}
 
+    if row["action_type"] == "CASH":
+        # The receipt and the cash limit need the borrower lock, and the borrower comes before the case in all the writers.
+        conn.execute(
+            """SELECT 1 FROM borrower WHERE lender_id = %s
+                 AND id = (SELECT borrower_id FROM collection_case WHERE id = %s) FOR NO KEY UPDATE""",
+            (p.lender_id, row["case_id"]))
     # Lock the case before the audit chain, as all the other writers do. If not, two writers can wait for each other.
     case = conn.execute(
         "SELECT * FROM collection_case WHERE id = %s AND lender_id = %s FOR UPDATE", (row["case_id"], p.lender_id)
@@ -571,13 +594,13 @@ def _apply_row(conn, p: Principal, row: dict) -> dict:
                         entity_id, _visit_res, rule_ids, warnings = _apply_visit_checkin(
                             conn, p, case, row, alloc=allocation
                         )
+                    elif row["action_type"] == "CASH":
+                        entity_id, _cash_res, rule_ids = _apply_cash(conn, p, case, row)
                     else:
                         entity_id = HANDLERS[row["action_type"]](conn, p, case, row)
                 preserved = True
             except Rejected as exc:
                 result, reason = "REJECTED_INVALID", str(exc)
-    elif row["action_type"] in NOT_BUILT:
-        result, reason = "REJECTED_INVALID", f"{row['action_type']} is not accepted yet ({NOT_BUILT[row['action_type']]})"
     else:
         try:
             with conn.transaction():  # a savepoint: a rejected row leaves nothing behind
@@ -847,5 +870,6 @@ def pull(conn, p: Principal, *, last_pulled_at: datetime | None, schema_version:
         "effective_now": eff_now,
         "demo_mode": demo_mode,
         "far_visit_km": far_visit_km,
+        "cash_limit": settings_service.cash_limit(conn, p.lender_id),  # paise (CR-19)
         **({"reassigned_dates": reassigned_dates} if reassigned_dates else {}),
     }

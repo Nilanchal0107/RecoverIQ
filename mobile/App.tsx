@@ -610,6 +610,7 @@ export default function App() {
             online={sync.online}
             tokens={tokens}
             onSync={() => void syncNow()}
+            onRecorded={bumpRevision}  // saving the row starts the sync
             lang={language}
             onBack={() => setRoute({ name: "case", caseId: route.caseId })}
           />

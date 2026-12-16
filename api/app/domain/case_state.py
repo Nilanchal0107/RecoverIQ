@@ -389,6 +389,9 @@ def apply_confirmed_payment(
         (case["loan_account_id"], lender_id),
     ).fetchone()
     now = confirmed_at or classification.effective_now(conn, lender_id)
+    # On a PAID or CLOSED case the borrower owes nothing here, so a manager must look at the full amount (R21-BR5).
+    owed = 0 if case["status"] in TERMINAL_STATUSES else case["overdue_amount"]
+    excess = max(0, amount - owed)
 
     if payment_id is not None:
         existing = conn.execute(
@@ -407,11 +410,12 @@ def apply_confirmed_payment(
         payment = conn.execute(
             """
             UPDATE payment
-            SET state = 'CONFIRMED', bank_ref = %s, decided_by = %s, decided_at = %s, confirmed_at = %s
+            SET state = 'CONFIRMED', bank_ref = %s, decided_by = %s, decided_at = %s, confirmed_at = %s,
+                excess_amount = %s
             WHERE id = %s AND lender_id = %s
             RETURNING *
             """,
-            (cleaned_ref, decided_by, now, now, payment_id, lender_id),
+            (cleaned_ref, decided_by, now, now, excess, payment_id, lender_id),
         ).fetchone()
         pending_delta = existing["amount"]
         effective_amount = existing["amount"]
@@ -426,8 +430,9 @@ def apply_confirmed_payment(
                 """
                 INSERT INTO payment
                    (lender_id, case_id, borrower_id, source, amount, state, gateway_payment_id,
-                    credited_agent_id, payment_link_id, bank_ref, decided_by, decided_at, confirmed_at)
-                VALUES (%s, %s, %s, %s, %s, 'CONFIRMED', %s, %s, %s, %s, %s, %s, %s)
+                    credited_agent_id, payment_link_id, bank_ref, decided_by, decided_at, confirmed_at,
+                    excess_amount)
+                VALUES (%s, %s, %s, %s, %s, 'CONFIRMED', %s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING *
                 """,
                 (
@@ -443,6 +448,7 @@ def apply_confirmed_payment(
                     decided_by,
                     now if decided_by else None,
                     now,
+                    excess,
                 ),
             ).fetchone()
         except psycopg.errors.UniqueViolation:
@@ -550,6 +556,7 @@ def apply_confirmed_payment(
             "source": source,
             "remaining_overdue": new_overdue,
             "overpaid": overpaid,
+            "excess": excess,
             "version": updated_case["version"],
         },
         org_unit_id=case["branch_id"],

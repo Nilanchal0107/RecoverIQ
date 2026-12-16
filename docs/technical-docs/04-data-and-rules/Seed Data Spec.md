@@ -3,7 +3,7 @@ type: technical-doc
 doc: 16
 status: locked
 owner: AI
-updated: 2026-12-07
+updated: 2026-12-16
 tags: [technical]
 ---
 
@@ -136,7 +136,7 @@ Named records the demo and tests rely on. Each is pinned by its loan account num
 | SC-13 | Borrower with 3 loans, 2 messages already sent today | Next message reaches the daily cap of 3 | Caps across loans (R15-BR5, R01-AC3) |
 | SC-14 | Case whose pin code no branch owns | In "Unmapped pin code" | R04-AC4 |
 | SC-15 | Case with an open `AMOUNT_WRONG` dispute | `DISPUTED`; nudges stopped | R11-BR7 |
-| SC-16 | Provisional cash ₹4,000 recorded yesterday, deposit overdue | `PROVISIONAL`; escalation `DEPOSIT_OVERDUE` | W08; R10-BR5 |
+| SC-16 | Case `SYN-DEMO-0016`, allocated to AG-01: provisional cash ₹4,000, deposit overdue. The seed uses yesterday, or the newest earlier day whose deposit time is over | `PROVISIONAL`; escalation `DEPOSIT_OVERDUE` | W08; R10-BR5 |
 | SC-17 | Flagged visits: one `FAR`, one `MOCK_LOCATION`, one `CLOCK_MISMATCH` | In the W09 review queue | R06-BR9 |
 | SC-18 | `PAID` case and a later file showing it overdue again | `PAID` | Re-import reopens the same case (R21-AC5) |
 | SC-19 | A city whose Negative share rose by more than 10 points against the previous 30 days | On the watch-list | R19-BR4 |

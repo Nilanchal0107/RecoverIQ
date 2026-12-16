@@ -64,6 +64,7 @@ _MATRIX: dict[str, str] = {
     "O66": "L2 L1 EXEC",
     "O32": "L2",
     "O67": "L2",
+    "O107": "AGENT",
     # 3.5 Allocation and org tree
     "O11": "L2 L1",
     "O60": "L2 L1",

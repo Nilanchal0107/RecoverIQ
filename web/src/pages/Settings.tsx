@@ -42,12 +42,14 @@ export default function Settings() {
     load()
   }, [load])
 
-  async function save(e: FormEvent<HTMLFormElement>, key: 'unit_costs' | 'dispute_owners' | 'far_visit_km') {
+  async function save(e: FormEvent<HTMLFormElement>, key: 'unit_costs' | 'dispute_owners' | 'far_visit_km' | 'cash_limit') {
     e.preventDefault()
     const data = new FormData(e.currentTarget)
     const value =
       key === 'far_visit_km'
         ? { km: Number(data.get('km')) }
+        : key === 'cash_limit'
+        ? { inr: Number(data.get('inr')) }
         : Object.fromEntries(
             (key === 'unit_costs' ? UNIT_COST_KEYS : DISPUTE_TYPES).map((k) => [
               k,
@@ -55,7 +57,7 @@ export default function Settings() {
             ]),
           )
     const label =
-      key === 'unit_costs' ? 'unit costs' : key === 'far_visit_km' ? 'far-visit distance' : 'dispute owners'
+      key === 'unit_costs' ? 'unit costs' : key === 'far_visit_km' ? 'far-visit distance' : key === 'cash_limit' ? 'cash limit' : 'dispute owners'
     setError('')
     setMessage('')
     try {
@@ -155,6 +157,36 @@ export default function Settings() {
             />
           </label>
           {canEdit && <button className="btn primary">Save distance</button>}
+        </form>
+      </section>
+
+      <section className="card import-card">
+        <div className="card-head">
+          <h3>Cash limit</h3>
+          <span className="sub">
+            cash at or above this amount is refused, for one borrower in one day, all agents together (CR-19). The law
+            permits no more than ₹2,00,000.
+          </span>
+        </div>
+        <form
+          key={settings.cash_limit.version}
+          className="card-body import-controls"
+          onSubmit={(e) => save(e, 'cash_limit')}
+        >
+          <label>
+            Limit (₹)
+            <input
+              name="inr"
+              type="number"
+              min="1"
+              max="200000"
+              step="1"
+              required
+              defaultValue={settings.cash_limit.value.inr}
+              disabled={!canEdit}
+            />
+          </label>
+          {canEdit && <button className="btn primary">Save cash limit</button>}
         </form>
       </section>
     </div>

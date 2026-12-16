@@ -42,9 +42,10 @@ export type Settings = {
   dispute_owners: { version: number; value: Record<(typeof DISPUTE_TYPES)[number], 'L1' | 'L2'> }
   channel_switches: { version: number; value: ChannelSwitches }
   far_visit_km: { version: number; value: { km: number } }
+  cash_limit: { version: number; value: { inr: number } }
 }
 
 export const getSettings = () => call<Settings>('/settings', {}, 'Could not load the settings.')
 
-export const putSetting = (key: 'unit_costs' | 'dispute_owners' | 'far_visit_km', value: object) =>
+export const putSetting = (key: 'unit_costs' | 'dispute_owners' | 'far_visit_km' | 'cash_limit', value: object) =>
   call<{ version: number }>(`/settings/${key}`, { method: 'PUT', body: JSON.stringify({ value }) }, 'Could not save the setting.')

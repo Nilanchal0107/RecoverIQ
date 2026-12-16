@@ -4,7 +4,7 @@ id: R21
 priority: must
 status: locked
 owner: AI
-updated: 2026-12-07
+updated: 2026-12-16
 tags: [requirement]
 ---
 
@@ -83,7 +83,7 @@ One `case` row is the truth; status changes only through server commands; app an
 
 3. **R21-BR3 Partial payment.** A confirmed payment below the overdue amount leaves the status unchanged and lowers the overdue amount; a promise becomes `PARTIALLY_KEPT` ([[R11 Promise-to-Pay and Escalation|R11]]).
 4. **R21-BR4 Cash.** A provisional cash payment does not change status; it pauses nudges until deposit is confirmed ([[R10 Payment Confirmation|R10]]).
-5. **R21-BR5 Precedence.** `PAID` and `CLOSED` are never left by an agent or manager action; only R21-BR6 reopens them. A payment confirmed on a `PAID` or `CLOSED` case is posted (`CONFIRMED`, FINAL receipt) without changing the status, and the case is flagged to the L2 manager. A confirmed total above the overdue amount floors it at 0 and flags the excess to the L2 manager for a refund (decided 2026-12-07).
+5. **R21-BR5 Precedence.** `PAID` and `CLOSED` are never left by an agent or manager action; only R21-BR6 reopens them. A payment confirmed on a `PAID` or `CLOSED` case is posted (`CONFIRMED`, FINAL receipt) without changing the status, and the case is flagged to the L2 manager. A confirmed total above the overdue amount floors it at 0 and flags the excess to the L2 manager for a refund (decided 2026-12-07). The flag is a banner on the case page and a list on W08, "Paid too much: refund in the lender's books". It has no escalation and no refund status (decided 2026-12-16, [[R10 Payment Confirmation|R10]]-BR7). On a `PAID` or `CLOSED` case the full payment counts as excess.
 6. **R21-BR6 Reopen, not duplicate.** An account that becomes overdue again reopens its one case (`OPEN`, new DPD, history kept, `track = UNROUTED` so the new score routes it again; decided 2026-12-07), so there is never a second case per account ([[Original-Problem-Statement]]). This makes `E8`'s constraint "one case per account", not "one open case per account".
 
 *Speed across sessions*

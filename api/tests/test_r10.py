@@ -1,6 +1,6 @@
 """TK-18: payment confirmation by webhook and poller (R10-AC1, AC2, AC3, AC4, AC5, AC7).
 
-R10-AC6 (cash deposits) comes with TK-19. The saved payload has the shape of a Razorpay event (synthetic values)."""
+R10-AC6 (cash deposits) is in test_r09_cash.py. The saved payload has the shape of a Razorpay event (synthetic values)."""
 
 import asyncio
 import json
@@ -119,7 +119,7 @@ def test_r10_ac1_a_failure_after_the_payment_rolls_everything_back(conn, client,
     def broken(*_a, **_k):
         raise RuntimeError("synthetic")
 
-    monkeypatch.setattr(payments_service.receipts_service, "issue_final", broken)
+    monkeypatch.setattr(payments_service.receipts_service, "issue", broken)
     with pytest.raises(RuntimeError):
         send(client, payload(link))
     assert payments(conn) == [] and event_states(conn) == []
@@ -348,8 +348,9 @@ def test_r10_ac5_no_endpoint_of_any_role_can_set_paid(conn, client, monkeypatch)
     assert case_row(conn, case_id)["status"] != "PAID"
 
 
-def test_r10_ac5_only_the_payments_service_confirms_a_payment():
-    """A new caller of `apply_confirmed_payment` must be one of the three paths of R10-BR1.
+def test_r10_ac5_only_the_payment_and_cash_services_confirm_a_payment():
+    """A new caller of `apply_confirmed_payment` must be one of the three paths of R10-BR1: the webhook and the poller
+    (payments_service), and the cash deposit (cash_service).
 
     The import also sets PAID, when payments that are already confirmed cover the new arrears (R18-BR3)."""
     app = Path(main.__file__).parent
@@ -357,7 +358,7 @@ def test_r10_ac5_only_the_payments_service_confirms_a_payment():
         p.name for p in app.rglob("*.py")
         if "apply_confirmed_payment(" in p.read_text() and p.name != "case_state.py"
     }
-    assert callers == {"payments_service.py"}
+    assert callers == {"payments_service.py", "cash_service.py"}
     setters = {p.name for p in app.rglob("*.py") if 'to_status="PAID"' in p.read_text()}
     assert setters == {"case_state.py", "imports_service.py"}
 
@@ -402,7 +403,7 @@ def test_r10_ac7_each_role_sees_its_own_pending_view(conn, client, monkeypatch):
     a, l1, cases, agent, phone = with_agent(conn, client, monkeypatch, rows, "r10")
     for case_id in cases[:2]:
         assert make_link(client, l1, case_id, amount=50_000).status_code == 201
-    # Cash is written by TK-19. Here it is put in the table: one deposit in time, one overdue.
+    # Here the cash is put in the table: one deposit in time, one overdue.
     for due, amount in (("2026-12-20", 10_000), ("2026-12-01", 20_000)):
         conn.execute(
             """INSERT INTO payment (lender_id, case_id, borrower_id, source, amount, state, sync_result, deposit_due_at,
@@ -427,7 +428,7 @@ def test_r10_ac7_each_role_sees_its_own_pending_view(conn, client, monkeypatch):
         assert [(x["amount"], x["overdue"]) for x in seen["cash_awaiting_deposit"]] == [(20_000, True), (10_000, False)]
         # The event whose case nobody knows is not shown: it can belong to another lender.
         assert [x["gateway_link_id"] for x in seen["unmatched_webhook_events"]] == ["plink_ghost"]
-    empty = {"links_unpaid": [], "cash_awaiting_deposit": [], "unmatched_webhook_events": []}
+    empty = {"links_unpaid": [], "cash_awaiting_deposit": [], "unmatched_webhook_events": [], "paid_too_much": []}
     assert view("l2.bravo").json() == view("l1.south").json() == empty
     assert view("l1.north", branch_id=str(a["branches"]["Bravo"])).json() == empty
     assert view("l2.alpha", branch_id=str(a["branches"]["Bravo"])).status_code == 403
@@ -435,6 +436,7 @@ def test_r10_ac7_each_role_sees_its_own_pending_view(conn, client, monkeypatch):
         "links_unpaid": {"count": 2, "amount": 100_000},
         "cash_awaiting_deposit": {"count": 2, "amount": 30_000},
         "unmatched_webhook_events": {"count": 1},
+        "paid_too_much": {"count": 0, "amount": 0},
     }}
     assert client.get("/api/payments/pending", headers=phone).status_code == 403
 

@@ -3,7 +3,7 @@ type: technical-doc
 doc: 9
 status: locked
 owner: AI
-updated: 2026-12-14
+updated: 2026-12-16
 tags: [technical]
 ---
 
@@ -80,6 +80,7 @@ tags: [technical]
 
 | Action | AGENT | L2 | L1 | EXEC | Rule |
 |---|---|---|---|---|---|
+| Ask if cash is permitted, before the agent takes it (O107) | ✓ own | — | — | — | R9-BR3 |
 | Confirm or reject a cash deposit (O32) | — | ✓ own branch | — | — | R10-BR5 (§5 Q2) |
 | Pending-payments list (W08) | own "payment pending" | ✓ | ✓ view | totals only | R10-BR6 |
 | Review flagged visits, `ACCEPTED` / `QUERIED` (W09) | — | ✓ | — | — | [[R06 Visit and Location Tracking\|R6]]-BR9 |

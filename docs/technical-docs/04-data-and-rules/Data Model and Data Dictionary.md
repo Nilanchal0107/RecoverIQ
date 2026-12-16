@@ -219,7 +219,7 @@ The phone pulls the active rows for its agent's portfolios ([[R07 Offline Capabi
 
 | Field | Type | Req | Validation | Meaning | Seen by |
 |---|---|---|---|---|---|
-| `key` | enum | ✓ | `OVERDUE_NOTICE`, `REMINDER`, `PTP_DUE`, `PAYMENT_RECEIVED`, `AGENT_ASSIGNED` | | mgr |
+| `key` | enum | ✓ | `OVERDUE_NOTICE`, `REMINDER`, `PTP_DUE`, `PAYMENT_RECEIVED`, `CASH_RECEIVED`, `AGENT_ASSIGNED` | | mgr |
 | `channel` | enum | ✓ | `SMS`, `EMAIL`, `WHATSAPP` | | mgr |
 | `language` | text | ✓ | `en`, `hi`, `mr` | | mgr |
 | `body` | text | ✓ | Typed variables only; must contain the GRO footer; loan number only as last 4 | | mgr |
@@ -660,6 +660,7 @@ R11-BR5, BR6; R10-BR5; R15-BR5; R06-BR4; R01-BR6. The draft's `PTP_OVERDUE` is n
 | `bank_ref` | text | cash `CONFIRMED` ✓ | | | mgr |
 | `decided_by`, `decided_at`, `reject_reason` | uuid, timestamptz, text | cash decided | | L2 | mgr |
 | `confirmed_at` | timestamptz | `CONFIRMED` ✓ | | Ledger time | scope |
+| `excess_amount` | money | ✓ | 0 to `amount` | The part above the overdue amount at confirmation ([[R21 Shared Case Record\|R21]]-BR5) | mgr |
 
 R09-BR3, R10-BR1 – BR5, R13-BR2 (gap `G8`). A `CONFIRMED` row is the ledger entry; there is no separate ledger table (**proposed**).
 

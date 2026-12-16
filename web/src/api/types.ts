@@ -258,6 +258,7 @@ export type CaseDetail = {
   default_flag: boolean
   overdue_amount: number
   pending_amount: number
+  excess_amount: number // paid above the overdue amount (R21-BR5)
   overdue_principal: number
   overdue_interest: number
   penal_charges: number

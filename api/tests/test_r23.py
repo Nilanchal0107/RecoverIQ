@@ -102,7 +102,7 @@ def test_r23_ac4_seed_writes_through_the_import_path_and_places_the_scripted_cas
     batches = conn.execute("SELECT is_synthetic FROM import_batch WHERE lender_id = %s", (lender,)).fetchall()
     assert len(batches) == 2 and all(b["is_synthetic"] for b in batches)
     cases = conn.execute("SELECT is_synthetic FROM collection_case WHERE lender_id = %s", (lender,)).fetchall()
-    assert len(cases) == 100 + 15 and all(c["is_synthetic"] for c in cases)
+    assert len(cases) == 100 + 16 and all(c["is_synthetic"] for c in cases)
     assert len(out["agents"]) == 10
 
     sc03, sc04 = case_row(conn, lender, "SYN-DEMO-0001"), case_row(conn, lender, "SYN-DEMO-0002")
@@ -147,6 +147,13 @@ def test_r23_ac4_seed_writes_through_the_import_path_and_places_the_scripted_cas
     assert [t["state"] for t in conn.execute("SELECT state FROM agent_task WHERE case_id = %s", (sc08["id"],))] == ["DONE"]
     disputes = conn.execute("SELECT type, state FROM dispute WHERE case_id = %s", (sc15["id"],)).fetchall()
     assert (sc15["status"], disputes) == ("DISPUTED", [{"type": "AMOUNT_WRONG", "state": "OPEN"}])
+    # SC-16: cash of ₹4,000 with a deposit that is too late, whatever the day and the hour of the seed (R10-BR5).
+    sc16 = case_row(conn, lender, "SYN-DEMO-0016")
+    (cash,) = conn.execute("SELECT * FROM payment WHERE case_id = %s", (sc16["id"],)).fetchall()
+    assert (cash["state"], cash["amount"], sc16["pending_amount"]) == ("PROVISIONAL", 400_000, 400_000)
+    assert cash["collected_at"] < cash["deposit_due_at"] < datetime.now(UTC)
+    assert cash["credited_agent_id"] == out["agents"]["AG-01"]
+    assert [e["cause"] for e in conn.execute("SELECT cause FROM escalation WHERE case_id = %s", (sc16["id"],))] == ["DEPOSIT_OVERDUE"]
     # Demo step 6: three days later both promises break. SC-08 is the second one in 60 days, so it goes to L2.
     conn.execute("UPDATE lender SET simulated_offset = interval '3 days' WHERE id = %s", (lender,))
     jobs_service.run_for_lender(conn, lender)

@@ -385,7 +385,9 @@ def _build_timeline(conn, *, lender_id: UUID, case: dict, show_note_text: bool) 
 
     for rec in conn.execute(
         """
-        SELECT r.id, r.number, r.kind, y.confirmed_at FROM receipt r JOIN payment y ON y.id = r.payment_id
+        SELECT r.id, r.number, r.kind,
+               CASE WHEN r.kind = 'FINAL' THEN y.confirmed_at ELSE y.collected_at END AS at
+        FROM receipt r JOIN payment y ON y.id = r.payment_id
         WHERE y.case_id = %s AND r.lender_id = %s
         """,
         (case_id, lender_id),
@@ -394,7 +396,7 @@ def _build_timeline(conn, *, lender_id: UUID, case: dict, show_note_text: bool) 
             {
                 "kind": "PAYMENT",
                 "id": str(rec["id"]),
-                "at": rec["confirmed_at"],
+                "at": rec["at"],
                 "actor": "System",
                 "summary": f"{rec['kind']} receipt {rec['number']}",
                 "rule_ids": None,
@@ -668,6 +670,12 @@ def get_case_detail(conn, p: Principal, *, case_id: UUID, language: str = "en") 
         (case_id, lender_id),
     ).fetchone()
 
+    excess = conn.execute(
+        "SELECT coalesce(sum(excess_amount), 0)::bigint AS paise FROM payment WHERE case_id = %s AND lender_id = %s"
+        " AND deleted_at IS NULL",
+        (case_id, lender_id),
+    ).fetchone()["paise"]
+
     borrower_masked = pii.borrower_view(borrower, loan, p.rank)
     state_warning = (
         {
@@ -700,6 +708,7 @@ def get_case_detail(conn, p: Principal, *, case_id: UUID, language: str = "en") 
         "default_flag": case["default_flag"],
         "overdue_amount": case["overdue_amount"],
         "pending_amount": case["pending_amount"],
+        "excess_amount": excess,  # paid above the overdue amount: for a refund in the lender's books (R21-BR5)
         "overdue_principal": loan["overdue_principal"],
         "overdue_interest": loan["overdue_interest"],
         "penal_charges": loan["penal_charges"],

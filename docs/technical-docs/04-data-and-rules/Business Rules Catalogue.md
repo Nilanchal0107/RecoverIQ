@@ -259,7 +259,7 @@ Queue order (§2.5), with these exceptions (R05-BR3):
 | [[Compliance Rules Register#CR-16 Penal charge transparency and no capitalisation\|CR-16]] Penal charges | Kept separate at intake; shown separately in `OVERDUE_NOTICE`, the case screen and receipts | Design | — | — | R01-BR3, R08-BR5, R09-BR4 |
 | [[Compliance Rules Register#CR-17 Agent ID, authorisation and customer confidentiality\|CR-17]] Agent ID | ID card and authorisation letter on M14; `OTHER_PERSON` outcome discloses nothing | Design | — | — | R05-BR4, R05-BR7 |
 | [[Compliance Rules Register#CR-18 State coercive-recovery overlays\|CR-18]] State overlays | Borrower `state` has an anti-coercion law (Tamil Nadu) | Phone, web | **Warn** (banner); nudges not blocked | — | R15-BR7, R08-BR7 |
-| [[Compliance Rules Register#CR-19 Statutory cash-receipt limit\|CR-19]] Cash limit | Cash per payment, and per borrower per day across all agents | Phone (what it knows), Guard, Sync | Block; by sync, kept and `FLAGGED_VIOLATION` | Refused at ₹2,00,000 or more | R09-BR3 |
+| [[Compliance Rules Register#CR-19 Statutory cash-receipt limit\|CR-19]] Cash limit | Cash per payment, and per borrower per day across all agents | Phone (what it knows; with a network, `O107` too), Guard, Sync | Block; by sync, kept and `FLAGGED_VIOLATION` | Refused at ₹2,00,000 or more | R09-BR3 |
 | [[Compliance Rules Register#CR-20 Digital-lending pre-contact agent disclosure and data minimisation\|CR-20]] Agent disclosure | Any first call or visit before `AGENT_ASSIGNED` was sent; the app asks only for camera, microphone and foreground GPS | Phone, Guard, Sync; Design | Block | — | R15-BR5, R08-BR7 |
 | [[Compliance Rules Register#CR-21 DPDP purpose notice, erasure and 90-day rights SLA\|CR-21]] Erasure | Daily purge with tombstones; 48-hour pre-erasure notice not built | Daily job | — | — | R16-BR2, R15-BR4 |
 | [[Compliance Rules Register#CR-22 TRAI 1600-series BFSI calling and UCC enforcement\|CR-22]] 1600-series | Mock bridge in the demo; the lender's `1600` provider in production | Design | — | — | [[Integration - Telephony]] |
@@ -411,7 +411,7 @@ Each change is a new version and an audit event ([[Data Model and Data Dictionar
 | Unit costs | none (metric shows "Set unit costs") | ≥ 0 | Lender (`E40`) | Any L1 (lender-wide, audited; §7 Q10) | R12-BR1 |
 | Dispute owners | §5.5 | L2 or L1 per type | Lender (`E40`) | Any L1 (lender-wide, audited; §7 Q10) | R11-BR8, AS5 |
 | Far-visit distance | 5 km | 1–50 km | Lender (`E40`) | Any L1 (lender-wide, audited; §7 Q10) | R06-BR5 |
-| Cash limit | Refused at ₹2,00,000 or more | ≤ the statutory limit | Lender (`E40`) | not named (W19) | CR-19 |
+| Cash limit | Refused at ₹2,00,000 or more | Whole rupees, from ₹1 to the statutory limit | Lender (`E40`) | L1 (W19) | CR-19 |
 | Retention periods | R16-BR2 table | longer only | Lender (`E40`) | Any L1 (lender-wide, audited; §7 Q10) | R16-BR2 |
 | Role ranks | `AGENT 1`, `L2 2`, `L1 3`, `EXEC 4` | Fixed in v1 (no edit screen) | Lender (`E40`) | Nobody in v1 | R17-BR1, AS2 |
 | Message templates | per key × channel × language | must keep the GRO footer and typed variables | Lender (`E28`) | Any L1 (lender-wide, audited; §7 Q10) | R08-BR5 |

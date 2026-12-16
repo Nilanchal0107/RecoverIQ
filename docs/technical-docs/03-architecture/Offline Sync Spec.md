@@ -3,7 +3,7 @@ type: technical-doc
 doc: 12
 status: locked
 owner: AI
-updated: 2026-12-07
+updated: 2026-12-16
 tags: [technical]
 ---
 
@@ -102,7 +102,7 @@ stateDiagram-v2
 1. **Check the device** for each request: a revoked device gets "revoked" and nothing is applied.
 2. **Apply each row in its own transaction, in order:**
    - **Unique key:** insert the UUID into the applied-keys table (UNIQUE). If it already exists, answer `DUPLICATE`.
-   - **Reassignment:** if the case is no longer the agent's active allocation, answer `REJECTED_REASSIGNED`. Notes and visits captured **before** the reassignment are still stored and shown to the new owner ([[R04 Allocation|R4]]-BR13).
+   - **Reassignment:** if the case is no longer the agent's active allocation, answer `REJECTED_REASSIGNED`. Notes and visits captured **before** the reassignment are still stored and shown to the new owner. Cash taken before it is stored too ([[R04 Allocation|R4]]-BR13).
    - **Guard re-check:** check the Compliance Guard again using `gps_time`, not `device_time`. If the action broke a hard block, apply it, mark it `FLAGGED_VIOLATION` and open an escalation to L2 ([[R15 Audit and Compliance|R15]]-BR5).
    - **Append, don't overwrite:** apply the action as an append-only event. If the status change it implies is no longer allowed (for example the case is already `PAID`), store it in the timeline and leave the status alone ([[R21 Shared Case Record|R21]]-BR11).
    - **Audit:** write the audit event in the same transaction (R15-BR3).
@@ -172,7 +172,7 @@ These actions need a connection ([[R07 Offline Capability|R7]]-BR2). Their butto
 **Offline but still checked** ([[R15 Audit and Compliance|R15]]-BR5; [[R06 Visit and Location Tracking|R6]]-BR6, BR7):
 
 - **Contact window and "visitable from":** checked on the phone against `gps_time` from the cached rule table, and refused locally with the rule ID.
-- **Cash limit:** checked on the phone as well.
+- **Cash limit:** checked on the phone as well. `pull` sends the limit of the lender as `cash_limit`, in paise. With a network, the phone also calls `O107`.
 - **Re-check:** the server checks all of these again on sync (§2).
 
 ## 6. Test scenarios

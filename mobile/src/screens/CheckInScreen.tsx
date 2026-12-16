@@ -1,38 +1,21 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, View } from "react-native";
 import * as Crypto from "expo-crypto";
-import * as Device from "expo-device";
-import * as Location from "expo-location";
 import { CaseDetailData } from "../cases";
 import { ActionButton, Banner, ScreenHeader } from "../components/Ui";
 import { formatIstTime } from "../format";
 import { accuracyBandLabel, fixSourceLabel } from "../labels";
 import { Language, translate } from "../localization";
+import { readFixFromDevice } from "../location";
 import { enqueue } from "../sync";
 import { colors, radius, space, type } from "../theme";
 import {
   CapturedFix,
-  captureVisitFix,
   collectPhoneWarnings,
   evaluateVisitGates,
   haversineDistanceMeters,
   previewVisitFlags,
 } from "../visit";
-
-async function readFixFromDevice(): Promise<CapturedFix> {
-  return captureVisitFix({
-    requestForegroundPermissionsAsync: () => Location.requestForegroundPermissionsAsync(),
-    getCurrentPositionAsync: () => Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
-    getLastKnownPositionAsync: (maxAge) => Location.getLastKnownPositionAsync({ maxAge }),
-    getUptimeMs: async () => {
-      try {
-        return await Device.getUptimeAsync();
-      } catch {
-        return typeof performance !== "undefined" ? Math.round(performance.now()) : 0;
-      }
-    },
-  });
-}
 
 /** M04 Visit check-in (`Wireframes.md` lines 135–158; `R06-BR1`–`R06-BR8`, `CR-20`, `Maps §9`). */
 export function CheckInScreen({
