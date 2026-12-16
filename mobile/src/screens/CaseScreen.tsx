@@ -7,7 +7,10 @@ import {
 import {
   addDaysIso, formatDate, formatDateTime, formatDaysOverdue, formatInr, formatIstTime, istDateIso, istHhMm, renderScoreReason, toIstTimestamp,
 } from "../format";
-import { channelLabel, disputeLabel, formatBucket, resultLabel, taskKindLabel, templateLabel, whoLabel } from "../labels";
+import {
+  accuracyBandLabel, channelLabel, disputeLabel, fixSourceLabel, formatBucket,
+  resultLabel, taskKindLabel, templateLabel, visitFlagLabel, whoLabel,
+} from "../labels";
 import { Language, translate } from "../localization";
 import { enqueue, SyncCounts } from "../sync";
 import { colors, radius, space, type } from "../theme";
@@ -108,6 +111,21 @@ function renderTimelineContent(entry: TimelineEntry, lang: Language): { title: s
         subtitle: formatDateTime(entry.raw.due_at, lang),
       };
     }
+    case "visit": {
+      const parts = [
+        translate(lang, "tlVisit"),
+        fixSourceLabel(entry.raw.fix_source, lang),
+        accuracyBandLabel(entry.raw.accuracy_band, lang),
+      ];
+      if (typeof entry.raw.distance_m === "number") {
+        parts.push(`${(entry.raw.distance_m / 1000).toFixed(1)} ${translate(lang, "kmUnit")}`);
+      }
+      const subParts = (entry.raw.flags ?? []).map((f) => visitFlagLabel(f, lang));
+      return {
+        title: parts.join(" · "),
+        subtitle: subParts.join(" · "),
+      };
+    }
   }
 }
 
@@ -136,6 +154,7 @@ export function CaseScreen({
   onBack,
   onOpenSync,
   onOpenIdCard,
+  onOpenCheckIn,
   onOpenOutcome,
   onOpenPromise,
   onOpenDispute,
@@ -153,6 +172,7 @@ export function CaseScreen({
   onBack: () => void;
   onOpenSync: () => void;
   onOpenIdCard: () => void;
+  onOpenCheckIn: () => void;
   onOpenOutcome: (mode: "CALL" | "VISIT") => void;
   onOpenPromise: () => void;
   onOpenDispute: () => void;
@@ -362,7 +382,13 @@ export function CaseScreen({
             variant="secondary"
             tall
             disabled={visitableBlocked}
-            onPress={() => setInlineHint(translate(lang, "checkInNextBuildHint"))}
+            onPress={() => {
+              if (detail.recentVisitAt) {
+                setInlineHint(`${translate(lang, "alreadyCheckedInPrefix")} ${formatIstTime(detail.recentVisitAt)}`);
+              } else {
+                onOpenCheckIn();
+              }
+            }}
             style={styles.barBtn}
           />
           <ActionButton

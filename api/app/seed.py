@@ -7,6 +7,7 @@ import sys
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
+import uuid
 
 from .core import config
 from .core.db import connect
@@ -19,6 +20,7 @@ from .domain import (
     messages_service,
     pii,
     pincodes_service,
+    sync_service,
 )
 from .domain.auth import principal_of
 from .domain.classification import IST, ensure_default_rule
@@ -157,8 +159,8 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
               team: dict | None = None, files_dir: str | Path | None = None) -> dict:
     """Fill the lender `a` (from seed_lender) with the demo data, through the import path (R01-BR9, R23-AC4).
 
-    Done here: Spec §5 steps 2, 3 and 5 for SC-01 – SC-05, SC-10, SC-13 and SC-14. SC-21 is the empty second lender.
-    Not yet: the 90-day history (step 4) and SC-06 – SC-09, SC-11, SC-12, SC-15 – SC-20, which need commands
+    Done here: Spec §5 steps 2, 3 and 5 for SC-01 – SC-05, SC-10, SC-13, SC-14, and SC-17. SC-21 is the empty second lender.
+    Not yet: the 90-day history (step 4) and SC-06 – SC-09, SC-11, SC-12, SC-15, SC-16, SC-18 – SC-20, which need commands
     that later tickets build. `team` holds the local phone and email of the scripted borrowers (never committed)."""
     lender_id = a["lender"]
     _refuse_real_data(conn, lender_id)
@@ -225,6 +227,8 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
         sc("SYN-DEMO-0002", "SC-04", "Alpha", dpd=45, bounces=1, missed=2, phone="+919800010002", lang="en"),
         sc("SYN-DEMO-0003", "SC-05", "Alpha", dpd=100, bounces=3, missed=3, phone="+919800010003", lang="hi"),
         sc("SYN-DEMO-0008", "SC-10", "Delta", dpd=100, bounces=3, missed=3, phone="+919800010008", lang="en"),
+        # SC-17: case carrying three flagged visits (FAR, MOCK_LOCATION, CLOCK_MISMATCH) for W09 review (R06-BR9).
+        sc("SYN-DEMO-0017", "SC-17", "Alpha", dpd=95, bounces=2, missed=3, phone="+919800010017", lang="en"),
         *(sc(f"SYN-DEMO-0013-{k}", "SC-13", "Bravo", dpd=20, bounces=0, missed=1, phone="+919800010013", lang="en", email="sc13@example.test")
           for k in (1, 2, 3)),
         # SC-14: a Maharashtra pin code that no branch owns, so the case lands in "Unmapped pin code" (R04-AC4).
@@ -232,12 +236,16 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
     ]
     _import(conn, imp, "seed-scripted.csv", script, as_of)
 
-    # Allocate SC-05 and SC-10 ten days back, so their `visitable_from` has already passed (CR-03). 11:00 India time is
-    # inside the contact window (CR-07). The clock is cleared at the end.
+    # Allocate SC-05, SC-10 and SC-17 ten days back, so their `visitable_from` has already passed (CR-03). 11:00 India time
+    # is inside the contact window (CR-07). The clock is cleared at the end.
     day11 = datetime.combine(as_of - timedelta(days=10), time(11, 0), tzinfo=IST)
     demo_service.set_simulated_time(conn, imp, day11)
     try:
-        for account, agent, branch in (("SYN-DEMO-0003", "AG-01", "Alpha"), ("SYN-DEMO-0008", "AG-09", "Delta")):
+        for account, agent, branch in (
+            ("SYN-DEMO-0003", "AG-01", "Alpha"),
+            ("SYN-DEMO-0008", "AG-09", "Delta"),
+            ("SYN-DEMO-0017", "AG-01", "Alpha"),
+        ):
             case = _case_of(conn, lender_id, account)
             allocation_service.reassign(conn, l1[region_of[branch]], case_id=case["id"], version=case["version"],
                                         agent_id=out["agents"][agent], reason="Seeded scripted case", notice_channel="SMS")
@@ -246,6 +254,41 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
         # REMINDER is the only approved wording (R08-BR5), so both messages use it, on two channels.
         for channel in ("SMS", "EMAIL"):
             messages_service.send_nudge(conn, l1["North"], case_id=first["id"], template_key="REMINDER", channel=channel)
+
+        # SC-17: three flagged visits five days back (FAR, MOCK_LOCATION, CLOCK_MISMATCH) for W09 review queue.
+        sc17 = _case_of(conn, lender_id, "SYN-DEMO-0017")
+        ag01_principal = principal_of(conn, conn.execute("SELECT * FROM app_user WHERE id = %s", (out["agents"]["AG-01"],)).fetchone())
+        pin_coord = conn.execute(
+            "SELECT ST_Y(centroid::geometry) AS lat, ST_X(centroid::geometry) AS lng FROM pincode WHERE pincode = %s",
+            (owned["Alpha"][0][0],),
+        ).fetchone()
+        base_lat, base_lng = float(pin_coord["lat"]), float(pin_coord["lng"])
+        for idx, (gps_off, dev_off, d_lat, d_lng, acc, mocked) in enumerate((
+            (time(11, 0), time(11, 0), 0.0, 0.12, 20.0, False),       # FAR (~12+ km east of centroid)
+            (time(12, 0), time(12, 0), 0.0, 0.002, 15.0, True),       # MOCK_LOCATION
+            (time(13, 0), time(13, 12), 0.001, 0.001, 22.0, False),   # CLOCK_MISMATCH (12 min apart)
+        )):
+            visit_day = as_of - timedelta(days=5)
+            gps_dt = datetime.combine(visit_day, gps_off, tzinfo=IST)
+            dev_dt = datetime.combine(visit_day, dev_off, tzinfo=IST)
+            demo_service.set_simulated_time(conn, imp, gps_dt)
+            sc17_fresh = _case_of(conn, lender_id, "SYN-DEMO-0017")
+            row = {
+                "client_uuid": uuid.uuid4(),
+                "action_type": "VISIT_CHECKIN",
+                "case_id": sc17_fresh["id"],
+                "device_time": dev_dt,
+                "gps_time": gps_dt,
+                "uptime_ms": 60000 + idx * 600000,
+                "payload": {
+                    "lat": base_lat + d_lat,
+                    "lng": base_lng + d_lng,
+                    "accuracy_m": acc,
+                    "fix_source": "FRESH",
+                    "mocked": mocked,
+                },
+            }
+            sync_service._apply_visit_checkin(conn, ag01_principal, sc17_fresh, row)
     finally:
         demo_service.set_simulated_time(conn, imp, None)
 

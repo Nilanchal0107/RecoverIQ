@@ -1,5 +1,6 @@
 import { openDb } from "./db";
 import { istDateIso, istHhMm, ScoreReasonItem } from "./format";
+import { recentCheckInWithinCooldown } from "./visit";
 
 export type CaseStatus = "OPEN" | "IN_PROGRESS" | "PTP" | "DISPUTED" | "PAID" | "CLOSED";
 export type RiskBand = "HIGH" | "MEDIUM" | "LOW";
@@ -17,7 +18,8 @@ type RawCase = {
   status: CaseStatus; dpd: number; asset_tag: AssetTag; track: string;
   overdue_amount: number; pending_amount: number; latest_score_id?: string | null;
   latest_score_value?: number | null; default_flag?: boolean;
-  is_synthetic?: boolean; distance_km?: number | null; opened_at?: string | null;
+  is_synthetic?: boolean; distance_km?: number | null; pin_lat?: number | null; pin_lng?: number | null;
+  opened_at?: string | null;
 };
 type RawBorrower = {
   id: string; name: string | null; email: string | null; address: string | null;
@@ -62,6 +64,14 @@ type RawOutcome = {
 type RawTask = {
   id: string; case_id: string; kind: string; due_at: string; state: string; created_at: string;
 };
+export type RawVisit = {
+  id: string; case_id: string; is_mine?: boolean;
+  lat?: number | null; lng?: number | null; accuracy_m?: number | null;
+  accuracy_band: string; fix_source: string; mocked?: boolean;
+  gps_time?: string | null; device_time?: string | null; uptime_ms?: number | null;
+  received_at?: string | null; distance_m?: number | null; flags?: string[] | null;
+  created_at?: string | null;
+};
 type RawPortfolio = { id: string; code: string; name: string; product: string };
 type RawRule = { id: string; portfolio_id: string; kind: string; params: Record<string, unknown> };
 
@@ -88,6 +98,8 @@ export type WorklistItem = {
   modelVersion: number | null;
   scoreReasons: ScoreReasonItem[];
   distanceKm: number | null;
+  pinLat: number | null;
+  pinLng: number | null;
   visitableFrom: string | null;
   awaitingPostDate: boolean;
   notVisitable: boolean;
@@ -113,6 +125,7 @@ export type TimelineEntry = {
   | { kind: "payment"; raw: RawPayment }
   | { kind: "allocation"; raw: RawAllocation }
   | { kind: "task"; raw: RawTask }
+  | { kind: "visit"; raw: RawVisit }
 );
 
 export type CaseDetailData = {
@@ -138,6 +151,8 @@ export type CaseDetailData = {
   };
   portfolio: RawPortfolio | null;
   contactWindow: { start: string; end: string };
+  farVisitKm: number;
+  recentVisitAt: string | null;
   compliance: {
     outsideWindow: boolean;
     notVisitable: boolean;
@@ -289,6 +304,8 @@ function buildWorklistItem(input: BuildWorklistInput): WorklistItem {
     modelVersion: score?.model_version ?? null,
     scoreReasons: score?.reasons ?? [],
     distanceKm: typeof c.distance_km === "number" ? c.distance_km : null,
+    pinLat: typeof c.pin_lat === "number" ? c.pin_lat : null,
+    pinLng: typeof c.pin_lng === "number" ? c.pin_lng : null,
     visitableFrom,
     awaitingPostDate,
     notVisitable,
@@ -378,9 +395,10 @@ export async function readCaseDetail(caseId: string): Promise<CaseDetailData | n
   const c = JSON.parse(caseRow.data) as RawCase;
   const readOnly = caseRow.read_only === 1;
 
-  const [clockAndDemo, brokenRow, caseRecords, borrowerRow, globalRows, unsentRows] = await Promise.all([
+  const [clockAndDemo, brokenRow, farKmRow, caseRecords, borrowerRow, globalRows, unsentRows] = await Promise.all([
     readAppClockAndDemo(),
     db.getFirstAsync<{ v: string }>("SELECT v FROM meta WHERE k = 'broken_since_sync'"),
+    db.getFirstAsync<{ v: string }>("SELECT v FROM meta WHERE k = 'far_visit_km'"),
     db.getAllAsync<{ tbl: string; data: string }>("SELECT tbl, data FROM records WHERE case_id = ? AND tbl <> 'cases'", caseId),
     db.getFirstAsync<{ data: string }>("SELECT data FROM records WHERE tbl = 'borrowers' AND id = ?", c.borrower_id),
     db.getAllAsync<{ tbl: string; data: string }>("SELECT tbl, data FROM records WHERE tbl IN ('portfolios', 'portfolio_rules')"),
@@ -389,6 +407,8 @@ export async function readCaseDetail(caseId: string): Promise<CaseDetailData | n
       caseId,
     ),
   ]);
+  const parsedFarKm = farKmRow ? Number(farKmRow.v) : 5;
+  const farVisitKm = Number.isFinite(parsedFarKm) && parsedFarKm > 0 ? parsedFarKm : 5;
 
   const brokenIds = new Set<string>(brokenRow ? (JSON.parse(brokenRow.v) as string[]) : []);
   const byTbl = (tbl: string) => parseJsonRows<Record<string, unknown>>(caseRecords.filter((r) => r.tbl === tbl));
@@ -403,6 +423,7 @@ export async function readCaseDetail(caseId: string): Promise<CaseDetailData | n
   const attempts = byTbl("contact_attempts") as unknown as RawAttempt[];
   const outcomes = byTbl("contact_outcomes") as unknown as RawOutcome[];
   const tasks = byTbl("agent_tasks") as unknown as RawTask[];
+  const visits = byTbl("visits") as unknown as RawVisit[];
 
   const portfolios = parseJsonRows<RawPortfolio>(globalRows.filter((r) => r.tbl === "portfolios"));
   const rules = parseJsonRows<RawRule>(globalRows.filter((r) => r.tbl === "portfolio_rules"));
@@ -463,6 +484,16 @@ export async function readCaseDetail(caseId: string): Promise<CaseDetailData | n
   for (const raw of tasks) {
     entries.push({ id: raw.id, ...stamp(raw.created_at), kind: "task", raw, pendingSync: unsentIds.has(raw.id) });
   }
+  for (const raw of visits) {
+    entries.push({
+      id: raw.id,
+      ...stamp(raw.gps_time ?? raw.device_time ?? raw.received_at ?? raw.created_at),
+      kind: "visit",
+      raw,
+      pendingSync: unsentIds.has(raw.id),
+    });
+  }
+  const recentVisitAt = recentCheckInWithinCooldown(visits, Date.now());
 
   entries.sort((a, b) => (b.atMs !== a.atMs ? b.atMs - a.atMs : b.id > a.id ? 1 : -1));
 
@@ -489,6 +520,8 @@ export async function readCaseDetail(caseId: string): Promise<CaseDetailData | n
     },
     portfolio,
     contactWindow,
+    farVisitKm,
+    recentVisitAt,
     compliance: {
       outsideWindow,
       notVisitable: item.notVisitable,

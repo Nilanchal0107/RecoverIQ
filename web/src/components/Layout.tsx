@@ -89,6 +89,12 @@ export default function Layout() {
               Allocation
             </NavLink>
           )}
+          {can('O69') && (
+            <NavLink to="/visits">
+              <MapPin size={16} />
+              Visit review
+            </NavLink>
+          )}
           <NavLink to="/field">
             <MapPinned size={16} />
             Field activity

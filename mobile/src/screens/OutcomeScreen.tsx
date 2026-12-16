@@ -38,12 +38,14 @@ function validateCallbackHhMm(
 export function OutcomeScreen({
   detail,
   mode,
+  visitId,
   lang,
   onBack,
   onSaved,
 }: {
   detail: CaseDetailData;
   mode: "CALL" | "VISIT";
+  visitId?: string | null;
   lang: Language;
   onBack: () => void;
   onSaved: (result: OutcomeResult | null) => void;
@@ -109,7 +111,7 @@ export function OutcomeScreen({
     try {
       const refUuid = Crypto.randomUUID();
       const payload: Record<string, unknown> = {
-        ...(mode === "CALL" ? { contact_attempt_id: refUuid } : { visit_id: refUuid }),
+        ...(mode === "CALL" ? { contact_attempt_id: refUuid } : { visit_id: visitId ?? refUuid }),
         who_reached: who,
         ...(reachedPerson && result ? { result } : {}),
         ...(callbackAt ? { callback_at: callbackAt } : {}),

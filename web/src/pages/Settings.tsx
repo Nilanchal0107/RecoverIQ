@@ -42,20 +42,25 @@ export default function Settings() {
     load()
   }, [load])
 
-  async function save(e: FormEvent<HTMLFormElement>, key: 'unit_costs' | 'dispute_owners') {
+  async function save(e: FormEvent<HTMLFormElement>, key: 'unit_costs' | 'dispute_owners' | 'far_visit_km') {
     e.preventDefault()
     const data = new FormData(e.currentTarget)
-    const value = Object.fromEntries(
-      (key === 'unit_costs' ? UNIT_COST_KEYS : DISPUTE_TYPES).map((k) => [
-        k,
-        key === 'unit_costs' ? Number(data.get(k)) : String(data.get(k)),
-      ]),
-    )
+    const value =
+      key === 'far_visit_km'
+        ? { km: Number(data.get('km')) }
+        : Object.fromEntries(
+            (key === 'unit_costs' ? UNIT_COST_KEYS : DISPUTE_TYPES).map((k) => [
+              k,
+              key === 'unit_costs' ? Number(data.get(k)) : String(data.get(k)),
+            ]),
+          )
+    const label =
+      key === 'unit_costs' ? 'unit costs' : key === 'far_visit_km' ? 'far-visit distance' : 'dispute owners'
     setError('')
     setMessage('')
     try {
       const saved = await putSetting(key, value)
-      setMessage(`Saved ${key === 'unit_costs' ? 'unit costs' : 'dispute owners'} (version ${saved.version}).`)
+      setMessage(`Saved ${label} (version ${saved.version}).`)
       await load()
     } catch (err) {
       setError(formatErrorMessage(err))
@@ -120,6 +125,36 @@ export default function Settings() {
             </label>
           ))}
           {canEdit && <button className="btn primary">Save dispute owners</button>}
+        </form>
+      </section>
+
+      <section className="card import-card">
+        <div className="card-head">
+          <h3>Far-visit flag distance</h3>
+          <span className="sub">
+            flags FAR on W09 when check-in distance minus accuracy exceeds this threshold (1–50 km)
+            {settings.far_visit_km.version === 0 && ' · default 5 km'}
+          </span>
+        </div>
+        <form
+          key={settings.far_visit_km.version}
+          className="card-body import-controls"
+          onSubmit={(e) => save(e, 'far_visit_km')}
+        >
+          <label>
+            Threshold (km)
+            <input
+              name="km"
+              type="number"
+              min="1"
+              max="50"
+              step="any"
+              required
+              defaultValue={settings.far_visit_km.value.km}
+              disabled={!canEdit}
+            />
+          </label>
+          {canEdit && <button className="btn primary">Save distance</button>}
         </form>
       </section>
     </div>
