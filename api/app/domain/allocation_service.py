@@ -21,6 +21,12 @@ from .scope import case_in_scope, load_scoped_case, managed_unit_ids
 
 GRACE_ENDS = date(2028, 1, 1)  # one year from the 2027-01-01 effective date (CR-04)
 FILTERS = ("BRANCH", "BUCKET_SKILL", "CERTIFICATE", "CAPACITY")  # applied in this order (Catalogue §3.2 step 3)
+FILTER_MESSAGES = {  # what the manager reads; a hard block shows its rule ID (R15-AC1)
+    "BRANCH": "The agent is not in the branch of the case (R04-BR3).",
+    "BUCKET_SKILL": "The agent does not have the skill for the bucket of the case (R04-BR3).",
+    "CERTIFICATE": "The agent has no valid certificate (CR-04).",
+    "CAPACITY": "The agent is at full capacity (R04-BR3).",
+}
 OPEN_STATUSES = ["OPEN", "IN_PROGRESS", "PTP", "DISPUTED"]
 NOTICE_DELAY = timedelta(hours=24)  # R04-BR9
 POST_DELAY = timedelta(days=3)  # R04-BR9, a letter
@@ -290,9 +296,9 @@ def run_allocation(conn, p: Principal, *, branch_id: UUID) -> dict:
 
 
 class _ItemFailed(Exception):
-    def __init__(self, code: str, message: str = ""):
+    def __init__(self, code: str, message: str = "", failed_filter: str | None = None):
         super().__init__(message)
-        self.code, self.message = code, message
+        self.code, self.message, self.failed_filter = code, message, failed_filter
 
 
 def _lock_case(conn, case: dict, version: int) -> dict:
@@ -442,7 +448,7 @@ def _check_agent(case: dict, agent: dict | None, today: date) -> None:
     checks = _checks(case, agent, today, agent["open_cases"])
     failed = next((f for f in FILTERS if not checks[f]), None)
     if failed:
-        raise _ItemFailed("INELIGIBLE_AGENT", failed)
+        raise _ItemFailed("INELIGIBLE_AGENT", FILTER_MESSAGES[failed], failed)
 
 
 # --- O61 discard, O12 reassign, O62 posted-on ---------------------------------------------------------------
@@ -488,7 +494,8 @@ def reassign(conn, p: Principal, *, case_id: UUID, version: int, agent_id: UUID,
             raise ApiError(422, "RULE_BLOCKED", e.message, rule_ids=["R04-BR9", "R15-BR5"]) from None
         raise ApiError(
             422, "INELIGIBLE_AGENT", "The agent fails a hard filter.",
-            rule_ids=["R04-BR3", "R04-BR10"], errors=[{"field": "agent_id", "code": e.message, "message": e.message}],
+            rule_ids=[*(["CR-04", "R15-BR5"] if e.failed_filter == "CERTIFICATE" else []), "R04-BR3", "R04-BR10"],
+            errors=[{"field": "agent_id", "code": e.failed_filter or e.message, "message": e.message}],
         ) from None
     if current:
         _end(conn, lender_id=p.lender_id, allocation_id=current["id"], reason="REASSIGNED", now=now,
