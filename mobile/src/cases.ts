@@ -86,6 +86,13 @@ export type RawVisit = {
   sync_result?: string | null; rule_ids?: string[] | null;
   created_at?: string | null;
 };
+/** E13 as pulled, or the phone's own copy before sync (R20). `audio_uri` stays on the phone until upload. */
+export type RawNote = {
+  id: string; case_id: string; is_mine?: boolean; kind?: "TEXT" | "VOICE"; language: string; text?: string | null;
+  state?: string; transcribe_attempts?: number; duration_s?: number | null;
+  captured_at: string; uploaded_at?: string | null; audio_uri?: string | null; audio_uploaded?: boolean;
+  transcript?: string | null; transcript_version?: number | null; created_at?: string | null;
+};
 export type RawMfiMeeting = {
   id: string; case_id: string; borrower_id: string; meeting_date: string; attended: boolean;
   device_time?: string | null; gps_time?: string | null; created_at?: string | null;
@@ -147,6 +154,7 @@ export type TimelineEntry = {
   | { kind: "task"; raw: RawTask }
   | { kind: "visit"; raw: RawVisit }
   | { kind: "mfi_meeting"; raw: RawMfiMeeting }
+  | { kind: "note"; raw: RawNote }
 );
 
 export type CaseDetailData = {
@@ -458,6 +466,7 @@ export async function readCaseDetail(caseId: string): Promise<CaseDetailData | n
   const outcomes = byTbl("contact_outcomes") as unknown as RawOutcome[];
   const tasks = byTbl("agent_tasks") as unknown as RawTask[];
   const visits = byTbl("visits") as unknown as RawVisit[];
+  const notes = byTbl("notes") as unknown as RawNote[];
 
   const portfolios = parseJsonRows<RawPortfolio>(globalRows.filter((r) => r.tbl === "portfolios"));
   const rules = parseJsonRows<RawRule>(globalRows.filter((r) => r.tbl === "portfolio_rules"));
@@ -545,6 +554,9 @@ export async function readCaseDetail(caseId: string): Promise<CaseDetailData | n
       raw,
       pendingSync: unsentIds.has(raw.id),
     });
+  }
+  for (const raw of notes) {
+    entries.push({ id: raw.id, ...stamp(raw.captured_at), kind: "note", raw, pendingSync: unsentIds.has(raw.id) });
   }
   const recentVisitAt = recentCheckInWithinCooldown(visits, clockAndDemo.effectiveNowMs);
 

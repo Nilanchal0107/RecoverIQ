@@ -11,6 +11,7 @@ import {
   accuracyBandLabel, channelLabel, disputeLabel, fixSourceLabel, formatBucket,
   resultLabel, taskKindLabel, templateLabel, visitFlagLabel, whoLabel,
 } from "../labels";
+import { TRANSCRIBE_ATTEMPTS } from "../notes";
 import { Language, translate } from "../localization";
 import { enqueue, SyncCounts } from "../sync";
 import { colors, radius, space, type } from "../theme";
@@ -139,6 +140,20 @@ function renderTimelineContent(entry: TimelineEntry, lang: Language): { title: s
         subtitle: `${formatDate(entry.raw.meeting_date, lang)} · R15-BR6`,
       };
     }
+    case "note": {
+      // R20-BR6, R20-BR7: the typed text, or the latest transcript with its state.
+      const n = entry.raw;
+      if (n.kind !== "VOICE") {
+        return { title: `${translate(lang, "tlNoteTyped")} · ${n.language}`, subtitle: n.text ?? "" };
+      }
+      const state =
+        n.transcript ? `${n.transcript}${(n.transcript_version ?? 1) > 1 ? ` (${translate(lang, "tlEdited")})` : ""}`
+        : n.state === "FAILED" && (n.transcribe_attempts ?? 0) >= TRANSCRIBE_ATTEMPTS ? translate(lang, "tlTranscriptFailed")
+        : n.state === "CAPTURED" ? translate(lang, "tlAudioQueued")
+        : translate(lang, "tlTranscriptPending");
+      const dur = typeof n.duration_s === "number" ? ` · ${n.duration_s}s` : "";
+      return { title: `${translate(lang, "tlNoteVoice")} · ${n.language}${dur}`, subtitle: state };
+    }
   }
 }
 
@@ -170,6 +185,7 @@ export function CaseScreen({
   onOpenCall,
   onOpenCheckIn,
   onOpenMfiMeeting,
+  onOpenNote,
   onOpenOutcome,
   onOpenPromise,
   onOpenDispute,
@@ -190,6 +206,7 @@ export function CaseScreen({
   onOpenCall: () => void;
   onOpenCheckIn: () => void;
   onOpenMfiMeeting: () => void;
+  onOpenNote: () => void;
   onOpenOutcome: (mode: "CALL" | "VISIT") => void;
   onOpenPromise: () => void;
   onOpenDispute: () => void;
@@ -377,6 +394,7 @@ export function CaseScreen({
               <ActionButton label={translate(lang, "actionPromise")} variant="secondary" onPress={onOpenPromise} style={styles.halfBtn} />
               <ActionButton label={translate(lang, "actionDispute")} variant="secondary" onPress={onOpenDispute} style={styles.halfBtn} />
               <ActionButton label={translate(lang, "actionCollect")} variant="secondary" onPress={onOpenCollect} style={styles.halfBtn} />
+              <ActionButton label={translate(lang, "actionNote")} variant="secondary" onPress={onOpenNote} style={styles.halfBtn} />
               {compliance.isMfiPortfolio ? (
                 <ActionButton label={translate(lang, "actionRecordMfiMeeting")} variant="secondary" onPress={onOpenMfiMeeting} style={styles.halfBtn} />
               ) : null}

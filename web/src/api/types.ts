@@ -218,6 +218,28 @@ export type CaseTimelineItem = {
   retain_until?: string | null
   call_duration_s?: number | null
   recording_state?: string | null
+  // NOTE items (R20-BR7, R20-BR8). `text` is the typed note or the latest transcript; null for the Executive.
+  note_kind?: 'TEXT' | 'VOICE'
+  language?: string
+  captured_at?: string
+  gps_time?: string | null
+  uploaded_at?: string | null
+  transcript_status?: string | null
+  text?: string | null
+  transcript_version?: number | null
+  transcript_edited?: boolean
+  premade?: boolean
+  has_audio?: boolean
+}
+
+export type TranscriptVersion = {
+  version: number
+  text: string | null
+  source: 'AI' | 'AGENT'
+  model_name: string | null
+  model_version: string | null
+  edited_by: string | null
+  created_at: string
 }
 
 export type CaseDetail = {

@@ -7,7 +7,7 @@ from uuid import UUID
 
 from ..core import db
 from ..core.errors import ApiError, field_error
-from . import audit, case_state, classification, outbox, pii, routing, scoring
+from . import audit, case_state, classification, notes_service, outbox, pii, routing, scoring
 from .auth import Principal
 from .scope import case_in_scope, case_scope_sql, load_scoped_case, managed_unit_ids
 
@@ -265,7 +265,7 @@ def prepare_case_event_stream(
     return p.lender_id, case_id, resume_seq, db.listener_dsn(conn)
 
 
-def _build_timeline(conn, *, lender_id: UUID, case: dict) -> list[dict]:
+def _build_timeline(conn, *, lender_id: UUID, case: dict, show_note_text: bool) -> list[dict]:
     """Assemble newest-first case timeline without exposing raw personal data (R05-BR4, R15-BR2)."""
     case_id = case["id"]
     items: list[dict] = []
@@ -574,6 +574,8 @@ def _build_timeline(conn, *, lender_id: UUID, case: dict) -> list[dict]:
             }
         )
 
+    items.extend(notes_service.timeline_items(conn, lender_id=lender_id, case_id=case_id, show_text=show_note_text))
+
     if case["opened_at"] is not None:
         items.append(
             {
@@ -750,7 +752,8 @@ def get_case_detail(conn, p: Principal, *, case_id: UUID, language: str = "en") 
         "closed_at": case["closed_at"],
         "reopened_at": case["reopened_at"],
         "is_synthetic": case["is_synthetic"],
-        "timeline": _build_timeline(conn, lender_id=lender_id, case=case),
+        # Transcripts and typed notes are hidden from the Executive (R16-BR1).
+        "timeline": _build_timeline(conn, lender_id=lender_id, case=case, show_note_text=p.role != "EXEC"),
     }
 
 

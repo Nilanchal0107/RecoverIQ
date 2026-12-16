@@ -49,6 +49,10 @@ services:
       PII_BIDX_KEY: ${PII_BIDX_KEY:?set it in .env}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173}
       SMS_OTP_WEBHOOK_URL: ${SMS_OTP_WEBHOOK_URL:-}
+      WORKER_TOKEN: ${WORKER_TOKEN:-}
+      FILE_STORE_DIR: /srv/data/files
+    volumes:
+      - files:/srv/data/files  # voice-note audio on the data disk (AD-14, R20-BR5)
     depends_on: {migrate: {condition: service_completed_successfully}}
     ports: ["127.0.0.1:8000:8000"]
   caddy:
@@ -67,5 +71,6 @@ services:
       - caddy_config:/config
 volumes:
   pgdata:
+  files:
   caddy_data:
   caddy_config:

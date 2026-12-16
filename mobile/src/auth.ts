@@ -24,7 +24,7 @@ export type DeviceSession = {
 
 export type RefreshedDeviceSession = Pick<DeviceSession, "access_token" | "expires_in" | "refresh_token" | "expires_at">;
 
-function getApiUrl(): string {
+export function getApiUrl(): string {
   const extraUrl = Constants.expoConfig?.extra?.apiUrl;
   const rawUrl = typeof extraUrl === "string" && extraUrl.trim()
     ? extraUrl.trim()

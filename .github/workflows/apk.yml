@@ -1,0 +1,42 @@
+# Agent app APK built on GitHub's runner, which already has the Android SDK (Build Plan M3; R05, R07, R20).
+# The APK is a test build signed with Expo's debug key: install it on a team phone, never publish it
+# (release signing: mobile/README.md). Set the repository variable EXPO_PUBLIC_API_URL to the hosted API's
+# HTTPS address (Settings → Secrets and variables → Actions → Variables); a release build refuses plain HTTP.
+name: Agent APK
+on:
+  workflow_dispatch:
+  push:
+    paths: ["mobile/**", ".github/workflows/apk.yml"]
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL }}  # baked into the JS bundle at build time
+    steps:
+      - name: Check the API address
+        run: |
+          case "$EXPO_PUBLIC_API_URL" in
+            https://*) ;;
+            *) echo "::error::Set the repository variable EXPO_PUBLIC_API_URL to the hosted API's https:// address"; exit 1 ;;
+          esac
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "17"}  # mobile/README.md prerequisites
+      - run: npm ci && npm run typecheck && npm run build:apk
+        working-directory: mobile
+      - name: SHA-256 of the APK (release checklist, mobile/README.md)
+        run: sha256sum app-release.apk | tee app-release.apk.sha256
+        working-directory: mobile/android/app/build/outputs/apk/release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recoveriq-agent-apk-${{ github.run_number }}
+          path: |
+            mobile/android/app/build/outputs/apk/release/app-release.apk
+            mobile/android/app/build/outputs/apk/release/app-release.apk.sha256
+          retention-days: 7

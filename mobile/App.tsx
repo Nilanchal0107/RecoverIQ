@@ -19,6 +19,7 @@ import { CaseScreen } from "./src/screens/CaseScreen";
 import { CheckInScreen } from "./src/screens/CheckInScreen";
 import { CollectScreen, DisputeScreen, PromiseScreen } from "./src/screens/FlowScreens";
 import { MfiMeetingScreen } from "./src/screens/MfiMeetingScreen";
+import { NoteScreen } from "./src/screens/NoteScreen";
 import { OutcomeScreen } from "./src/screens/OutcomeScreen";
 import { SyncScreen } from "./src/screens/SyncScreen";
 import { WorklistScreen } from "./src/screens/WorklistScreen";
@@ -37,6 +38,7 @@ type AppRoute =
   | { name: "promise"; caseId: string }
   | { name: "dispute"; caseId: string; initialType?: DisputeType }
   | { name: "collect"; caseId: string }
+  | { name: "note"; caseId: string }
   | { name: "authLetter" }
   | { name: "settings" };
 
@@ -88,7 +90,7 @@ export default function App() {
   const { state: sync, syncNow } = useSync(tokens, signedIn, onRevoked);
 
   const activeCaseId =
-    route.name === "case" || route.name === "call" || route.name === "checkin" || route.name === "mfiMeeting" || route.name === "outcome" || route.name === "promise" || route.name === "dispute" || route.name === "collect"
+    route.name === "case" || route.name === "call" || route.name === "checkin" || route.name === "mfiMeeting" || route.name === "outcome" || route.name === "promise" || route.name === "dispute" || route.name === "collect" || route.name === "note"
       ? route.caseId
       : null;
 
@@ -126,7 +128,7 @@ export default function App() {
   useEffect(() => {
     if (screen !== "app") return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (route.name === "call" || route.name === "checkin" || route.name === "mfiMeeting" || route.name === "outcome" || route.name === "promise" || route.name === "dispute" || route.name === "collect") {
+      if (route.name === "call" || route.name === "checkin" || route.name === "mfiMeeting" || route.name === "outcome" || route.name === "promise" || route.name === "dispute" || route.name === "collect" || route.name === "note") {
         setRoute({ name: "case", caseId: route.caseId });
         return true;
       }
@@ -592,6 +594,16 @@ export default function App() {
             onBack={() => setRoute({ name: "case", caseId: route.caseId })}
             onSaved={(msg) => handleFlowSaved(route.caseId, msg)}
           />
+        ) : route.name === "note" && caseDetail ? (
+          <NoteScreen
+            detail={caseDetail}
+            online={sync.online}
+            tokens={tokens}
+            lang={language}
+            onBack={() => setRoute({ name: "case", caseId: route.caseId })}
+            onSaved={(msg) => handleFlowSaved(route.caseId, msg)}
+            onSync={() => void syncNow()}
+          />
         ) : route.name === "collect" && caseDetail ? (
           <CollectScreen
             detail={caseDetail}
@@ -619,6 +631,7 @@ export default function App() {
             onOpenCall={() => setRoute({ name: "call", caseId: route.caseId })}
             onOpenCheckIn={() => setRoute({ name: "checkin", caseId: route.caseId })}
             onOpenMfiMeeting={() => setRoute({ name: "mfiMeeting", caseId: route.caseId })}
+            onOpenNote={() => setRoute({ name: "note", caseId: route.caseId })}
             onOpenOutcome={(mode) => setRoute({ name: "outcome", caseId: route.caseId, mode })}
             onOpenPromise={() => setRoute({ name: "promise", caseId: route.caseId })}
             onOpenDispute={() => setRoute({ name: "dispute", caseId: route.caseId })}

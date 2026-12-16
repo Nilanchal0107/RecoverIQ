@@ -57,7 +57,7 @@ Keep top-level directories (`api/`, `web/`, `docs/`) and root entry files (`open
   - `core/` — config, DB connections, error bodies, field crypto/masking, password/JWT primitives. No domain imports.
   - `domain/` — business rules, permissions, scope checks, audit chain, PII views, parsers, and DB services.
   - `routes/` — thin FastAPI routers (request schema → `Depends(require("O.."))` → domain call → response).
-  - Top-level entrypoints stay at `app.main` (`uvicorn app.main:app`), `app.migrate`, and `app.seed`.
+  - Top-level entrypoints stay at `app.main` (`uvicorn app.main:app`), `app.migrate`, `app.seed`, and `app.stub_worker` (the demo AI worker, run on the worker laptop with `WORKER_TOKEN`; TK-21).
 - **Frontend (`web/src/`):**
   - `api/` — `client.ts` (auth/refresh/fetch), `types.ts`, and domain endpoint modules (`auth.ts`, `users.ts`, `audit.ts`, `imports.ts`).
   - `lib/` — shared IST date/time and error-message helpers (`format.ts`).
