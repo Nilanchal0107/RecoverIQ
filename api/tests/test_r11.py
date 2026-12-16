@@ -71,7 +71,7 @@ class World:
         pay(self.client, links(self.conn, case)[-1])
 
     def cash(self, amount, collected_at=None):
-        """Provisional cash. The phone command comes with TK-19."""
+        """Provisional cash, put in the table."""
         case = case_row(self.conn, self.case)
         now = classification.effective_now(self.conn, self.a["lender"])
         pid = self.conn.execute(

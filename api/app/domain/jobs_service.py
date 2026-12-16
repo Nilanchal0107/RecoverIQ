@@ -1,10 +1,10 @@
-"""The hourly jobs of the API process (AD-13): judge the promises, then move late work up (R11-BR4 to R11-BR6, BR8)."""
+"""The hourly jobs of the API process (AD-13): judge the promises, then move late work up (R11-BR4 to R11-BR6, BR8; R10-BR5)."""
 
 import logging
 from uuid import UUID
 
 from ..core.db import connect
-from . import classification, disputes_service, escalations_service, promises_service
+from . import cash_service, classification, disputes_service, escalations_service, promises_service
 
 logger = logging.getLogger(__name__)
 JOBS_LOCK = 2000020  # one API process runs the jobs at a time
@@ -16,6 +16,9 @@ _STEPS = (
      " ORDER BY deadline_at, id", promises_service.judge),
     ("SELECT id FROM agent_task WHERE lender_id = %(lender)s AND state = 'OPEN' AND kind <> 'CALL_REMINDER'"
      " AND deleted_at IS NULL AND due_at < %(now)s ORDER BY due_at, id", promises_service.escalate_task),
+    ("SELECT id FROM payment y WHERE lender_id = %(lender)s AND source = 'CASH' AND state = 'PROVISIONAL'"
+     " AND deleted_at IS NULL AND deposit_due_at < %(now)s AND NOT EXISTS (SELECT 1 FROM escalation e"
+     " WHERE e.source_id = y.id AND e.cause = 'DEPOSIT_OVERDUE') ORDER BY deposit_due_at, id", cash_service.escalate_deposit),
     ("SELECT id FROM escalation WHERE lender_id = %(lender)s AND state = 'OPEN' AND level = 'L2' AND due_at < %(now)s"
      " ORDER BY due_at, id", escalations_service.move_up),
     ("SELECT id FROM dispute WHERE lender_id = %(lender)s AND state = 'OPEN' AND level = 'L2' AND due_at < %(now)s"

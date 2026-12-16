@@ -1,5 +1,5 @@
-"""Versioned per-lender settings: unit costs, dispute owners, far-visit distance (W19), channel switches (W10)
-(O93, O18; E40, R12-BR1, R11-BR8, R08-BR1, R06-BR5)."""
+"""Versioned per-lender settings: unit costs, dispute owners, far-visit distance, cash limit (W19), channel switches (W10)
+(O93, O18; E40, R12-BR1, R11-BR8, R08-BR1, R06-BR5, CR-19)."""
 
 import json
 
@@ -16,6 +16,8 @@ UNIT_COST_KEYS = ("sms", "email", "whatsapp", "call_per_minute", "visit")  # R12
 DEFAULT_CHANNEL_SWITCHES = {"sms": True, "email": True, "whatsapp": False}
 # R06-BR5, Business Rules Catalogue §6.1: default 5 km, allowed 1–50 km.
 DEFAULT_FAR_VISIT_KM = {"km": 5}
+# CR-19: cash of ₹2,00,000 or more from one borrower in one day is refused. A lender can set a lower limit.
+DEFAULT_CASH_LIMIT = {"inr": 200_000}
 CR12_WARNING = (
     "CR-12: WhatsApp's policy lists debt collection as prohibited. Only UTILITY reminders go, to borrowers "
     "who opted in."
@@ -45,6 +47,11 @@ def _validate(key: str, value: object) -> dict:
         if isinstance(km, bool) or not isinstance(km, int | float) or not 1 <= km <= 50:
             raise _out_of_range("far_visit_km.km must be between 1 and 50 km.", "R06-BR5")
         return {"km": km}
+    if key == "cash_limit":
+        inr = value.get("inr") if isinstance(value, dict) and set(value) == {"inr"} else None
+        if type(inr) is not int or not 1 <= inr <= DEFAULT_CASH_LIMIT["inr"]:
+            raise _out_of_range("cash_limit needs inr: a whole number of rupees from 1 to 2,00,000.", "CR-19")
+        return {"inr": inr}
     if not isinstance(value, dict) or set(value) != set(DEFAULT_DISPUTE_OWNERS):
         raise _out_of_range(f"dispute_owners needs exactly: {', '.join(DEFAULT_DISPUTE_OWNERS)}.", "R11-BR8")
     if any(v not in ("L2", "L1") for v in value.values()):
@@ -61,6 +68,7 @@ def get_settings(conn, p: Principal) -> dict:
     out.setdefault("dispute_owners", {"version": 0, "value": DEFAULT_DISPUTE_OWNERS})
     out.setdefault("channel_switches", {"version": 0, "value": DEFAULT_CHANNEL_SWITCHES})
     out.setdefault("far_visit_km", {"version": 0, "value": DEFAULT_FAR_VISIT_KM})
+    out.setdefault("cash_limit", {"version": 0, "value": DEFAULT_CASH_LIMIT})
     return out
 
 
@@ -110,3 +118,11 @@ def far_visit_km(conn, lender_id) -> float:
         "SELECT value FROM lender_setting WHERE lender_id = %s AND key = 'far_visit_km' AND active", (lender_id,)
     ).fetchone()
     return float((row["value"] if row else DEFAULT_FAR_VISIT_KM)["km"])
+
+
+def cash_limit(conn, lender_id) -> int:
+    """Cash is refused at this many paise or more, for one borrower in one day (CR-19)."""
+    row = conn.execute(
+        "SELECT value FROM lender_setting WHERE lender_id = %s AND key = 'cash_limit' AND active", (lender_id,)
+    ).fetchone()
+    return (row["value"] if row else DEFAULT_CASH_LIMIT)["inr"] * 100

@@ -53,8 +53,8 @@ def _record(conn, esc: dict, *, action: str, event_type: str, payload: dict, act
 
 
 def open_escalation(conn, *, case: dict, cause: str, next_action: str, source_entity: str, source_id: UUID,
-                    reuse: tuple[str, ...] = ()) -> dict | None:
-    """Open an escalation for the L2 manager of the case, due in 3 days (R11-BR5, R11-BR6).
+                    reuse: tuple[str, ...] = (), level: str = "L2") -> dict | None:
+    """Open an escalation for a manager of the case, due in 3 days (R11-BR5, R11-BR6). A rejected deposit starts at L1.
 
     `reuse` gives the states in which an escalation of the same cause is used again, so that W07 does not show the
     same problem two times. The result is None if the lender has no active manager."""
@@ -68,7 +68,7 @@ def open_escalation(conn, *, case: dict, cause: str, next_action: str, source_en
         if existing is not None:
             return existing
     owner, level = case_state.manager_for(
-        conn, lender_id=case["lender_id"], branch_id=case["branch_id"], level="L2")
+        conn, lender_id=case["lender_id"], branch_id=case["branch_id"], level=level)
     if owner is None:
         return None
     now = classification.effective_now(conn, case["lender_id"])

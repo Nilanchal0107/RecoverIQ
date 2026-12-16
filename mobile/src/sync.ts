@@ -41,6 +41,7 @@ type PullResponse = {
   effective_now?: string;
   demo_mode?: boolean;
   far_visit_km?: number;
+  cash_limit?: number;  // paise (CR-19)
   reassigned_dates?: Record<string, string>;
 };
 export type TokenSource = { current: () => string; refresh: () => Promise<string> };
@@ -280,6 +281,9 @@ async function pull(tokens: TokenSource, full: boolean) {
     await db.runAsync("INSERT OR REPLACE INTO meta (k, v) VALUES ('demo_mode', ?)", res.demo_mode ? "1" : "0");
     if (typeof res.far_visit_km === "number") {
       await db.runAsync("INSERT OR REPLACE INTO meta (k, v) VALUES ('far_visit_km', ?)", String(res.far_visit_km));
+    }
+    if (typeof res.cash_limit === "number") {
+      await db.runAsync("INSERT OR REPLACE INTO meta (k, v) VALUES ('cash_limit', ?)", String(res.cash_limit));
     }
   });
 }

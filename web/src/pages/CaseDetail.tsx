@@ -391,6 +391,15 @@ export default function CaseDetail() {
         </div>
       )}
 
+      {detail.excess_amount > 0 && (
+        <div className="callout" role="status" style={{ marginBottom: 16 }}>
+          <ShieldAlert size={17} style={{ flex: 'none' }} />
+          <div>
+            <b>Paid {formatInrFromPaise(detail.excess_amount)} too much.</b> Refund it in the lender&apos;s books. RecoverIQ
+            does not make refunds.
+          </div>
+        </div>
+      )}
       {detail.state_warning && (
         <div className="callout" role="status" style={{ marginBottom: 16 }}>
           <ShieldAlert size={17} style={{ flex: 'none' }} />

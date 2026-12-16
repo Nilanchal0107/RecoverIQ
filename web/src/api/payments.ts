@@ -37,6 +37,7 @@ export type PendingPayments = {
     gateway_payment_id: string | null
     since: string
   }[]
+  paid_too_much: (PendingPayment & { excess_amount: number; source: 'WEBHOOK' | 'POLL' | 'CASH' })[]
 }
 
 /** The Executive gets totals only (R10-BR6). */
@@ -45,8 +46,24 @@ export type PendingTotals = {
     links_unpaid: { count: number; amount: number }
     cash_awaiting_deposit: { count: number; amount: number }
     unmatched_webhook_events: { count: number }
+    paid_too_much: { count: number; amount: number }
   }
 }
 
 export const getPendingPayments = () =>
   call<PendingPayments | PendingTotals>('/payments/pending', {}, 'Could not load the pending payments.')
+
+// O32, O67: the L2 manager of the branch decides on the deposit of a cash payment. Each decision is final (R10-BR5).
+export const confirmDeposit = (paymentId: string, bankRef: string) =>
+  call(
+    `/payments/${paymentId}/deposit-confirmation`,
+    { method: 'POST', body: JSON.stringify({ bank_ref: bankRef }) },
+    'Could not confirm the deposit.',
+  )
+
+export const rejectDeposit = (paymentId: string, reason: string) =>
+  call(
+    `/payments/${paymentId}/deposit-rejection`,
+    { method: 'POST', body: JSON.stringify({ reason }) },
+    'Could not reject the deposit.',
+  )

@@ -13,7 +13,8 @@ from datetime import date, datetime, timedelta
 from .classification import IST, end_of_ist_day
 
 # Required notices and receipts count toward the caps but are never blocked by one (Catalogue §4.3).
-UNCAPPED_KEYS = ("AGENT_ASSIGNED", "PAYMENT_RECEIVED")
+RECEIPT_KEYS = ("PAYMENT_RECEIVED", "CASH_RECEIVED")
+UNCAPPED_KEYS = ("AGENT_ASSIGNED", *RECEIPT_KEYS)
 # The cadence messages, which an open promise or pending cash pauses (R08-BR6).
 CADENCE_KEYS = ("OVERDUE_NOTICE", "REMINDER")
 # Catalogue §4.3: the contacts that count toward per-borrower caps across channels and loans.
@@ -104,7 +105,7 @@ def channel_blocks(*, channel: str, switches: dict, borrower: dict, has_address:
 def case_blocks(conn, *, case: dict, template_key: str, window: dict, caps: dict, now) -> list[tuple[str, str]]:
     """The blocks that hold on every channel. `window` and `caps` are the case's portfolio rules (E21)."""
     blocks: list[tuple[str, str]] = []
-    if template_key == "PAYMENT_RECEIVED":
+    if template_key in RECEIPT_KEYS:
         # The receipt goes at once: at any hour, over a cap, in a dispute and on a paid case (R08-BR3, BR6, CR-05).
         return blocks
     if not window["start"] <= now.astimezone(IST).strftime("%H:%M") < window["end"]:

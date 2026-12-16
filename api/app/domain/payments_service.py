@@ -42,7 +42,7 @@ _REFERENCE = re.compile(r"([0-9a-f]{32})-\d+")
 def create_link(conn, p: Principal, *, case_id: UUID, amount: int | None, purpose: str) -> dict:
     """O7. An agent makes QR links for their own cases. A manager makes links for the cases in their scope."""
     if p.role == "AGENT":
-        _check_own_case(conn, p, case_id)
+        check_own_case(conn, p, case_id)
         if purpose != "QR":
             raise field_error("purpose", "INVALID", "An agent can make only a QR link.")
     else:
@@ -61,7 +61,7 @@ def label() -> str:
     return "Test mode" if config.RAZORPAY_KEY_ID.startswith("rzp_test_") else ""
 
 
-def _check_own_case(conn, p: Principal, case_id: UUID) -> None:
+def check_own_case(conn, p: Principal, case_id: UUID) -> None:
     case = conn.execute(
         """SELECT c.lender_id, EXISTS (SELECT 1 FROM allocation a WHERE a.case_id = c.id AND a.agent_id = %s
                                          AND a.state = 'ACTIVE') AS own
@@ -74,7 +74,7 @@ def _check_own_case(conn, p: Principal, case_id: UUID) -> None:
         raise ApiError(403, "FORBIDDEN", "You do not have access to this case.")
 
 
-def _lock_case(conn, lender_id: UUID, case_id: UUID) -> dict:
+def lock_case(conn, lender_id: UUID, case_id: UUID) -> dict:
     """Lock the borrower, then the case."""
     conn.execute(
         """SELECT 1 FROM borrower WHERE lender_id = %s
@@ -124,7 +124,7 @@ def make_link(
         if not demo:  # a simulated payment must never settle a real loan
             raise _unavailable()
     for _ in range(MAX_TRIES):
-        case = _lock_case(conn, lender_id, case_id)
+        case = lock_case(conn, lender_id, case_id)
         wanted = case["overdue_amount"] if amount is None else amount
         _check_request(case, wanted)
         old = _active_link(conn, case_id)
@@ -229,7 +229,7 @@ def _confirm(
     conn, link: dict, *, gateway_payment_id: str, amount: int, method: str | None, source: str
 ) -> dict | None:
     """Post one gateway payment and everything that follows from it. None: it was posted before (R10-BR3)."""
-    case = _lock_case(conn, link["lender_id"], link["case_id"])
+    case = lock_case(conn, link["lender_id"], link["case_id"])
     if conn.execute("SELECT 1 FROM payment WHERE gateway_payment_id = %s", (gateway_payment_id,)).fetchone():
         return None
     # The gateway took the money, so a cancelled or expired link also becomes PAID (State Machines §2).
@@ -239,7 +239,7 @@ def _confirm(
         gateway_payment_id=gateway_payment_id, credited_agent_id=link["credited_agent_id"],
         payment_link_id=link["id"],
     )["payment"]
-    receipts_service.issue_final(conn, payment=payment, case_before=case, method=method, label=label())
+    receipts_service.issue(conn, payment=payment, case_before=case, kind="FINAL", method=method, label=label())
     return payment
 
 
@@ -291,7 +291,7 @@ def receive_webhook(conn, *, raw: bytes, signature: str | None, event_id: str | 
     case = _case_of_reference(conn, link.get("reference_id"))
     if case is not None:
         # Lock first: the insert below takes a lock on the case, and the borrower must come before the case.
-        _lock_case(conn, case["lender_id"], case["id"])
+        lock_case(conn, case["lender_id"], case["id"])
     event = conn.execute(
         """
         INSERT INTO inbound_webhook_event
@@ -340,7 +340,7 @@ def _apply_event(conn, event: dict) -> str:
                     source="WEBHOOK",
                 )
         elif kind in ("payment_link.expired", "payment_link.cancelled"):
-            _lock_case(conn, link["lender_id"], link["case_id"])
+            lock_case(conn, link["lender_id"], link["case_id"])
             _close_link(conn, link, kind.removeprefix("payment_link.").upper())
     conn.execute(
         """UPDATE inbound_webhook_event
@@ -408,7 +408,7 @@ def _match_event(conn, event_id: UUID) -> None:
 
 def _poll_link(conn, link: dict) -> None:
     remote = payment_gateway.current().fetch(link)  # no lock is held during this call
-    _lock_case(conn, link["lender_id"], link["case_id"])
+    lock_case(conn, link["lender_id"], link["case_id"])
     _apply_remote(conn, link, remote)
 
 
@@ -512,12 +512,27 @@ def pending(conn, p: Principal, *, branch_id: UUID | None) -> dict:
         """,
         params,
     ).fetchall()
+    # The L2 manager refunds this money in the lender's books. v1 has no refund status (R21-BR5, R10-BR7).
+    too_much = conn.execute(
+        f"""
+        SELECT y.id, y.case_id, b.name AS borrower_name, y.amount, y.excess_amount, y.source,
+               y.confirmed_at AS since, u.name AS agent_name
+        FROM payment y
+        JOIN collection_case c ON c.id = y.case_id JOIN borrower b ON b.id = c.borrower_id
+        LEFT JOIN app_user u ON u.id = y.credited_agent_id
+        WHERE y.lender_id = %(lender)s AND y.excess_amount > 0 AND y.deleted_at IS NULL AND {scope_sql}
+        ORDER BY y.confirmed_at DESC, y.id
+        """,
+        params,
+    ).fetchall()
     if p.rank == DEFAULT_RANKS["EXEC"]:
         return {
             "totals": {
                 "links_unpaid": {"count": len(links), "amount": sum(x["amount"] for x in links)},
                 "cash_awaiting_deposit": {"count": len(cash), "amount": sum(x["amount"] for x in cash)},
                 "unmatched_webhook_events": {"count": len(unmatched)},
+                "paid_too_much": {"count": len(too_much), "amount": sum(x["excess_amount"] for x in too_much)},
             }
         }
-    return {"links_unpaid": links, "cash_awaiting_deposit": cash, "unmatched_webhook_events": unmatched}
+    return {"links_unpaid": links, "cash_awaiting_deposit": cash, "unmatched_webhook_events": unmatched,
+            "paid_too_much": too_much}

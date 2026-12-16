@@ -3,7 +3,7 @@ type: technical-doc
 doc: 3
 status: locked
 owner: AI
-updated: 2026-12-14
+updated: 2026-12-16
 tags: [technical]
 ---
 
@@ -243,6 +243,7 @@ tags: [technical]
 
 - **Rules:** [[R09 Payment Collection and Receipt|R9]]-BR1 (modes), BR2 (one active link; ₹1 up to the overdue amount), BR3 (cash limit), BR5 (cash is provisional).
 - **Case status:** does not change on cash ([[R21 Shared Case Record|R21]]-BR4).
+- **Cash steps:** [Record cash] checks the amount, also with the server if there is a network. Then the agent takes and counts the money and taps [I have the cash: record it]. The receipt comes after that.
 - **Test mode:** a "Test mode" badge shows on the QR.
 
 ### M09 Promise to pay
@@ -475,6 +476,7 @@ tags: [technical]
 
 - **Confirm:** asks for a bank reference. A second confirm returns `409`.
 - **Reject:** asks for a reason; nudges resume and the payment escalates to L1 ([[R10 Payment Confirmation|R10]]-BR5).
+- **Paid too much:** a second list, "Paid too much: refund in the lender's books", with the amount paid and the excess ([[R21 Shared Case Record|R21]]-BR5). W04 shows the same excess as a banner.
 - **Who sees what:** follows R10-BR6. L1 and EXEC see the table without the action buttons.
 
 ### W09 Visit review (R)

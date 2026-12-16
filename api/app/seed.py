@@ -16,6 +16,7 @@ from .core.security import hasher
 from .domain import (
     agencies_service,
     allocation_service,
+    cash_service,
     classification,
     demo_service,
     disputes_service,
@@ -163,8 +164,8 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
               team: dict | None = None, files_dir: str | Path | None = None) -> dict:
     """Fill the lender `a` (from seed_lender) with the demo data, through the import path (R01-BR9, R23-AC4).
 
-    Done here: Spec §5 steps 2, 3 and 5 for SC-01 – SC-08, SC-10 – SC-15, and SC-17. SC-21 is the empty second lender.
-    Not yet: the 90-day history (step 4) and SC-09, SC-16, SC-18 – SC-20, which need commands that later tickets build.
+    Done here: Spec §5 steps 2, 3 and 5 for SC-01 – SC-08, SC-10 – SC-17. SC-21 is the empty second lender.
+    Not yet: the 90-day history (step 4) and SC-09, SC-18 – SC-20, which need commands that later tickets build.
     `team` holds the local phone and email of the scripted borrowers (never committed)."""
     lender_id = a["lender"]
     _refuse_real_data(conn, lender_id)
@@ -238,6 +239,7 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
         # SC-11 & SC-12: MFI cases on Bravo demonstrating R15-BR6 / CR-14 (2 missed -> open vs 1 missed -> blocked).
         sc("SYN-DEMO-0011", "SC-11", "Bravo", dpd=95, bounces=2, missed=3, phone="+919800010011", lang="mr", portfolio="MFI"),
         sc("SYN-DEMO-0012", "SC-12", "Bravo", dpd=95, bounces=2, missed=3, phone="+919800010012", lang="mr", portfolio="MFI"),
+        sc("SYN-DEMO-0016", "SC-16", "Alpha", dpd=95, bounces=2, missed=3, phone="+919800010016", lang="en"),
         # SC-17: case carrying three flagged visits (FAR, MOCK_LOCATION, CLOCK_MISMATCH) for W09 review (R06-BR9).
         sc("SYN-DEMO-0017", "SC-17", "Alpha", dpd=95, bounces=2, missed=3, phone="+919800010017", lang="en"),
         *(sc(f"SYN-DEMO-0013-{k}", "SC-13", "Bravo", dpd=20, bounces=0, missed=1, phone="+919800010013", lang="en", email="sc13@example.test")
@@ -247,7 +249,7 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
     ]
     _import(conn, imp, "seed-scripted.csv", script, as_of)
 
-    # Allocate SC-05, SC-07, SC-10 and SC-17 ten days back, so their `visitable_from` has already passed (CR-03). 11:00 India time
+    # Allocate SC-05, SC-07, SC-10, SC-16 and SC-17 ten days back, so their `visitable_from` has already passed (CR-03). 11:00 India time
     # is inside the contact window (CR-07). The clock is cleared at the end.
     ag01 = principal_of(conn, conn.execute("SELECT * FROM app_user WHERE id = %s", (out["agents"]["AG-01"],)).fetchone())
     l2_alpha = _who(conn, a, "l2.alpha")
@@ -281,6 +283,7 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
             ("SYN-DEMO-0008", "AG-09", "Delta"),
             ("SYN-DEMO-0011", "AG-04", "Bravo"),
             ("SYN-DEMO-0012", "AG-04", "Bravo"),
+            ("SYN-DEMO-0016", "AG-01", "Alpha"),
             ("SYN-DEMO-0017", "AG-01", "Alpha"),
         ):
             case = _case_of(conn, lender_id, account)
@@ -347,9 +350,21 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
                 },
             }
             sync_service._apply_visit_checkin(conn, ag01, sc17_fresh, row)
+
+        # SC-16: cash of ₹4,000 from the newest day whose deposit time is over. That is yesterday, if the seed runs after
+        # 12:00 on a working day (R10-BR5).
+        taken = datetime.combine(as_of - timedelta(days=1), time(11, 0), tzinfo=IST)
+        while cash_service.deposit_due(taken) >= datetime.now(IST):
+            taken -= timedelta(days=1)
+        demo_service.set_simulated_time(conn, imp, taken)
+        sc16_cash = uuid.uuid4()
+        # The phone uses the real clock. The server moves it to the simulated time.
+        cash_service.record(conn, ag01, case=_case_of(conn, lender_id, "SYN-DEMO-0016"), payment_id=sc16_cash,
+                            amount=400_000, captured_at=datetime.now(IST), gps_time=None)
     finally:
         demo_service.set_simulated_time(conn, imp, None)
 
+    cash_service.escalate_deposit(conn, lender_id, sc16_cash)  # the hourly job does this too
     # SC-07 and SC-08: an open promise, due on the day after the seed. Demo step 6 moves the clock and breaks them (R11-AC2).
     tomorrow = classification.effective_today(conn, lender_id) + timedelta(days=1)
     for account in ("SYN-DEMO-0005", "SYN-DEMO-0006"):

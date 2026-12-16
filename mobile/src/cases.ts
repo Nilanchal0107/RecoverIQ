@@ -1,3 +1,4 @@
+import { cashTakenToday, STATUTORY_CASH_LIMIT } from "./cash";
 import { openDb } from "./db";
 import { istDateIso, istHhMm, ScoreReasonItem } from "./format";
 import {
@@ -160,6 +161,7 @@ export type TimelineEntry = {
 export type CaseDetailData = {
   item: WorklistItem;
   loan: {
+    last4: string;
     emiAmount: number;
     overduePrincipal: number;
     overdueInterest: number;
@@ -181,6 +183,8 @@ export type CaseDetailData = {
   portfolio: RawPortfolio | null;
   contactWindow: { start: string; end: string };
   farVisitKm: number;
+  cashLimit: number; // paise (CR-19)
+  cashToday: number; // paise: the cash of this borrower today that the phone knows
   recentVisitAt: string | null;
   mfiMeetings: RawMfiMeeting[];
   warnings: PhoneWarningItem[];
@@ -436,10 +440,14 @@ export async function readCaseDetail(caseId: string): Promise<CaseDetailData | n
   const c = JSON.parse(caseRow.data) as RawCase;
   const readOnly = caseRow.read_only === 1;
 
-  const [clockAndDemo, brokenRow, farKmRow, caseRecords, borrowerRow, globalRows, unsentRows, agentProfile] = await Promise.all([
+  const [clockAndDemo, brokenRow, farKmRow, cashLimitRow, paymentRows, caseRecords, borrowerRow, globalRows, unsentRows, agentProfile] = await Promise.all([
     readAppClockAndDemo(),
     db.getFirstAsync<{ v: string }>("SELECT v FROM meta WHERE k = 'broken_since_sync'"),
     db.getFirstAsync<{ v: string }>("SELECT v FROM meta WHERE k = 'far_visit_km'"),
+    db.getFirstAsync<{ v: string }>("SELECT v FROM meta WHERE k = 'cash_limit'"),
+    db.getAllAsync<{ data: string; case_data: string }>(
+      "SELECT p.data, c.data AS case_data FROM records p JOIN records c ON c.tbl = 'cases' AND c.id = p.case_id WHERE p.tbl = 'payments'",
+    ),
     db.getAllAsync<{ tbl: string; data: string }>("SELECT tbl, data FROM records WHERE case_id = ? AND tbl <> 'cases'", caseId),
     db.getFirstAsync<{ data: string }>("SELECT data FROM records WHERE tbl = 'borrowers' AND id = ?", c.borrower_id),
     db.getAllAsync<{ tbl: string; data: string }>("SELECT tbl, data FROM records WHERE tbl IN ('portfolios', 'portfolio_rules', 'mfi_meetings')"),
@@ -450,6 +458,10 @@ export async function readCaseDetail(caseId: string): Promise<CaseDetailData | n
     readAgentProfile(),
   ]);
   const parsedFarKm = farKmRow ? Number(farKmRow.v) : 5;
+  // The limit is for one borrower, so cash on the other loans of the borrower counts too (CR-19).
+  const borrowerPayments = paymentRows
+    .filter((r) => (JSON.parse(r.case_data) as RawCase).borrower_id === c.borrower_id)
+    .map((r) => JSON.parse(r.data) as RawPayment);
   const farVisitKm = Number.isFinite(parsedFarKm) && parsedFarKm > 0 ? parsedFarKm : 5;
 
   const brokenIds = new Set<string>(brokenRow ? (JSON.parse(brokenRow.v) as string[]) : []);
@@ -565,6 +577,7 @@ export async function readCaseDetail(caseId: string): Promise<CaseDetailData | n
   return {
     item,
     loan: {
+      last4: loan?.loan_account_no.slice(-4) ?? "",
       emiAmount: loan?.emi_amount ?? 0,
       overduePrincipal: loan?.overdue_principal ?? c.overdue_amount,
       overdueInterest: loan?.overdue_interest ?? 0,
@@ -586,6 +599,8 @@ export async function readCaseDetail(caseId: string): Promise<CaseDetailData | n
     portfolio,
     contactWindow,
     farVisitKm,
+    cashLimit: cashLimitRow ? Number(cashLimitRow.v) : STATUTORY_CASH_LIMIT,
+    cashToday: cashTakenToday(borrowerPayments, clockAndDemo.effectiveNowMs),
     recentVisitAt,
     mfiMeetings,
     warnings,

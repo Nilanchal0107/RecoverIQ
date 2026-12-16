@@ -4,7 +4,7 @@ id: R04
 priority: must
 status: locked
 owner: AI
-updated: 2026-12-07
+updated: 2026-12-16
 tags: [requirement]
 ---
 
@@ -49,7 +49,7 @@ _Number each rule `R04-BR1`, `R04-BR2`, … One rule per line, with exact values
 10. **R04-BR10 Infeasible.** If no agent passes the filters, the case stays unassigned in a "Needs attention" list, with the filter that emptied the pool (`422` for a manual reassign).
 11. **R04-BR11 Reassignment triggers.** (a) The L2 or L1 manager moves cases, giving a reason (required). (b) An agent is deactivated, or their certificate or grace period ends ([[Compliance Rules Register#CR-04 Certified agents only|CR-04]]): their cases return to unassigned and are re-allocated. (c) Capacity is lowered below current load: the newest cases are proposed for re-allocation. (d) No field activity on an allocated case for 7 days: the case is **suggested** to the L2 manager, not moved automatically.
 12. **R04-BR12 New owner.** A reassignment to a different agent sends a fresh notice and resets `visitable_from` (R04-BR9), because the borrower must know who will contact them ([[Compliance Rules Register#CR-20 Digital-lending pre-contact agent disclosure and data minimisation|CR-20]]).
-13. **R04-BR13 Losing agent.** The case leaves their worklist on the next sync. If they acted on it offline, the push returns `REJECTED_REASSIGNED`, the local copy turns read-only with the banner "Reassigned by your manager on <date>", and notes or visits captured before the reassignment are kept and shown to the new owner ([[04 API & Data Brief#Entities (key fields)|04 API & Data Brief]] edge cases). The losing agent is not told who the new owner is.
+13. **R04-BR13 Losing agent.** The case leaves their worklist on the next sync. If they acted on it offline, the push returns `REJECTED_REASSIGNED`, the local copy turns read-only with the banner "Reassigned by your manager on <date>", and notes, visits or cash captured before the reassignment are kept. The new owner sees the notes and visits. The cash is stored as `PROVISIONAL` and stays credited to the agent who took it, because the borrower already has a receipt (decided 2026-12-16) ([[04 API & Data Brief#Entities (key fields)|04 API & Data Brief]] edge cases). The losing agent is not told who the new owner is.
 14. **R04-BR14 Concurrent edits.** Every allocation change checks the case `version`; a stale write gets `409` ([[R21 Shared Case Record|R21]]-BR8).
 
 ## 4. States and transitions

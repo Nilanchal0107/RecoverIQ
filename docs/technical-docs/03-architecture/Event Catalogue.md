@@ -134,9 +134,9 @@ The **Req** column gives the requirement IDs. Consumers marked **SSE** push to o
 | Event | Emitted when | Payload | Producer | Consumers | Req |
 |---|---|---|---|---|---|
 | `payment_link.created` / `.expired` / `.cancelled` | Link lifecycle | `reference_id`, amount | Payments | Timeline; poller list | R9-BR2 |
-| `payment.provisional_recorded` | Cash applied from sync | amount | Sync | Nudge orchestrator (pause); W08 list; deposit-deadline timer | R9-BR5, R8-BR6 |
+| `payment.provisional_recorded` | Cash applied from sync | amount, deposit due time | Sync | Nudge orchestrator (pause); W08 list; deposit-deadline timer | R9-BR5, R8-BR6 |
 | `payment.confirmed` | Webhook, poller (`POLL`) or L2 deposit confirm. Ledger, status, promise, nudge stop and audit are **same-transaction** | amount, source, partial / full | Payments | Receipt sender (FINAL receipt; `PAYMENT_RECEIVED`); Scoring; SSE (`PAID` within 5 s end to end); leaderboard and dashboards | R10-BR1, R21-BR7 |
-| `payment.rejected` | L2 rejects a cash deposit | reason | W08 | Nudge orchestrator (resume); escalation to L1 | R10-BR5 |
+| `payment.rejected` | L2 rejects a cash deposit | amount (the reason is free text, so it stays on the payment and the audit event) | W08 | Nudge orchestrator (resume); escalation to L1 | R10-BR5 |
 | `deposit.overdue` | Cash not confirmed by 12:00 next working day | | Deposit-deadline job | Escalation to L2 | R10-BR5 |
 | `webhook.unmatched` | Event for a link not yet committed | gateway IDs | Payments | Poller (matches it later) | R10-BR2 |
 

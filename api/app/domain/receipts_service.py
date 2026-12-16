@@ -1,4 +1,4 @@
-"""Receipts: issue the FINAL receipt and show it as a public page (O68, B03; R09-BR4, BR5, CR-05)."""
+"""Receipts: issue a PROVISIONAL or FINAL receipt and show it as a public page (O68, B03; R09-BR4, BR5, CR-05)."""
 
 import html
 import secrets
@@ -36,6 +36,7 @@ _WORDS = {
         "penal": "Penal charges",
         "paid_since": "Paid since the lender's last statement",
         "total": "Total overdue",
+        "follows": "Final receipt follows when the lender confirms the deposit.",  # R09-BR5
         "owed_to": "This money is owed to {lender}.",
         "help": "Questions or a complaint? Grievance Officer",
         "synthetic": "SYNTHETIC DEMO DATA",
@@ -43,9 +44,15 @@ _WORDS = {
 }
 
 
-def issue_final(conn, *, payment: dict, case_before: dict, method: str | None, label: str) -> dict:
-    """Issue the FINAL receipt of a confirmed payment and send its message, in the caller's transaction.
+def provisional_number(payment_id: UUID) -> str:
+    """The phone makes the same number offline (R09-BR4; `provisionalNumber` in mobile/src/cash.ts)."""
+    return f"PROV-{payment_id.hex[:12].upper()}"
 
+
+def issue(conn, *, payment: dict, case_before: dict, kind: str, method: str | None, label: str) -> dict:
+    """Issue a receipt and send its message, in the caller's transaction (R09-BR5).
+
+    Cash gets a PROVISIONAL receipt at once and a FINAL one after the deposit. An online payment gets only the FINAL one.
     `case_before` is the case as it was before the payment: the receipt shows those dues (R09-BR4)."""
     lender_id = payment["lender_id"]
     facts = conn.execute(
@@ -65,19 +72,24 @@ def issue_final(conn, *, payment: dict, case_before: dict, method: str | None, l
         """,
         (payment["credited_agent_id"], payment["case_id"], lender_id),
     ).fetchone()
-    confirmed_at = payment["confirmed_at"].astimezone(IST)
-    number = f"{facts['portfolio_code']}-{confirmed_at:%Y%m}-{_next_number(conn, lender_id):06d}"
+    # For cash, the borrower paid when the agent took the money, not when the bank got it.
+    paid_at = (payment["collected_at"] or payment["confirmed_at"]).astimezone(IST)
+    if kind == "FINAL":
+        issued = payment["confirmed_at"].astimezone(IST)
+        number = f"{facts['portfolio_code']}-{issued:%Y%m}-{_next_number(conn, lender_id):06d}"
+    else:
+        number = provisional_number(payment["id"])
     split = facts["overdue_principal"] + facts["overdue_interest"] + facts["penal_charges"]
     content = {
         "number": number,
-        "kind": "FINAL",
+        "kind": kind,
         "lender_name": facts["lender_name"],
         "borrower_name": facts["borrower_name"],
         "loan_last4": facts["loan_account_last4"],
         "amount": payment["amount"],
         "mode": "CASH" if payment["source"] == "CASH" else "ONLINE",
         "method": method,
-        "paid_at": confirmed_at.isoformat(),
+        "paid_at": paid_at.isoformat(),
         "agent_name": facts["agent_name"],
         "agent_id_card": facts["id_card_no"],
         "gateway_payment_id": payment["gateway_payment_id"],
@@ -96,15 +108,15 @@ def issue_final(conn, *, payment: dict, case_before: dict, method: str | None, l
     language = facts["preferred_language"] if facts["preferred_language"] in _WORDS else "en"
     receipt = conn.execute(
         """INSERT INTO receipt (lender_id, payment_id, number, kind, language, content, public_token)
-           VALUES (%s, %s, %s, 'FINAL', %s, %s, %s) RETURNING *""",
-        (lender_id, payment["id"], number, language, Jsonb(content), secrets.token_urlsafe(32)),
+           VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING *""",
+        (lender_id, payment["id"], number, kind, language, Jsonb(content), secrets.token_urlsafe(32)),
     ).fetchone()
     audit.record(
         conn, lender_id=lender_id, actor_id=outbox.SYSTEM_ACTOR_ID, actor_role="SYSTEM", action="RECEIPT_ISSUED",
         entity="receipt", entity_id=receipt["id"], org_unit_id=case_before["branch_id"],
-        payload={"case_id": payment["case_id"], "payment_id": payment["id"], "number": number, "kind": "FINAL"},
+        payload={"case_id": payment["case_id"], "payment_id": payment["id"], "number": number, "kind": kind},
     )
-    return _send(conn, receipt, payment, confirmed_at)
+    return _send(conn, receipt, payment, paid_at)
 
 
 def _next_number(conn, lender_id: UUID) -> int:
@@ -120,16 +132,17 @@ def url(public_token: str) -> str:
     return f"{config.PUBLIC_BASE_URL}/api/receipts/{public_token}"
 
 
-def _send(conn, receipt: dict, payment: dict, confirmed_at: datetime) -> dict:
-    """Send PAYMENT_RECEIVED on the first channel that the borrower accepts (R08-BR5, BR6)."""
+def _send(conn, receipt: dict, payment: dict, paid_at: datetime) -> dict:
+    """Send the receipt message on the first channel that the borrower accepts (R08-BR5, BR6)."""
     system = Principal(
         user_id=outbox.SYSTEM_ACTOR_ID, lender_id=receipt["lender_id"], role="SYSTEM", org_unit_id=None, rank=None
     )
     attempt, blocks = messages_service.record_message(
-        conn, system, case_id=payment["case_id"], template_key="PAYMENT_RECEIVED", channel=None,
+        conn, system, case_id=payment["case_id"], channel=None,
+        template_key="PAYMENT_RECEIVED" if receipt["kind"] == "FINAL" else "CASH_RECEIVED",
         extra={
             "amount": format_inr(payment["amount"]),
-            "date": f"{confirmed_at:%d %b %Y}",
+            "date": f"{paid_at:%d %b %Y}",
             "receipt_link": url(receipt["public_token"]),
         },
     )
@@ -170,9 +183,10 @@ def page(conn, public_token: str) -> str:
         w["title"], receipt["language"],
         f"""<p class="lender">{e(c['lender_name'])}</p>
 <h1>{e(w['title'])}</h1>
-<p class="badge">{e(w[c['kind']])}</p>
+<p class="badge{'' if c['kind'] == 'FINAL' else ' wait'}">{e(w[c['kind']])}</p>
 <p class="amount">₹{format_inr(c['amount'])}</p>
 {table(rows)}
+{'' if c['kind'] == 'FINAL' else f"<p>{e(w['follows'])}</p>"}
 <h2>{e(w['dues'])}</h2>
 {table(due_rows)}
 <p>{e(w['owed_to'].format(lender=c['lender_name']))}</p>
@@ -197,6 +211,7 @@ main{{max-width:440px;margin:0 auto;background:#fff;border:1px solid #d5dbe1;bor
 h1{{font-size:20px;margin:0}} h2{{font-size:16px;margin:20px 0 4px}} .lender{{margin:0;color:#4a5866}}
 .amount{{font-size:32px;font-weight:700;margin:8px 0}}
 .badge{{display:inline-block;margin:8px 0 0;padding:2px 10px;border-radius:999px;background:#e3f4e8;color:#14532d;font-weight:600}}
+.badge.wait{{background:#fff4d6;color:#5c4300}}
 dl{{margin:0}} dl div{{display:flex;justify-content:space-between;gap:16px;padding:6px 0;border-bottom:1px solid #e6eaee}}
 dt{{color:#4a5866}} dd{{margin:0;text-align:right;overflow-wrap:anywhere}}
 .label{{margin:20px 0 0;padding:8px;background:#fff4d6;color:#5c4300;font-weight:600;text-align:center;border-radius:8px}}

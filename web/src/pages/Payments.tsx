@@ -1,20 +1,33 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useOutletContext } from 'react-router-dom'
 import { AlertTriangle, Banknote, Hourglass, Link2 } from 'lucide-react'
-import { getPendingPayments, type PendingPayments, type PendingTotals } from '../api'
+import {
+  confirmDeposit,
+  getPendingPayments,
+  rejectDeposit,
+  type Me,
+  type PendingPayments,
+  type PendingTotals,
+} from '../api'
+import { FormModal } from '../components/cases/FollowUpModals'
 import { formatErrorMessage, formatInrFromPaise, formatIstDateTime } from '../lib/format'
 
 // W08 Pending payments (R10-BR6). The server gives each role its own view, and the Executive gets totals only.
-// The [Confirm] and [Reject] buttons for cash come with TK-19.
+// The L2 manager confirms or rejects the deposit of cash here (R10-BR5).
 export default function Payments() {
+  const me = useOutletContext<Me | undefined>()
   const [data, setData] = useState<PendingPayments | PendingTotals>()
   const [error, setError] = useState('')
 
-  useEffect(() => {
+  const load = useCallback(() => {
     getPendingPayments()
-      .then(setData)
+      .then((next) => {
+        setData(next)
+        setError('')
+      })
       .catch((err) => setError(formatErrorMessage(err)))
   }, [])
+  useEffect(load, [load])
 
   return (
     <div className="page">
@@ -30,13 +43,13 @@ export default function Payments() {
         </div>
       )}
       {!data && !error && <div className="card card-body muted">Loading…</div>}
-      {data && ('totals' in data ? <Totals totals={data.totals} /> : <Lists data={data} />)}
+      {data && ('totals' in data ? <Totals totals={data.totals} /> : <Lists data={data} canDecide={!!me?.permissions.includes('O32')} onChange={load} />)}
     </div>
   )
 }
 
 function Totals({ totals }: PendingTotals) {
-  const { links_unpaid: links, cash_awaiting_deposit: cash, unmatched_webhook_events: unmatched } = totals
+  const { links_unpaid: links, cash_awaiting_deposit: cash, unmatched_webhook_events: unmatched, paid_too_much: excess } = totals
   return (
     <div className="card card-body">
       <dl className="kv">
@@ -50,13 +63,20 @@ function Totals({ totals }: PendingTotals) {
         </dd>
         <dt>Gateway events without a link</dt>
         <dd className="num">{unmatched.count}</dd>
+        <dt>Paid too much, for a refund</dt>
+        <dd className="num">
+          {excess.count} · {formatInrFromPaise(excess.amount)}
+        </dd>
       </dl>
     </div>
   )
 }
 
-function Lists({ data }: { data: PendingPayments }) {
-  const { links_unpaid: links, cash_awaiting_deposit: cash, unmatched_webhook_events: unmatched } = data
+type Cash = PendingPayments['cash_awaiting_deposit'][number]
+
+function Lists({ data, canDecide, onChange }: { data: PendingPayments; canDecide: boolean; onChange: () => void }) {
+  const { links_unpaid: links, cash_awaiting_deposit: cash, unmatched_webhook_events: unmatched, paid_too_much: excess } = data
+  const [decision, setDecision] = useState<{ kind: 'confirm' | 'reject'; cash: Cash }>()
   return (
     <>
       <div className="card">
@@ -70,6 +90,7 @@ function Lists({ data }: { data: PendingPayments }) {
                 <th>Agent</th>
                 <th>Since</th>
                 <th>State</th>
+                {canDecide && <th>Deposit</th>}
               </tr>
             </thead>
             <tbody>
@@ -96,7 +117,20 @@ function Lists({ data }: { data: PendingPayments }) {
                     ) : (
                       'Awaiting deposit'
                     )}
+                    {x.deposit_due_at && <div className="cell-sub">Due {formatIstDateTime(x.deposit_due_at)}</div>}
                   </td>
+                  {canDecide && (
+                    <td>
+                      <div className="btn-row">
+                        <button className="btn primary" onClick={() => setDecision({ kind: 'confirm', cash: x })}>
+                          Confirm
+                        </button>
+                        <button className="btn" onClick={() => setDecision({ kind: 'reject', cash: x })}>
+                          Reject
+                        </button>
+                      </div>
+                    </td>
+                  )}
                 </tr>
               ))}
               {links.map((x) => (
@@ -117,6 +151,7 @@ function Lists({ data }: { data: PendingPayments }) {
                     <Hourglass size={12} /> Awaiting gateway
                     <div className="cell-sub">Valid until {formatIstDateTime(x.expire_by)}</div>
                   </td>
+                  {canDecide && <td />}
                 </tr>
               ))}
             </tbody>
@@ -124,6 +159,47 @@ function Lists({ data }: { data: PendingPayments }) {
         </div>
         {!links.length && !cash.length && <p className="card-body muted">No pending payments.</p>}
       </div>
+
+      {decision && (
+        <DepositModal {...decision} key={decision.cash.id} onDone={onChange} onClose={() => setDecision(undefined)} />
+      )}
+
+      {excess.length > 0 && (
+        <div className="card" style={{ marginTop: 16 }}>
+          <div className="card-head">
+            <h3>Paid too much: refund in the lender&apos;s books</h3>
+            <span className="sub">The borrower paid more than the overdue amount. RecoverIQ does not make refunds.</span>
+          </div>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Case</th>
+                  <th>Paid</th>
+                  <th>Too much</th>
+                  <th>Mode</th>
+                  <th>Confirmed</th>
+                </tr>
+              </thead>
+              <tbody>
+                {excess.map((x) => (
+                  <tr key={x.id}>
+                    <td>
+                      <Link to={`/cases/${x.case_id}`}>{x.borrower_name}</Link>
+                    </td>
+                    <td className="num">{formatInrFromPaise(x.amount)}</td>
+                    <td className="num">
+                      <b>{formatInrFromPaise(x.excess_amount)}</b>
+                    </td>
+                    <td>{x.source === 'CASH' ? 'Cash' : 'Online'}</td>
+                    <td>{formatIstDateTime(x.since)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {unmatched.length > 0 && (
         <div className="card" style={{ marginTop: 16 }}>
@@ -160,5 +236,44 @@ function Lists({ data }: { data: PendingPayments }) {
         </div>
       )}
     </>
+  )
+}
+
+/** O32 or O67. The server refuses a second decision, so the text says that it is final. */
+function DepositModal({
+  kind,
+  cash,
+  onDone,
+  onClose,
+}: {
+  kind: 'confirm' | 'reject'
+  cash: Cash
+  onDone: () => void
+  onClose: () => void
+}) {
+  const [text, setText] = useState('')
+  const confirm = kind === 'confirm'
+  return (
+    <FormModal
+      title={confirm ? 'Confirm the deposit' : 'Reject the deposit'}
+      action={confirm ? 'Confirm deposit' : 'Reject deposit'}
+      disabled={!text.trim()}
+      onSubmit={() => (confirm ? confirmDeposit(cash.id, text) : rejectDeposit(cash.id, text))}
+      onDone={onDone}
+      onClose={onClose}
+    >
+      <p>
+        {cash.borrower_name} · <b className="num">{formatInrFromPaise(cash.amount)}</b> · {cash.agent_name ?? 'No agent'}
+      </p>
+      <p className="muted">
+        {confirm
+          ? 'Confirm only if the bank received this full amount. The borrower then gets the FINAL receipt. You cannot change this.'
+          : 'Reject if the bank received a different amount. The reminders start again, and the regional manager gets an escalation. You cannot change this.'}
+      </p>
+      <label>
+        {confirm ? 'Bank reference' : 'Reason'}
+        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={confirm ? 100 : 500} required autoFocus />
+      </label>
+    </FormModal>
   )
 }

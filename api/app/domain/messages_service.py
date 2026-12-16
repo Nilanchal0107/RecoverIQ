@@ -36,9 +36,16 @@ _PAYMENT_RECEIVED_EN = (
     "Your receipt: {receipt_link}. "
     "Questions or a complaint? Grievance Officer, {gro_name}, {gro_phone}. — {lender}"
 )
+# The message for a PROVISIONAL cash receipt, SMS and email only (R09-BR5, CR-05; wording decided 2026-12-16).
+_CASH_RECEIVED_EN = (
+    "Dear {first_name}, our agent collected ₹{amount} in cash for your loan ending {last4} on {date}. "
+    "Provisional receipt: {receipt_link}. Final receipt follows when the lender confirms the deposit. "
+    "Questions or a complaint? Grievance Officer, {gro_name}, {gro_phone}. — {lender}"
+)
 _TEMPLATES = [("REMINDER", c, _REMINDER_EN) for c in CHANNELS] + [
     (key, c, body)
-    for key, body in (("AGENT_ASSIGNED", _AGENT_ASSIGNED_EN), ("PAYMENT_RECEIVED", _PAYMENT_RECEIVED_EN))
+    for key, body in (("AGENT_ASSIGNED", _AGENT_ASSIGNED_EN), ("PAYMENT_RECEIVED", _PAYMENT_RECEIVED_EN),
+                      ("CASH_RECEIVED", _CASH_RECEIVED_EN))
     for c in ("SMS", "EMAIL")
 ]
 # These messages need facts that only their own service has, so a manager cannot send them by hand.
