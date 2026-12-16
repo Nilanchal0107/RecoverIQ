@@ -49,6 +49,10 @@ function renderTimelineContent(entry: TimelineEntry, lang: Language): { title: s
         : entry.raw.status === "SIMULATED" ? translate(lang, "tlSimulated")
         : entry.raw.status === "DELIVERED" ? translate(lang, "tlDelivered")
         : entry.raw.status === "FAILED" ? translate(lang, "tlFailed")
+        : entry.raw.status === "SCHEDULED" || entry.raw.status === "DEFERRED" ? translate(lang, "tlWaiting")
+        : entry.raw.status === "CANCELLED" ? translate(lang, "tlCancelled")
+        : entry.raw.status === "UNKNOWN" ? translate(lang, "tlNoAnswer")
+        : entry.raw.status === "READ" ? translate(lang, "tlRead")
         : translate(lang, "tlSent");
       const durPart = typeof entry.raw.call_duration_s === "number" ? ` · ${entry.raw.call_duration_s}s` : "";
       const subParts: string[] = [];

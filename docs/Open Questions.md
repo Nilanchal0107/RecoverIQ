@@ -1,6 +1,6 @@
 ---
 type: register
-updated: 2026-12-16
+updated: 2026-12-17
 tags: [register, questions]
 ---
 
@@ -67,5 +67,6 @@ Facts the frozen research marked as unverified.
 | OQ-26 | Who follows up on the rest of a partly kept promise when the case has no agent? R11-BR5 says "no escalation" for a partly kept promise, and there is no agent to give the task to | [[R11 Promise-to-Pay and Escalation\|R11]]-BR5 · [[State Machines#Agent task (proposed entity, gap G9)]] | open | Raised in TK-20: the case stays in the queue with no task. A broken promise on such a case goes to L2 ([[Decision Log]] 2026-12-16). Owner to decide if a partly kept promise does the same |
 | OQ-27 | What does the borrower see when the L2 manager rejects the deposit? The PROVISIONAL receipt page still says that the final receipt follows | [[R09 Payment Collection and Receipt\|R9]]-BR5 · [[R10 Payment Confirmation\|R10]]-BR5 | open | Raised in TK-19: no rule covers it, so the page does not change and the borrower gets no message. Owner to decide |
 | OQ-28 | What happens to cash that an agent takes **after** the reassignment, while the phone is still offline? | [[R04 Allocation\|R4]]-BR13 · [[Offline Sync Spec]] | open | Raised in TK-19: the owner approved only cash taken before the reassignment. Later cash gets `REJECTED_REASSIGNED` and the server does not store it. It stays visible on M12. Owner to decide |
+| OQ-29 | What does the L2 manager do when the `AGENT_ASSIGNED` notice fails on every channel? A letter is only for a borrower with no phone and no email | [[R04 Allocation\|R4]]-BR9 · [[R08 Digital Nudges\|R8]]-BR1 · [[Compliance Rules Register#CR-03 Pre-visit notice\|CR-03]] | open | Raised in TK-22: the agent cannot call or visit, because no notice went out. The timeline shows "failed", and a new assignment sends the notice again. Owner to decide if a letter is then allowed |
 
 New research questions take the next free `OQ-` number.

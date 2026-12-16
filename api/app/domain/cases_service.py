@@ -1,8 +1,8 @@
 """Case queries, queue ranking (O3), case detail with timeline (O4), unmask (O9), and close (O51)."""
 
 import base64
-from datetime import datetime
 import json
+from datetime import datetime
 from uuid import UUID
 
 from ..core import db
@@ -265,6 +265,14 @@ def prepare_case_event_stream(
     return p.lender_id, case_id, resume_seq, db.listener_dsn(conn)
 
 
+# The words for the status of a message (State Machines, Nudge).
+_MESSAGE_WORDS = {
+    "SCHEDULED": "waits to go", "DEFERRED": "waits for the contact window", "BLOCKED": "blocked",
+    "CANCELLED": "cancelled", "SIMULATED": "simulated, not sent", "UNKNOWN": "no answer from the channel",
+    "SENT": "sent", "DELIVERED": "delivered", "READ": "read", "FAILED": "failed",
+}
+
+
 def _build_timeline(conn, *, lender_id: UUID, case: dict, show_note_text: bool) -> list[dict]:
     """Assemble newest-first case timeline without exposing raw personal data (R05-BR4, R15-BR2)."""
     case_id = case["id"]
@@ -289,6 +297,8 @@ def _build_timeline(conn, *, lender_id: UUID, case: dict, show_note_text: bool) 
         (lender_id, case_id),
     ).fetchall()
 
+    message_status = {str(m["id"]): m["status"] for m in conn.execute(
+        "SELECT id, status FROM contact_attempt WHERE case_id = %s AND kind = 'NUDGE'", (case_id,))}
     for row in audit_rows:
         at = row["simulated_time"] or row["real_time"]
         actor = row["actor_name"] or row["actor_role"]
@@ -319,8 +329,10 @@ def _build_timeline(conn, *, lender_id: UUID, case: dict, show_note_text: bool) 
                 summary = "Bridged call: blocked"
                 kind = "CALL"
             else:
-                word = "blocked" if row["result"] == "BLOCKED" else "simulated, not sent"
-                summary = f"{payload.get('template_key')} by {payload.get('channel')}: {word}"
+                status = payload.get("status") or ("BLOCKED" if row["result"] == "BLOCKED" else "SIMULATED")
+                if status == "SCHEDULED":  # the decision was "send it": show what happened after that
+                    status = message_status.get(payload.get("contact_attempt_id"), status)
+                summary = f"{payload.get('template_key')} by {payload.get('channel')}: {_MESSAGE_WORDS[status]}"
                 kind = "NUDGE"
         else:
             state_word = "set" if payload.get("to") else "cleared"

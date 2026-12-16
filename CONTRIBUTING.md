@@ -36,6 +36,8 @@ The API encrypts borrower phone, email, address and loan account number before i
 
 Online payments use a mock gateway by default (`RAZORPAY_MODE=mock`). It needs no keys and moves no money. A payment link opens a page with the label "Simulated payment". Press the button on this page to pay. The API then runs the same webhook code that a real payment uses. To use Razorpay test mode, set `RAZORPAY_MODE=live` and the three `RAZORPAY_*` values in `.env`. `.env.example` gives the steps.
 
+Messages to borrowers are simulated by default (`SMS_MODE`, `EMAIL_MODE` and `WHATSAPP_MODE` are `mock`). Nothing leaves the server, and each message shows in the demo inbox (W18). To send a real message to a team phone, set the mode to `live`, add the keys, and put the phone on `DEMO_ALLOW_LIST_PHONES`. The API never sends to a number or an inbox that is not on the allow-list (R08-BR8). `.env.example` gives the steps.
+
 Run the web app against it with `VITE_API_BASE_URL=http://localhost:8000` (the default). Tests need a PostgreSQL + PostGIS server, never SQLite (Test Plan §1):
 
 ```

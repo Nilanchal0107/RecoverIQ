@@ -3,7 +3,7 @@ type: technical-doc
 doc: 11
 status: locked
 owner: AI
-updated: 2026-12-16
+updated: 2026-12-17
 tags: [technical]
 ---
 
@@ -96,7 +96,7 @@ The **Req** column gives the requirement IDs. Consumers marked **SSE** push to o
 | `contact.sent` / `contact.delivered` / `contact.read` | Channel reports | channel, message ID | Channel adapters | Case status (`OPEN → IN_PROGRESS` on first delivery); timeline (SSE) | R8, R21-BR2 |
 | `contact.failed` | Channel reports failure | channel, error | Channel adapters | Nudge orchestrator (fallback: a new attempt on the next allowed channel) | R8-BR1 |
 | `contact.unknown` | A send call timed out, so it may still have sent | channel | Channel adapters | Nudge orchestrator: **no fallback** until a status callback arrives or the next send-loop run, so one step never goes out on two channels ([[Integration Specs#Timeouts and retries]]) | R8-BR1 |
-| `contact.cancelled` | Stop condition met at send time | which stop | Nudge orchestrator | Timeline | R8-BR6 |
+| `contact.cancelled` | Stop condition met at send time | rule_ids[] | Nudge orchestrator | Timeline | R8-BR6 |
 | `contact.simulated` | Demo send to a number off the allow-list | | Nudge orchestrator | W18 demo inbox | R8-BR8 |
 | `optout.received` | `STOP` reply (SMS `sms:received`, WhatsApp `messages[]`) or email unsubscribe (our own signed link, or Brevo `unsubscribed`) | channel | Channel adapters; unsubscribe endpoint | Nudge orchestrator (nothing more on that channel; required notices go on the next channel not opted out); Track (all enabled channels opted out → `FIELD`) | R8-BR6, R3-BR3 |
 | `message.received` | Any other borrower reply by SMS or WhatsApp | channel, message ID | Channel adapters | Sentiment (`E41`, [[R19 Sentiment View\|R19]]-BR1); timeline | R19-BR1 |

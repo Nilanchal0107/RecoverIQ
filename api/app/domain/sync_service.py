@@ -710,7 +710,7 @@ _TABLES = {
                                   a.guard_result, a.rule_ids, a.call_duration_s, r.id AS recording_id,
                                   r.retain_until, a.sent_at, a.created_at, NULL::timestamptz AS deleted_at,
                                   a.case_id AS _case_id,
-                                  GREATEST(a.created_at, coalesce(r.updated_at, a.created_at)) AS _changed_at
+                                  GREATEST(a.updated_at, coalesce(r.updated_at, a.updated_at)) AS _changed_at
                            FROM contact_attempt a
                            LEFT JOIN recording r ON r.contact_attempt_id = a.id AND r.lender_id = a.lender_id""",
     "contact_outcomes": """SELECT id, case_id, contact_attempt_id, visit_id, who_reached, result, callback_at,

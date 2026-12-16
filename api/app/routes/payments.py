@@ -27,11 +27,11 @@ _PAGE_HEADERS = {
 }
 
 
-def _page(content: str) -> HTMLResponse:
+def page(content: str) -> HTMLResponse:
     return HTMLResponse(content, headers=_PAGE_HEADERS)
 
 
-async def _raw_body(request: Request) -> bytes:
+async def raw_body(request: Request) -> bytes:
     return await request.body()
 
 
@@ -50,7 +50,7 @@ def create_payment_link(
 
 @router.post("/webhooks/razorpay", operation_id="O33")  # R10-BR2, BR3
 def razorpay_webhook(
-    raw: bytes = Depends(_raw_body),
+    raw: bytes = Depends(raw_body),
     x_razorpay_signature: str | None = Header(default=None),
     x_razorpay_event_id: str | None = Header(default=None),
     conn=Depends(get_db),
@@ -101,7 +101,7 @@ def reject_deposit(
 
 @router.get("/receipts/{public_token}", operation_id="O68", response_class=HTMLResponse)  # B03 (R09-BR4)
 def receipt_page(public_token: str, conn=Depends(get_db)):
-    return _page(receipts_service.page(conn, public_token))
+    return page(receipts_service.page(conn, public_token))
 
 
 @router.get("/mock-pay/{gateway_link_id}", operation_id="O105", response_class=HTMLResponse)
@@ -112,7 +112,7 @@ def mock_pay_page(gateway_link_id: str, conn=Depends(get_db)):
         if link["status"] == "CREATED"
         else f"<p>This link is not active: {link['status'].lower()}.</p>"
     )
-    return _page(receipts_service.document(
+    return page(receipts_service.document(
         "Simulated payment", "en",
         f"""<p class="lender">{html.escape(lender)}</p><h1>Loan repayment</h1>
 <p class="amount">₹{format_inr(link['amount'])}</p>{action}
@@ -123,7 +123,7 @@ def mock_pay_page(gateway_link_id: str, conn=Depends(get_db)):
 @router.post("/mock-pay/{gateway_link_id}", operation_id="O106", response_class=HTMLResponse)
 def mock_pay(gateway_link_id: str, conn=Depends(get_db)):
     receipt = payments_service.mock_pay(conn, gateway_link_id)
-    return _page(receipts_service.document(
+    return page(receipts_service.document(
         "Simulated payment", "en",
         f"""<h1>Payment received ✓</h1>
 <p><a href="/api/receipts/{receipt['public_token']}">Open the receipt</a></p>

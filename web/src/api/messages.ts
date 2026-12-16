@@ -28,7 +28,8 @@ export type InboxMessage = {
   channel: Channel
   template_key: string
   language: string
-  created_at: string
+  status: 'SIMULATED' | 'FAILED'
+  at: string
   text: string
   borrower: { name: string | null; phone: string | null; email: string | null }
 }

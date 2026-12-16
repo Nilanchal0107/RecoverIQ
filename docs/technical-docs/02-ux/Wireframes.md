@@ -3,7 +3,7 @@ type: technical-doc
 doc: 3
 status: locked
 owner: AI
-updated: 2026-12-16
+updated: 2026-12-17
 tags: [technical]
 ---
 
@@ -566,7 +566,7 @@ The hold-out size and its counts are shown here, with no lift figure (R14-BR6).
 
 ### W18 Demo inbox (R)
 
-- **Elements:** a list of `SIMULATED` messages: time, borrower (masked), channel, template key and rendered text. The page is labelled "Demo inbox — not sent" ([[R08 Digital Nudges|R8]]-BR8).
+- **Elements:** a list of the messages that did not go out: time, borrower (masked), channel, status (`Simulated`, or `Failed` with its own colour and icon), template key and rendered text. The page is labelled "Demo inbox — not sent" ([[R08 Digital Nudges|R8]]-BR8).
 
 ### W19 Lender settings and exports (R)
 

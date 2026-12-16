@@ -333,8 +333,27 @@ def _notice(conn, p: Principal, *, case_id: UUID, agent: dict, channel: str, now
     )
     if blocks:
         raise _ItemFailed("RULE_BLOCKED", " ".join(m for _, m in blocks))
-    return {"notice_attempt_id": attempt["id"], "notice_sent_at": attempt["sent_at"],
-            "visitable_from": attempt["sent_at"] + NOTICE_DELAY}
+    # A live notice goes a moment later. `notice_sent` fills the two times then, so no visit can start before it.
+    sent_at = attempt["sent_at"]
+    return {"notice_attempt_id": attempt["id"], "notice_sent_at": sent_at,
+            "visitable_from": sent_at and sent_at + NOTICE_DELAY}
+
+
+def notice_sent(conn, attempt: dict) -> None:
+    """The notice went out: the 24 hours start now (R04-BR9, CR-03)."""
+    conn.execute(
+        "UPDATE allocation SET notice_channel = %s, notice_sent_at = %s, visitable_from = %s"
+        " WHERE notice_attempt_id = %s AND state = 'ACTIVE' AND notice_sent_at IS NULL",
+        (attempt["channel"], attempt["sent_at"], attempt["sent_at"] + NOTICE_DELAY, attempt["id"]),
+    )
+
+
+def notice_moved(conn, old_id: UUID, new_id: UUID) -> None:
+    """The notice failed and goes again on the next channel, so the 24 hours wait for the new message."""
+    conn.execute(
+        "UPDATE allocation SET notice_attempt_id = %s, notice_sent_at = NULL, visitable_from = NULL"
+        " WHERE notice_attempt_id = %s AND state = 'ACTIVE'", (new_id, old_id),
+    )
 
 
 def _activated(conn, p: Principal, *, allocation_id: UUID, case_id: UUID, agent_id: UUID, notice: dict,

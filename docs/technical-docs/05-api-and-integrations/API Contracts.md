@@ -3,7 +3,7 @@ type: technical-doc
 doc: 10
 status: locked
 owner: AI
-updated: 2026-12-16
+updated: 2026-12-17
 tags: [technical]
 ---
 
@@ -153,7 +153,7 @@ One body for every error status, `Content-Type: application/json`.
 
 | Op | Method and path | Roles | Request | Response | Errors | Screen | Req |
 |---|---|---|---|---|---|---|---|
-| `O6` | `POST /cases/{id}/nudges` | L2, L1 | `{ template_key, channel? }`; without `channel`, the lender's channel order picks one | `201 ContactAttempt` (`SENT`, or `SIMULATED` in the demo) | `422 RULE_BLOCKED` (the `BLOCKED` attempt is still stored; its ID is in `errors`); `503` only if every allowed channel failed | W04 | R8-BR1, BR3, BR8, R15-BR5 |
+| `O6` | `POST /cases/{id}/nudges` | L2, L1 | `{ template_key, channel? }`; without `channel`, the lender's channel order picks one | `201 ContactAttempt` (`SENT`; `UNKNOWN` if the provider did not answer in time; or `SIMULATED` in the demo). After a fallback, it is the attempt on the channel that took the message | `422 RULE_BLOCKED` (the `BLOCKED` attempt is still stored; its ID is in `errors`); `503` only if every allowed channel failed | W04 | R8-BR1, BR3, BR8, R15-BR5 |
 | `O29` | `POST /calls` | A (own) | `{ case_id }` | `201 { call_session_id, contact_attempt_id, masked_number, recording_notice: true }`. The number itself is never returned | `422 RULE_BLOCKED` (window, cap, `visitable_from`, `AGENT_CONDUCT` dispute); `503` | M05 | R5-BR5, R15-BR5, [[Integration - Telephony]] §6 |
 | `O55` | `POST /calls/{id}/end` | A (own) | — | `200 { call_duration_s, recording_id, retain_until }`. The mock stores its sample recording here (shape for the mock only; a production provider reports call end by its own callback, which would be a new webhook, §7 Q11) | `404` | M05 | [[Integration - Telephony]] §6 |
 | `O56` | `GET /recordings/{id}/audio` | A (own), L2, L1 | — | `200 audio/*`; each playback audited | `404` | W04, M03 | R16-BR1 |
@@ -180,7 +180,7 @@ Agents record visits, outcomes, promises, disputes, cash, notes, meetings and ca
 | `O105` | `GET /mock-pay/{gateway_link_id}` | (public) | — | `200 text/html` "Simulated payment" page of the mock gateway, with one [Pay] button. It stands in for B02 | `404` when `RAZORPAY_MODE` is not `mock`, or for an unknown link | — | R10-BR1 ([[Integration Specs#2.1 Payments: Razorpay test mode]]) |
 | `O107` | `POST /cases/{id}/cash-check` | A (own, online) | `{ amount }` | `200 { allowed: true }`. It records no money. The phone calls it before the agent takes the cash | `422 RULE_BLOCKED` (`CR-19`, in the audit chain as `BLOCKED`); `422 OUT_OF_RANGE`; `422 STATUS_LOCKED` on a `PAID` or `CLOSED` case. The answer does not show the cash of other agents | M08 | R9-BR3 |
 | `O106` | `POST /mock-pay/{gateway_link_id}` | (public) | — | `200 text/html`. The server makes a `payment_link.paid` payload, signs it, and sends it through the `O33` code | `404` as `O105`; `409 ALREADY_DONE` when the link is not active | — | R10-BR1, BR2 |
-| `O102` | `GET /unsubscribe/{token}` | (public) | — | `200 text/html` confirmation in the borrower's language; records an email opt-out (`optout.received`). The token is signed and names one borrower and channel | `404` on a bad or forged token | — | [[R08 Digital Nudges\|R8]]-BR6 (§7 Q9) |
+| `O102` | `GET /unsubscribe/{token}` | (public) | — | `200 text/html` confirmation in the borrower's language (English until `OQ-12` closes); records an email opt-out (`optout.received`). The token is signed and names one borrower and channel | `404` on a bad or forged token | — | [[R08 Digital Nudges\|R8]]-BR6 (§7 Q9) |
 
 No endpoint marks a case paid. A payment reaches `CONFIRMED` only through `O32`, the webhook (`O33`, §5) or the poller (a timed job, not an endpoint) ([[R10 Payment Confirmation|R10]]-BR1, [[State Machines#5. Forbidden transitions]]).
 
@@ -278,7 +278,7 @@ All configuration is versioned: a write inserts the next `version` and flips `ac
 | `O90` | `GET /imports/{id}` | L2, L1 | — | `200 ImportBatch { state, created_count, updated_count, unchanged_count, closed_count, rejected: [{ row, error }] }`; `rejected[].error` uses codes such as `DUPLICATE_KEY_IN_FILE`, never personal data | `404` | W15 | R1-BR5 – BR8 |
 | `O43` | `POST /demo/seed` | L1, demo mode | `{ seed }` | `202 ImportBatch` (`source = SEED`); writes through the import path | `403 DEMO_MODE_ONLY`, `409 REAL_DATA_PRESENT` | W15 | R23-AC4, R1-BR9 |
 | `O44` | `PUT /demo/simulated-time` | L1, demo mode | `{ simulated_now }`, or `{ simulated_now: null }` to clear | `200 { simulated_now, offset }`; every timed job and the banner use it; logged next to real time | `403 DEMO_MODE_ONLY` | W15 | R23-AC3, R15-BR2 |
-| `O91` | `GET /demo/inbox` | L2, L1 `(p)`, demo mode | `channel`, `case_id`; paged | `200` `SIMULATED` messages with rendered text | `403 DEMO_MODE_ONLY` | W18 | R8-BR8 (gap `G7`) |
+| `O91` | `GET /demo/inbox` | L2, L1 `(p)`, demo mode | `channel`, `case_id`; paged | `200` messages that did not go out, with `status` (`SIMULATED` or `FAILED`), `at` (the send time, or the time the row was made if it was not sent) and rendered text | `403 DEMO_MODE_ONLY` | W18 | R8-BR8 (gap `G7`) |
 
 ### 3.13 AI worker
 

@@ -3,7 +3,7 @@ type: technical-doc
 doc: 6
 status: locked
 owner: AI
-updated: 2026-12-16
+updated: 2026-12-17
 tags: [technical]
 ---
 
@@ -337,6 +337,7 @@ R17-BR6 ([[Decision Log]] 2026-12-09). One row for each web sign-in. A refresh (
 | `preferred_language` | text | ✓ | default `E1.default_language` | Templates, notes | | scope |
 | `whatsapp_opt_in_at` | timestamptz | | | WhatsApp needs it | | mgr |
 | `sms_opt_out_at`, `email_opt_out_at`, `whatsapp_opt_out_at` | timestamptz | | | Opt-outs stop that channel at once | | mgr |
+| `email_bounced_at` | timestamptz | | | A hard bounce stops email until the lender sends a new address | | mgr |
 | `sentiment_score`, `sentiment_band`, `sentiment_at` | numeric, enum, timestamptz | | −1…+1; `NEGATIVE`, `NEUTRAL`, `POSITIVE` | Person score, nightly | | scope |
 | `erased_at` | timestamptz | | | Personal fields erased by retention | | mgr |
 | `is_synthetic` | bool | ✓ | | | | scope |
@@ -472,13 +473,15 @@ R04-BR4, BR8 – BR13; [[Compliance Rules Register#CR-03 Pre-visit notice|CR-03]
 | `channel` | enum | ✓ | `SMS`, `EMAIL`, `WHATSAPP`, `BRIDGE` | | scope |
 | `template_key`, `language` | enum, text | NUDGE ✓ | | | scope |
 | `cadence_step` | enum | | `DAY_0`, `DAY_3`, `DAY_7`, `DAY_14`, `PTP_DUE`, `EVENT` | | mgr |
+| `cadence_since` | timestamptz | `DAY_*` ✓ | UNIQUE with `case_id`, `cadence_step`; a fallback is not counted | The start of the `DIGITAL` track that the step counts from | mgr |
+| `promise_id` | uuid → E12 | `PTP_DUE` step ✓ | UNIQUE; a fallback is not counted | The promise of the step | mgr |
 | `requested_by` | uuid → E4 | | null = system | Manual sends and calls | mgr |
 | `status` | enum | ✓ | nudge: [[State Machines#Nudge (E11, kind NUDGE)]]; call: `STARTED`, `COMPLETED`, `FAILED`, `BLOCKED` (**proposed**) | | scope |
 | `guard_result` | enum | ✓ | `ALLOW`, `BLOCK` | Compliance Guard decision | scope |
 | `rule_ids` | text[] | BLOCK ✓ | `CR-xx`, `Rxx-BRn` | Why | scope |
-| `send_after` | timestamptz | | | Deferred to the next window opening | mgr |
+| `send_after` | timestamptz | | | The send loop works on a waiting row from this time: the next window opening (`DEFERRED`), now (`SCHEDULED`), or one minute after the call (`UNKNOWN`) | mgr |
 | `sent_at`, `delivered_at`, `read_at` | timestamptz | | | | scope |
-| `fallback_of_id` | uuid → E11 | | | The failed attempt this replaces | mgr |
+| `fallback_of_id` | uuid → E11 | | UNIQUE | The failed attempt this replaces | mgr |
 | `provider_message_id` | text | | UNIQUE with `channel` | SMS message ID, WAMID, Brevo message-id | sys |
 | `template_id` | uuid → E28 | NUDGE, unless blocked for no template | | The template version used | mgr |
 | `rendered_text` | text | | empty when `BLOCK` | The text as recorded; W18 shows it | mgr |
@@ -688,6 +691,7 @@ R10-BR2, BR3. `lender_id` and `case_id` stay empty until we know the case. The `
 | `content` | jsonb | ✓ | every R09-BR4 field | Frozen when issued | scope |
 | `public_token` | text | ✓ | random, unguessable | Opens the receipt page B03 | sys |
 | `sent_via`, `sent_at` | text[], timestamptz | | | | scope |
+| `message_attempt_id` | uuid → E11 | | | The message of the receipt. It fills `sent_via` and `sent_at` when it goes out | mgr |
 
 R09-BR4, BR5, [[Compliance Rules Register#CR-05 Prompt receipt|CR-05]]. A small table, `receipt_counter`, holds the last sequence number of each lender.
 

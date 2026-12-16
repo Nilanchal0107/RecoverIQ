@@ -132,7 +132,9 @@ def test_r23_ac4_seed_writes_through_the_import_path_and_places_the_scripted_cas
     assert [(x["status"], x["amount"]) for x in links] == [("CREATED", sc06["overdue_amount"])]
     sc13 = case_row(conn, lender, "SYN-DEMO-0013-1")
     assert conn.execute("SELECT count(*) AS n FROM collection_case WHERE borrower_id = %s", (sc13["borrower_id"],)).fetchone()["n"] == 3
-    assert conn.execute("SELECT count(*) AS n FROM contact_attempt WHERE borrower_id = %s", (sc13["borrower_id"],)).fetchone()["n"] == 2
+    sent = conn.execute("SELECT (sent_at AT TIME ZONE 'Asia/Kolkata')::date AS day FROM contact_attempt WHERE borrower_id = %s",
+                        (sc13["borrower_id"],)).fetchall()
+    assert [s["day"] for s in sent] == [date.today()] * 2  # "2 messages already sent today" (Seed Data Spec, SC-13)
     assert conn.execute("SELECT simulated_offset FROM lender WHERE id = %s", (lender,)).fetchone()["simulated_offset"] is None
 
     # SC-07, SC-08, SC-15: the promises and the dispute of demo step 6 (R11).

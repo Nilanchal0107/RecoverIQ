@@ -10,7 +10,6 @@ from psycopg.types.json import Jsonb
 from ..core import config
 from ..core.errors import ApiError
 from . import audit, messages_service, outbox
-from .auth import Principal
 from .classification import IST
 from .scoring import format_inr
 
@@ -134,11 +133,8 @@ def url(public_token: str) -> str:
 
 def _send(conn, receipt: dict, payment: dict, paid_at: datetime) -> dict:
     """Send the receipt message on the first channel that the borrower accepts (R08-BR5, BR6)."""
-    system = Principal(
-        user_id=outbox.SYSTEM_ACTOR_ID, lender_id=receipt["lender_id"], role="SYSTEM", org_unit_id=None, rank=None
-    )
     attempt, blocks = messages_service.record_message(
-        conn, system, case_id=payment["case_id"], channel=None,
+        conn, messages_service.system(receipt["lender_id"]), case_id=payment["case_id"], channel=None,
         template_key="PAYMENT_RECEIVED" if receipt["kind"] == "FINAL" else "CASH_RECEIVED",
         extra={
             "amount": format_inr(payment["amount"]),
@@ -148,10 +144,23 @@ def _send(conn, receipt: dict, payment: dict, paid_at: datetime) -> dict:
     )
     if blocks:  # for example, the borrower opted out of every channel: the receipt stays open at its link
         return receipt
-    return conn.execute(
-        "UPDATE receipt SET sent_via = %s, sent_at = %s WHERE id = %s RETURNING *",
-        ([attempt["channel"]], attempt["sent_at"], receipt["id"]),
-    ).fetchone()
+    conn.execute("UPDATE receipt SET message_attempt_id = %s WHERE id = %s", (attempt["id"], receipt["id"]))
+    if attempt["sent_at"] is not None:  # a live message goes a moment later, and then it calls `message_sent`
+        message_sent(conn, attempt)
+    return conn.execute("SELECT * FROM receipt WHERE id = %s", (receipt["id"],)).fetchone()
+
+
+def message_sent(conn, attempt: dict) -> None:
+    conn.execute(
+        "UPDATE receipt SET sent_via = %s, sent_at = %s WHERE message_attempt_id = %s AND sent_at IS NULL",
+        ([attempt["channel"]], attempt["sent_at"], attempt["id"]),
+    )
+
+
+def message_moved(conn, old_id: UUID, new_id: UUID) -> None:
+    """The message failed and goes again on the next channel."""
+    conn.execute("UPDATE receipt SET message_attempt_id = %s, sent_via = NULL, sent_at = NULL"
+                 " WHERE message_attempt_id = %s", (new_id, old_id))
 
 
 def page(conn, public_token: str) -> str:

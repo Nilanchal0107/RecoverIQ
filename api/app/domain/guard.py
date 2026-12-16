@@ -3,8 +3,8 @@
 Every rule that fails is returned, so a block names all of them. `outbound_warnings` evaluates
 non-blocking R15-BR7 / CR-18 / CR-04 / CR-06 warnings so both phone and web show and log them.
 
-CR-11's team allow-list is not a check here: there is no live adapter yet, so every message is SIMULATED
-and nothing can reach a number off the list (Integration Specs §1; TK-22 adds the live adapters).
+CR-11's team allow-list is not a check here: `channels.is_live` and `channels.send` hold it. A message to an
+address that is not on the list is SIMULATED, so it never leaves the server (R08-BR8).
 """
 
 import calendar
@@ -40,14 +40,18 @@ def add_months(dt: datetime, months: int) -> datetime:
 
 
 def borrower_contact_counts(conn, *, lender_id, borrower_id, now) -> tuple[int, int]:
-    """Return (daily, weekly) outbound contacts for one borrower across all loans and channels (CR-06)."""
+    """Return (daily, weekly) outbound contacts for one borrower across all loans and channels (CR-06).
+
+    A message that waits for the answer of its provider counts too, because it can be on its way. Two loans of one
+    borrower can then not take the last place together."""
     today = now.astimezone(IST).date()
     row = conn.execute(
         """
-        SELECT count(*) FILTER (WHERE sent_at >= %(day)s) AS daily,
-               count(*) FILTER (WHERE sent_at > %(week)s) AS weekly
+        SELECT count(*) FILTER (WHERE coalesce(sent_at, send_after) >= %(day)s) AS daily,
+               count(*) FILTER (WHERE coalesce(sent_at, send_after) > %(week)s) AS weekly
         FROM contact_attempt
-        WHERE lender_id = %(lender)s AND borrower_id = %(borrower)s AND status = ANY(%(counted)s)
+        WHERE lender_id = %(lender)s AND borrower_id = %(borrower)s
+          AND (status = ANY(%(counted)s) OR (status = 'UNKNOWN' AND send_after IS NOT NULL))
         """,
         {
             "day": end_of_ist_day(today - timedelta(days=1)),  # 00:00 India time today
