@@ -18,6 +18,7 @@ export function SyncScreen({
   failedRows,
   demoMode,
   onSyncNow,
+  onDismissFailed,
 }: {
   lang: Language;
   online: boolean;
@@ -28,6 +29,7 @@ export function SyncScreen({
   failedRows: FailedRow[];
   demoMode: boolean;
   onSyncNow: () => void;
+  onDismissFailed?: (clientUuid: string) => void;
 }) {
   return (
     <View style={styles.root}>
@@ -76,6 +78,13 @@ export function SyncScreen({
               <View key={r.client_uuid} style={styles.failedRow}>
                 <Text style={styles.failedTitle}>{`${actionLabel(r.action_type, lang)} · ${r.case_id.slice(0, 8)}`}</Text>
                 {r.reason ? <Banner tone="bad" text={r.reason} /> : null}
+                {onDismissFailed ? (
+                  <ActionButton
+                    label={translate(lang, "dismissFailedAction")}
+                    variant="secondary"
+                    onPress={() => onDismissFailed(r.client_uuid)}
+                  />
+                ) : null}
               </View>
             ))}
           </View>

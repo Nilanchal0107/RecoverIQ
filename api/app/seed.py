@@ -159,8 +159,8 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
               team: dict | None = None, files_dir: str | Path | None = None) -> dict:
     """Fill the lender `a` (from seed_lender) with the demo data, through the import path (R01-BR9, R23-AC4).
 
-    Done here: Spec §5 steps 2, 3 and 5 for SC-01 – SC-05, SC-10, SC-13, SC-14, and SC-17. SC-21 is the empty second lender.
-    Not yet: the 90-day history (step 4) and SC-06 – SC-09, SC-11, SC-12, SC-15, SC-16, SC-18 – SC-20, which need commands
+    Done here: Spec §5 steps 2, 3 and 5 for SC-01 – SC-05, SC-10 – SC-14, and SC-17. SC-21 is the empty second lender.
+    Not yet: the 90-day history (step 4) and SC-06 – SC-09, SC-15, SC-16, SC-18 – SC-20, which need commands
     that later tickets build. `team` holds the local phone and email of the scripted borrowers (never committed)."""
     lender_id = a["lender"]
     _refuse_real_data(conn, lender_id)
@@ -227,6 +227,9 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
         sc("SYN-DEMO-0002", "SC-04", "Alpha", dpd=45, bounces=1, missed=2, phone="+919800010002", lang="en"),
         sc("SYN-DEMO-0003", "SC-05", "Alpha", dpd=100, bounces=3, missed=3, phone="+919800010003", lang="hi"),
         sc("SYN-DEMO-0008", "SC-10", "Delta", dpd=100, bounces=3, missed=3, phone="+919800010008", lang="en"),
+        # SC-11 & SC-12: MFI cases on Bravo demonstrating R15-BR6 / CR-14 (2 missed -> open vs 1 missed -> blocked).
+        sc("SYN-DEMO-0011", "SC-11", "Bravo", dpd=95, bounces=2, missed=3, phone="+919800010011", lang="mr", portfolio="MFI"),
+        sc("SYN-DEMO-0012", "SC-12", "Bravo", dpd=95, bounces=2, missed=3, phone="+919800010012", lang="mr", portfolio="MFI"),
         # SC-17: case carrying three flagged visits (FAR, MOCK_LOCATION, CLOCK_MISMATCH) for W09 review (R06-BR9).
         sc("SYN-DEMO-0017", "SC-17", "Alpha", dpd=95, bounces=2, missed=3, phone="+919800010017", lang="en"),
         *(sc(f"SYN-DEMO-0013-{k}", "SC-13", "Bravo", dpd=20, bounces=0, missed=1, phone="+919800010013", lang="en", email="sc13@example.test")
@@ -244,11 +247,35 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
         for account, agent, branch in (
             ("SYN-DEMO-0003", "AG-01", "Alpha"),
             ("SYN-DEMO-0008", "AG-09", "Delta"),
+            ("SYN-DEMO-0011", "AG-04", "Bravo"),
+            ("SYN-DEMO-0012", "AG-04", "Bravo"),
             ("SYN-DEMO-0017", "AG-01", "Alpha"),
         ):
             case = _case_of(conn, lender_id, account)
             allocation_service.reassign(conn, l1[region_of[branch]], case_id=case["id"], version=case["version"],
                                         agent_id=out["agents"][agent], reason="Seeded scripted case", notice_channel="SMS")
+
+        # SC-11 (2 missed meetings -> home visit allowed) and SC-12 (1 missed meeting -> home visit blocked).
+        ag04_principal = principal_of(conn, conn.execute("SELECT * FROM app_user WHERE id = %s", (out["agents"]["AG-04"],)).fetchone())
+        for account, days_offsets in (("SYN-DEMO-0011", (14, 7)), ("SYN-DEMO-0012", (7,))):
+            mfi_case = _case_of(conn, lender_id, account)
+            for days_back in days_offsets:
+                mtg_dt = datetime.combine(as_of - timedelta(days=days_back), time(10, 0), tzinfo=IST)
+                demo_service.set_simulated_time(conn, imp, mtg_dt)
+                sync_service._apply_mfi_meeting(
+                    conn,
+                    ag04_principal,
+                    mfi_case,
+                    {
+                        "client_uuid": uuid.uuid4(),
+                        "action_type": "MFI_MEETING",
+                        "case_id": mfi_case["id"],
+                        "device_time": mtg_dt,
+                        "gps_time": mtg_dt,
+                        "payload": {"meeting_date": (as_of - timedelta(days=days_back)).isoformat(), "attended": False},
+                    },
+                )
+        demo_service.set_simulated_time(conn, imp, day11)
         # SC-13: two messages already sent today, so the next one reaches the cap of three (R15-BR5).
         first = _case_of(conn, lender_id, "SYN-DEMO-0013-1")
         # REMINDER is the only approved wording (R08-BR5), so both messages use it, on two channels.

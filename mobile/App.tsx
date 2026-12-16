@@ -14,13 +14,15 @@ import { ActionButton, Banner, FormField, HiddenSymbol, HonestyStrip, LanguagePi
 import { Language, TranslationKey, translate, translations } from "./src/localization";
 import { clearPinData, clearPinVerifier, clearSessionData, createPin, DEVICE_KEY, hasPinVerifier, LANGUAGE_KEY, PHONE_KEY, SESSION_KEY, verifyPin } from "./src/pin";
 import { AuthLetterScreen, MeScreen, ProgressScreen, SettingsScreen } from "./src/screens/AgentProfileScreens";
+import { CallScreen } from "./src/screens/CallScreen";
 import { CaseScreen } from "./src/screens/CaseScreen";
 import { CheckInScreen } from "./src/screens/CheckInScreen";
 import { CollectScreen, DisputeScreen, PromiseScreen } from "./src/screens/FlowScreens";
+import { MfiMeetingScreen } from "./src/screens/MfiMeetingScreen";
 import { OutcomeScreen } from "./src/screens/OutcomeScreen";
 import { SyncScreen } from "./src/screens/SyncScreen";
 import { WorklistScreen } from "./src/screens/WorklistScreen";
-import { FailedRow, readCounts, readFailed, readLastSynced, SyncCounts, useSync } from "./src/sync";
+import { dismissFailedRow, FailedRow, readCounts, readFailed, readLastSynced, SyncCounts, useSync } from "./src/sync";
 import { colors, radius, space, type } from "./src/theme";
 
 type AuthScreen = "loading" | "welcome" | "phone" | "otp" | "createPin" | "pinLogin" | "app" | "revoked" | "expired";
@@ -28,8 +30,10 @@ type TabName = "cases" | "sync" | "progress" | "me";
 type AppRoute =
   | { name: "tabs" }
   | { name: "case"; caseId: string }
+  | { name: "call"; caseId: string }
   | { name: "checkin"; caseId: string }
-  | { name: "outcome"; caseId: string; mode: "CALL" | "VISIT"; visitId?: string }
+  | { name: "mfiMeeting"; caseId: string }
+  | { name: "outcome"; caseId: string; mode: "CALL" | "VISIT"; visitId?: string; contactAttemptId?: string }
   | { name: "promise"; caseId: string }
   | { name: "dispute"; caseId: string; initialType?: DisputeType }
   | { name: "collect"; caseId: string }
@@ -84,7 +88,7 @@ export default function App() {
   const { state: sync, syncNow } = useSync(tokens, signedIn, onRevoked);
 
   const activeCaseId =
-    route.name === "case" || route.name === "checkin" || route.name === "outcome" || route.name === "promise" || route.name === "dispute" || route.name === "collect"
+    route.name === "case" || route.name === "call" || route.name === "checkin" || route.name === "mfiMeeting" || route.name === "outcome" || route.name === "promise" || route.name === "dispute" || route.name === "collect"
       ? route.caseId
       : null;
 
@@ -122,7 +126,7 @@ export default function App() {
   useEffect(() => {
     if (screen !== "app") return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (route.name === "checkin" || route.name === "outcome" || route.name === "promise" || route.name === "dispute" || route.name === "collect") {
+      if (route.name === "call" || route.name === "checkin" || route.name === "mfiMeeting" || route.name === "outcome" || route.name === "promise" || route.name === "dispute" || route.name === "collect") {
         setRoute({ name: "case", caseId: route.caseId });
         return true;
       }
@@ -532,6 +536,25 @@ export default function App() {
               setRoute({ name: "tabs" });
             }}
           />
+        ) : route.name === "call" && caseDetail ? (
+          <CallScreen
+            detail={caseDetail}
+            tokens={tokens}
+            lang={language}
+            onBack={() => setRoute({ name: "case", caseId: route.caseId })}
+            onEnded={(contactAttemptId, noticeToast) => {
+              bumpRevision();
+              setToast(noticeToast);
+              setRoute({ name: "outcome", caseId: route.caseId, mode: "CALL", contactAttemptId });
+            }}
+          />
+        ) : route.name === "mfiMeeting" && caseDetail ? (
+          <MfiMeetingScreen
+            detail={caseDetail}
+            lang={language}
+            onBack={() => setRoute({ name: "case", caseId: route.caseId })}
+            onSaved={(msg) => handleFlowSaved(route.caseId, msg)}
+          />
         ) : route.name === "checkin" && caseDetail ? (
           <CheckInScreen
             detail={caseDetail}
@@ -549,6 +572,7 @@ export default function App() {
             detail={caseDetail}
             mode={route.mode}
             visitId={route.visitId}
+            contactAttemptId={route.contactAttemptId}
             lang={language}
             onBack={() => setRoute({ name: "case", caseId: route.caseId })}
             onSaved={(res) => handleOutcomeSaved(route.caseId, res)}
@@ -590,7 +614,9 @@ export default function App() {
             }}
             onOpenSync={goSyncTab}
             onOpenIdCard={goAuthLetter}
+            onOpenCall={() => setRoute({ name: "call", caseId: route.caseId })}
             onOpenCheckIn={() => setRoute({ name: "checkin", caseId: route.caseId })}
+            onOpenMfiMeeting={() => setRoute({ name: "mfiMeeting", caseId: route.caseId })}
             onOpenOutcome={(mode) => setRoute({ name: "outcome", caseId: route.caseId, mode })}
             onOpenPromise={() => setRoute({ name: "promise", caseId: route.caseId })}
             onOpenDispute={() => setRoute({ name: "dispute", caseId: route.caseId })}
@@ -638,6 +664,7 @@ export default function App() {
                   failedRows={failedRows}
                   demoMode={demoMode}
                   onSyncNow={() => void syncNow()}
+                  onDismissFailed={(clientUuid) => void dismissFailedRow(clientUuid)}
                 />
               )}
               {tab === "progress" && <ProgressScreen lang={language} demoMode={demoMode} />}

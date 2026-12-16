@@ -212,6 +212,40 @@ export type CaseTimelineItem = {
   rule_ids: string[] | null
   flags: string[] | null
   seq?: number
+  recording_id?: string | null
+  retain_until?: string | null
+  call_duration_s?: number | null
+  recording_state?: string | null
+}
+
+export type EscalationItem = {
+  id: string
+  case_id: string
+  cause: string
+  source_entity: string | null
+  source_id: string | null
+  owner_user_id: string
+  owner_name: string | null
+  level: 'L2' | 'L1'
+  next_action: string
+  due_at: string
+  state: 'OPEN' | 'ACTIONED' | 'CLOSED'
+  created_at: string
+  updated_at: string
+  case_status: CaseStatus
+  dpd: number
+  overdue_amount: number
+  portfolio_name: string
+  portfolio_product: string
+  borrower: {
+    name: string | null
+    phone: string | null
+    email: string | null
+    pincode: string
+    city: string | null
+    state: string
+    loan_account_no: string | null
+  }
 }
 
 export type CaseDetail = {
@@ -272,7 +306,16 @@ export type CaseDetail = {
     computed_at: string
     reasons: CaseReason[]
   } | null
-  allocation: { id: string; agent_id: string; agent_name: string } | null
+  allocation: {
+    id: string
+    agent_id: string
+    agent_name: string
+    assigned_at?: string | null
+    notice_channel?: string | null
+    notice_sent_at?: string | null
+    posted_on?: string | null
+    visitable_from?: string | null
+  } | null
   open_promise: {
     id: string
     amount: number

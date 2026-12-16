@@ -4,6 +4,7 @@ import { Eye, EyeOff, Radio, Send, ShieldAlert, ShieldX, XCircle } from 'lucide-
 import {
   clearCaseTrackOverride,
   closeCase,
+  fetchRecordingAudioUrl,
   getCaseDetail,
   overrideCaseTrack,
   sendNudge,
@@ -66,6 +67,8 @@ export default function CaseDetail() {
   const [pinClearError, setPinClearError] = useState('')
   const [nudge, setNudge] = useState<{ ok: boolean; text: string }>()
   const [nudgeBusy, setNudgeBusy] = useState(false)
+  const [audioUrls, setAudioUrls] = useState<Record<string, string>>({})
+  const [audioError, setAudioError] = useState('')
 
   const load = useCallback(
     async (silent = false) => {
@@ -247,6 +250,7 @@ export default function CaseDetail() {
   const canClose = !!me?.permissions.includes('O51') && isOpen
   const canOverrideTrack = !!me?.permissions.includes('O5') && isOpen
   const canClearTrack = !!me?.permissions.includes('O50') && isOpen && !!detail.track_pinned_until
+  const canPlayRecording = !!me?.permissions.includes('O56')
   const timelineItems =
     timelineFilter === 'ALL'
       ? detail.timeline
@@ -339,6 +343,24 @@ export default function CaseDetail() {
         </div>
       )}
 
+      {detail.open_escalations.length > 0 && (
+        <div className="callout bad" role="alert" style={{ marginBottom: 16 }}>
+          <ShieldAlert size={17} style={{ flex: 'none' }} />
+          <div>
+            <b>Open escalations ({detail.open_escalations.length}):</b>{' '}
+            {detail.open_escalations.map((e) => `${e.cause} (${e.level}) — ${e.next_action}`).join(' · ')}
+            {me?.permissions.includes('O14') && (
+              <>
+                {' '}
+                <Link to="/escalations" style={{ fontWeight: 600 }}>
+                  View on W07
+                </Link>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
       <div className="grid g-3-summary" style={{ marginBottom: 16 }}>
         <div className="card">
           <div className="card-head">
@@ -425,6 +447,18 @@ export default function CaseDetail() {
               <dd>{detail.branch?.name ?? 'Unmapped pin code'}</dd>
               <dt>Agent</dt>
               <dd>{detail.allocation?.agent_name ?? 'Unassigned'}</dd>
+              {detail.allocation && (
+                <>
+                  <dt>Visitable from</dt>
+                  <dd className="mono">
+                    {detail.allocation.visitable_from
+                      ? formatIstDateTime(detail.allocation.visitable_from)
+                      : detail.allocation.notice_channel === 'POST'
+                        ? 'Awaiting postal notice date'
+                        : 'Pending'}
+                  </dd>
+                </>
+              )}
               <dt>Pinned</dt>
               <dd>
                 {detail.track_pinned_until ? (
@@ -510,11 +544,18 @@ export default function CaseDetail() {
               <option value="PROMISE">Promises</option>
               <option value="DISPUTE">Disputes</option>
               <option value="ESCALATION">Escalations</option>
+              <option value="CALL">Calls</option>
               <option value="VISIT">Visits</option>
+              <option value="MFI_MEETING">MFI meetings</option>
               <option value="OUTCOME">Outcomes</option>
             </select>
           </div>
           <div className="card-body">
+            {audioError && (
+              <div className="callout bad" role="alert" style={{ marginBottom: 12 }}>
+                {audioError}
+              </div>
+            )}
             {timelineItems.length > 0 ? (
               <div className="tl">
                 {timelineItems.map((item) => (
@@ -534,6 +575,29 @@ export default function CaseDetail() {
                     )}
                     {item.rule_ids && item.rule_ids.length > 0 && (
                       <div className="tl-note mono">Rules: {item.rule_ids.join(', ')}</div>
+                    )}
+                    {item.recording_id && canPlayRecording && (
+                      <div className="tl-note" style={{ marginTop: 6 }}>
+                        {audioUrls[item.recording_id] ? (
+                          <audio controls src={audioUrls[item.recording_id]} style={{ height: 32 }} />
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn sm"
+                            onClick={async () => {
+                              setAudioError('')
+                              try {
+                                const url = await fetchRecordingAudioUrl(item.recording_id!)
+                                setAudioUrls((prev) => ({ ...prev, [item.recording_id!]: url }))
+                              } catch (err) {
+                                setAudioError(err instanceof Error ? err.message : 'Could not load audio.')
+                              }
+                            }}
+                          >
+                            Play call recording (logged)
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
                 ))}

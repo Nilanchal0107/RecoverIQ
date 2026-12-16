@@ -7,7 +7,7 @@ import { openDb, wipeDb } from "./db";
 
 // Offline sync: outbox push, then cursor pull (Offline Sync Spec §2, §3; R07-BR5 to R07-BR9, R21-BR8).
 
-export const SCHEMA_VERSION = 3;  // the server's sync_service.SCHEMA_VERSION
+export const SCHEMA_VERSION = 4;  // the server's sync_service.SCHEMA_VERSION
 const BATCH = 50;  // R07-BR5
 export const BACKOFF_MS = [5_000, 30_000, 120_000, 300_000];  // 5 s, 30 s, 2 min, then every 5 min (R07-BR5)
 const PULL_EVERY_MS = 60_000;  // R21-BR8
@@ -25,10 +25,22 @@ type OutboxRow = {
   seq: number; client_uuid: string; action_type: ActionType; case_id: string; payload: string;
   device_time: string; gps_time: string | null; uptime_ms: number | null;
 };
-type PushResult = { client_uuid: string; result: string; reason?: string };
+type PushResult = {
+  client_uuid: string;
+  result: string;
+  reason?: string;
+  reassigned_at?: string;
+  preserved?: boolean;
+  warnings?: { rule_id: string; message: string }[];
+};
 type Changes = Record<string, { updated: { id: string; case_id?: string; state?: string }[]; deleted: string[] }>;
 type PullResponse = {
-  changes: Changes; timestamp: string; effective_now?: string; demo_mode?: boolean; far_visit_km?: number;
+  changes: Changes;
+  timestamp: string;
+  effective_now?: string;
+  demo_mode?: boolean;
+  far_visit_km?: number;
+  reassigned_dates?: Record<string, string>;
 };
 export type TokenSource = { current: () => string; refresh: () => Promise<string> };
 export type SyncCounts = { pending: number; sent: number; failed: number };
@@ -133,6 +145,10 @@ async function call<T>(tokens: TokenSource, method: "GET" | "POST", path: string
   }
 }
 
+export async function apiCall<T>(tokens: TokenSource, method: "GET" | "POST", path: string, body?: object): Promise<T> {
+  return call<T>(tokens, method, path, body);
+}
+
 async function pushAll(tokens: TokenSource) {
   const db = await openDb();
   for (;;) {
@@ -160,9 +176,27 @@ async function pushAll(tokens: TokenSource) {
       for (const r of results) {
         await db.runAsync("UPDATE outbox SET status = ?, reason = ? WHERE client_uuid = ?", r.result, r.reason ?? null, r.client_uuid);
         if (r.result.startsWith("REJECTED")) {
-          // A rejected row stays under Failed (`R07-BR5`), so remove its optimistic local cache record.
-          await db.runAsync("DELETE FROM records WHERE id = ?", r.client_uuid);
           const rejectedRow = rowById.get(r.client_uuid);
+          if (!r.preserved) {
+            // A rejected row stays under Failed (`R07-BR5`), so remove its optimistic local cache record.
+            await db.runAsync("DELETE FROM records WHERE id = ?", r.client_uuid);
+          }
+          if (r.result === "REJECTED_REASSIGNED" && rejectedRow) {
+            await db.runAsync("UPDATE records SET read_only = 1 WHERE case_id = ?", rejectedRow.case_id);
+            const caseRec = await db.getFirstAsync<{ data: string }>(
+              "SELECT data FROM records WHERE tbl = 'cases' AND id = ?",
+              rejectedRow.case_id,
+            );
+            if (caseRec) {
+              const parsed = JSON.parse(caseRec.data) as Record<string, unknown>;
+              parsed.reassigned_at = r.reassigned_at ?? parsed.reassigned_at ?? new Date().toISOString();
+              await db.runAsync(
+                "UPDATE records SET data = ? WHERE tbl = 'cases' AND id = ?",
+                JSON.stringify(parsed),
+                rejectedRow.case_id,
+              );
+            }
+          }
           if (rejectedRow?.action_type === "PROMISE") {
             const oldPromises = await db.getAllAsync<{ id: string; data: string }>(
               "SELECT id, data FROM records WHERE tbl = 'promises' AND case_id = ?",
@@ -218,10 +252,22 @@ async function pull(tokens: TokenSource, full: boolean) {
         }
       }
     }
-    // A case out of scope goes once all its rows are resolved; until then it stays read-only (R07-BR3).
+    for (const [cid, endedIso] of Object.entries(res.reassigned_dates ?? {})) {
+      const caseRec = await db.getFirstAsync<{ data: string }>(
+        "SELECT data FROM records WHERE tbl = 'cases' AND id = ?",
+        cid,
+      );
+      if (caseRec) {
+        const parsed = JSON.parse(caseRec.data) as Record<string, unknown>;
+        parsed.reassigned_at = endedIso;
+        await db.runAsync("UPDATE records SET data = ? WHERE tbl = 'cases' AND id = ?", JSON.stringify(parsed), cid);
+      }
+    }
+    // A case out of scope goes once all its rows are resolved; reassigned cases remain read-only while
+    // REJECTED_REASSIGNED / unsent items stay visible (R04-BR13, R07-BR3).
     await db.runAsync(
       "DELETE FROM records WHERE read_only = 1 AND case_id NOT IN"
-      + " (SELECT case_id FROM outbox WHERE status IN ('PENDING', 'SENDING'))",
+      + " (SELECT case_id FROM outbox WHERE status IN ('PENDING', 'SENDING', 'REJECTED_REASSIGNED'))",
     );
     const effNowMs = res.effective_now ? Date.parse(res.effective_now) : NaN;
     const offsetMs = Number.isFinite(effNowMs) ? effNowMs - Date.now() : 0;
@@ -258,6 +304,22 @@ export async function readCounts(): Promise<SyncCounts> {
 export async function readFailed(): Promise<FailedRow[]> {
   const db = await openDb();
   return db.getAllAsync<FailedRow>("SELECT client_uuid, action_type, case_id, reason FROM outbox WHERE status LIKE 'REJECTED%' ORDER BY seq");
+}
+
+export async function dismissFailedRow(clientUuid: string): Promise<void> {
+  const db = await openDb();
+  await db.withTransactionAsync(async () => {
+    const row = await db.getFirstAsync<{ case_id: string }>("SELECT case_id FROM outbox WHERE client_uuid = ?", clientUuid);
+    await db.runAsync("DELETE FROM outbox WHERE client_uuid = ?", clientUuid);
+    if (row) {
+      await db.runAsync(
+        "DELETE FROM records WHERE read_only = 1 AND case_id = ? AND case_id NOT IN"
+        + " (SELECT case_id FROM outbox WHERE status IN ('PENDING', 'SENDING', 'REJECTED_REASSIGNED'))",
+        row.case_id,
+      );
+    }
+  });
+  listeners.forEach((l) => l());
 }
 
 export async function readLastSynced(): Promise<string | null> {
