@@ -3,7 +3,7 @@ type: technical-doc
 doc: 10
 status: locked
 owner: AI
-updated: 2026-12-14
+updated: 2026-12-16
 tags: [technical]
 ---
 
@@ -172,11 +172,13 @@ Agents record visits, outcomes, promises, disputes, cash, notes, meetings and ca
 
 | Op | Method and path | Roles | Request | Response | Errors | Screen | Req |
 |---|---|---|---|---|---|---|---|
-| `O7` | `POST /cases/{id}/payment-links` | A (own, online), L2, L1 | `{ amount?, purpose: QR \| MANAGER }`; `amount` defaults to the overdue amount | `201 { id, short_url, amount, expire_by, status }`. The previous `CREATED` link is cancelled first. `short_url` is also the QR payload | `422 OUT_OF_RANGE` (₹1 to overdue), `422 STATUS_LOCKED`, `503` | M08, W04 | R9-BR2 |
+| `O7` | `POST /cases/{id}/payment-links` | A (own, online), L2, L1 | `{ amount?, purpose: QR \| MANAGER }`; `amount` defaults to the overdue amount | `201 { id, short_url, amount, expire_by, status }`. The previous `CREATED` link is cancelled first. `short_url` is also the QR payload. An agent makes only `QR` links | `422 OUT_OF_RANGE` (₹1 to overdue), `422 STATUS_LOCKED`, `503` | M08, W04 | R9-BR2 |
 | `O66` | `GET /payments/pending` | L2, L1 (view), E (totals only) | `branch_id` | `200 { links_unpaid[], cash_awaiting_deposit[], unmatched_webhook_events[] }`, oldest first, overdue deposits first; `{ totals }` only for E | — | W08 | R10-BR6 |
 | `O32` | `POST /payments/{id}/deposit-confirmation` | L2 (own branch); `L1 ⚠` | `{ bank_ref }` | `200 { payment, receipt }`: payment `CONFIRMED`, FINAL receipt issued, case updated in the same transaction | `409 ALREADY_DONE` | W08 | R10-BR1, BR5 (`P3`) |
 | `O67` | `POST /payments/{id}/deposit-rejection` | L2 (own branch) | `{ reason }` | `200 Payment` (`REJECTED`); nudges resume; escalation to L1 | `409 ALREADY_DONE` | W08 | R10-BR5 (`P4`) |
 | `O68` | `GET /receipts/{public_token}` | (public) | — | `200 text/html` receipt page in the borrower's language, all R09-BR4 fields, "SYNTHETIC DEMO DATA" in the demo. `public_token` is the random token of `E18` (**proposed** there) | `404` | B03 | R9-BR4, BR5 |
+| `O105` | `GET /mock-pay/{gateway_link_id}` | (public) | — | `200 text/html` "Simulated payment" page of the mock gateway, with one [Pay] button. It stands in for B02 | `404` when `RAZORPAY_MODE` is not `mock`, or for an unknown link | — | R10-BR1 ([[Integration Specs#2.1 Payments: Razorpay test mode]]) |
+| `O106` | `POST /mock-pay/{gateway_link_id}` | (public) | — | `200 text/html`. The server makes a `payment_link.paid` payload, signs it, and sends it through the `O33` code | `404` as `O105`; `409 ALREADY_DONE` when the link is not active | — | R10-BR1, BR2 |
 | `O102` | `GET /unsubscribe/{token}` | (public) | — | `200 text/html` confirmation in the borrower's language; records an email opt-out (`optout.received`). The token is signed and names one borrower and channel | `404` on a bad or forged token | — | [[R08 Digital Nudges\|R8]]-BR6 (§7 Q9) |
 
 No endpoint marks a case paid. A payment reaches `CONFIRMED` only through `O32`, the webhook (`O33`, §5) or the poller (a timed job, not an endpoint) ([[R10 Payment Confirmation|R10]]-BR1, [[State Machines#5. Forbidden transitions]]).

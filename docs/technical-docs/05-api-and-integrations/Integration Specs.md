@@ -3,7 +3,7 @@ type: technical-doc
 doc: 13
 status: locked
 owner: AI
-updated: 2026-12-09
+updated: 2026-12-16
 tags: [technical]
 ---
 
@@ -96,7 +96,7 @@ One subsection per note in [[Integrations Index]]. **Setup** links to the note's
 
 | Our operation | Provider call | Our side |
 |---|---|---|
-| Create link (`O7`) | `POST /v1/payment_links/`, Basic auth | Body: `amount` (paise), `currency: INR`, `reference_id` = case ID + attempt number, `accept_partial: false`, `notify: { sms: false, email: false }`, `expire_by` (24 h for `QR`, 7 days for a nudge link), `notes.case_id`. Before creating, cancel the case's `CREATED` link ([[R09 Payment Collection and Receipt\|R9]]-BR2). Store `id`, `short_url`, `status` in `E15` |
+| Create link (`O7`) | `POST /v1/payment_links/`, Basic auth | Body: `amount` (paise), `currency: INR`, `reference_id` = case ID + attempt number, `accept_partial: false`, `notify: { sms: false, email: false }`, `expire_by` (24 h for `QR`, 7 days for a nudge or manager link), `notes.case_id`. Before creating, cancel the case's `CREATED` link ([[R09 Payment Collection and Receipt\|R9]]-BR2). Store `id`, `short_url`, `status` in `E15` |
 | Cancel link | `POST /v1/payment_links/:id/cancel` | Only while `created`. If Razorpay refuses because the link is already paid, the poller or webhook will post it |
 | Poll (every 5 min) | `GET /v1/payment_links/:id` | For each `E15` still `CREATED` until `poll_until`. A payment in `payments[]` whose `gateway_payment_id` is not posted → confirm with `source = POLL` ([[R10 Payment Confirmation\|R10]]-BR4) |
 | Find by reference | `GET /v1/payment_links/?reference_id=…` | After a duplicate-reference rejection |
@@ -111,7 +111,7 @@ One subsection per note in [[Integrations Index]]. **Setup** links to the note's
 | Create fails: 30-link cap | `503` to the caller; switch to the second teammate's test account (note §7) |
 | Razorpay unreachable | `503` to the caller; demo day: `MockGateway` |
 
-**Fallback:** second teammate's test account, then `MockGateway`. **Mock:** `MockGateway.create` returns a fake `plink_…` and `short_url` pointing at a local "pay" page; its pay button posts a `payment_link.paid` payload signed with `RAZORPAY_WEBHOOK_SECRET` to `O33`, so the real verification path runs ([[Integration - Payments]] §7).
+**Fallback:** second teammate's test account, then `MockGateway`. **Mock:** `MockGateway.create` returns a fake `plink_…` and `short_url` pointing at a local "pay" page; its pay button posts a `payment_link.paid` payload signed with `RAZORPAY_WEBHOOK_SECRET` to `O33`, so the real verification path runs ([[Integration - Payments]] §7). The page is `O105` and its button is `O106`. The mock works only for a lender in demo mode.
 
 ### 2.2 SMS: SMS Gateway for Android
 
@@ -273,7 +273,7 @@ Environment variable **names only** (**proposed**). Values live in the env file 
 | `PII_BIDX_KEY` | HMAC-SHA-256 blind-index key, separate from the encryption key |
 | `TOKEN_SIGNING_KEY` | Signs access tokens ([[API Contracts#1. Conventions]]) |
 | `WORKER_TOKEN` | The AI worker's service token (API and *worker*) |
-| `RAZORPAY_MODE` | `live` (test-mode account) or `mock` |
+| `RAZORPAY_MODE` | `live` (test-mode account) or `mock` (default, [[Decision Log]] 2026-12-16). In `live`, the API refuses to start without the three Razorpay secrets |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Basic auth for the Razorpay API |
 | `RAZORPAY_WEBHOOK_SECRET`, `RAZORPAY_WEBHOOK_SECRET_PREVIOUS` | Signature check; the previous secret is accepted during a rotation |
 | `SMS_MODE` | `live` or `mock` |

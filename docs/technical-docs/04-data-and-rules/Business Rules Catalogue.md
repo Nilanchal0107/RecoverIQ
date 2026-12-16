@@ -3,7 +3,7 @@ type: technical-doc
 doc: 8
 status: locked
 owner: AI
-updated: 2026-12-07
+updated: 2026-12-16
 tags: [technical]
 ---
 
@@ -241,7 +241,7 @@ Queue order (§2.5), with these exceptions (R05-BR3):
 
 | Rule | Check | Where | Result | Values | Carried by |
 |---|---|---|---|---|---|
-| [[Compliance Rules Register#CR-01 Contact window\|CR-01]] Contact window | Contact (call, visit, nudge) only inside the window, by `gps_time` (else `device_time`) | Phone, Guard, Sync | Block. A scheduled nudge is `DEFERRED` to the next opening; a manual send is blocked | 08:00–19:00 India time; `MFI` 09:00–18:00 ([[Assumptions#AS9 Microfinance contact hours\|AS9]]) | R15-BR5, R06-BR6, R08-BR3 |
+| [[Compliance Rules Register#CR-01 Contact window\|CR-01]] Contact window | Contact (call, visit, nudge) only inside the window, by `gps_time` (else `device_time`) | Phone, Guard, Sync | Block. A scheduled nudge is `DEFERRED` to the next opening; a manual send is blocked. `PAYMENT_RECEIVED` is exempt (R08-BR3) | 08:00–19:00 India time; `MFI` 09:00–18:00 ([[Assumptions#AS9 Microfinance contact hours\|AS9]]) | R15-BR5, R06-BR6, R08-BR3 |
 | [[Compliance Rules Register#CR-02 Call recording and retention\|CR-02]] Call recording | Calls only through the bridge, with the recording notice; the phone never holds the number | Guard, Design | Block (no dialer path) | Keep 6 months; `legal_hold` suspends | R15-BR5, R16-BR2 |
 | [[Compliance Rules Register#CR-03 Pre-visit notice\|CR-03]] Pre-visit notice | A visit before the current allocation's `visitable_from` | Phone, Guard, Sync | Block | +24 h after the SMS or email; +3 days after posting | R04-BR9, R06-BR7 |
 | [[Compliance Rules Register#CR-04 Certified agents only\|CR-04]] Certified agents | Filter F3 on allocation; cases return when a certificate ends | Guard (allocation) | Block; **Warn** when the grace period ends within 30 days | Grace deadline 2028-01-01 | R04-BR3, BR11, R15-BR7 |
@@ -286,7 +286,7 @@ A step whose channel is off, fails or returns `503` goes to the next allowed cha
 | Case `PAID` or `CLOSED` | Everything stops; queued steps `CANCELLED`; only `PAYMENT_RECEIVED` goes |
 | Open promise | Cadence paused until judged; only `PTP_DUE` goes |
 | Provisional cash awaiting deposit | Cadence paused |
-| Open dispute | Everything stops |
+| Open dispute | Everything stops; only `PAYMENT_RECEIVED` goes |
 | Opt-out on a channel | That channel stops; others continue; all enabled channels → `FIELD` |
 | Case moved to `FIELD` | Cadence stops; `AGENT_ASSIGNED`, `PTP_DUE`, `PAYMENT_RECEIVED` still go |
 
@@ -433,7 +433,7 @@ These are decisions in the locked notes, held as constants in one configuration 
 | Certificate | Grace deadline 2028-01-01; warning 30 days before | CR-04, R15-BR7 |
 | GPS | Fix wait 20 s; last known ≤ 10 min; bands ≤ 50 m / 51–200 m / > 200 m; clock mismatch > 5 min; double check-in 15 min | R06-BR1 – BR8 |
 | Sync | 50 rows per push; backoff 5 s, 30 s, 2 min, then 5 min; cursor 30 days; pull every 60 s while open | R07-BR5, BR7, R21-BR8 |
-| Links | QR link expires in 24 h; nudge link in 7 days; minimum 15 min; `accept_partial = false` | R09-BR2 |
+| Links | QR link expires in 24 h; nudge link and manager link in 7 days; minimum 15 min; `accept_partial = false` | R09-BR2 |
 | Confirmation | Poller every 5 min until a day past `expire_by`; webhook answered in 5 s; deposit by 12:00 the next working day (Monday to Saturday; no holiday list in v1, §7 Q12) | R10-BR2, BR4, BR5 |
 | Rule effective dates | The Guard enforces every configured rule regardless of its effective date (CR-01 to CR-07 start 2027-01-01); the rule screen shows each date (§7 Q14) | [[Compliance Rules Register]] |
 | Promises | §5.3 | R11-BR1 – BR4 |
