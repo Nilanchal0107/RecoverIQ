@@ -5,6 +5,7 @@ import type {
   CaseSummary,
   OverrideReasonCode,
   ScoreLanguage,
+  TranscriptVersion,
   UnmaskField,
 } from './types'
 
@@ -168,3 +169,17 @@ export async function fetchRecordingAudioUrl(recordingId: string): Promise<strin
   const blob = await res.blob()
   return URL.createObjectURL(blob)
 }
+
+/** O57: a voice note's audio; each playback is audited (R16-BR1). */
+export async function fetchNoteAudioUrl(noteId: string): Promise<string> {
+  const res = await send(`/notes/${noteId}/audio`, {})
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}))
+    throw new Error(body.message ?? 'Could not load the voice note.')
+  }
+  return URL.createObjectURL(await res.blob())
+}
+
+/** O58: every transcript version, L2 and above (R20-BR7). */
+export const listTranscriptVersions = (noteId: string) =>
+  call<TranscriptVersion[]>(`/notes/${noteId}/transcript-versions`, {}, 'Could not load the transcript history.')

@@ -48,3 +48,6 @@ docs/templates/Quasar_5.0_Idea_Submission_Template_PS01_to_PS_04.pdf
 
 *.jks
 *.keystore
+
+# Voice-note audio stored by a local API run (AD-14)
+api/data/

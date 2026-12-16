@@ -22,6 +22,7 @@ from .routes import (
     demo,
     escalations,
     imports,
+    notes,
     nudges,
     payments,
     pincodes,
@@ -30,6 +31,7 @@ from .routes import (
     sync,
     users,
     visits,
+    worker,
 )
 
 logger = logging.getLogger(__name__)
@@ -101,6 +103,8 @@ def create_app(cors_origins: list[str] | None = None) -> FastAPI:
     application.include_router(visits.router)
     application.include_router(calls.router)
     application.include_router(escalations.router)
+    application.include_router(notes.router)
+    application.include_router(worker.router)
     return application
 
 

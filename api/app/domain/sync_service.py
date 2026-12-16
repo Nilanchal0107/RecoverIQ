@@ -12,10 +12,21 @@ from uuid import UUID
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
 
 from ..core.errors import ApiError
-from . import audit, case_state, classification, guard, outbox, pii, rules_service, scoring, settings_service
+from . import (
+    audit,
+    case_state,
+    classification,
+    guard,
+    notes_service,
+    outbox,
+    pii,
+    rules_service,
+    scoring,
+    settings_service,
+)
 from .auth import Principal
 
-SCHEMA_VERSION = 5  # bump when the pulled tables change shape: phones then resync in full (R07-BR7)
+SCHEMA_VERSION = 6  # bump when the pulled tables change shape: phones then resync in full (R07-BR7)
 CURSOR_MAX_AGE = timedelta(days=30)  # R07-BR7
 MAX_ROWS = 50  # R07-BR5
 ActionType = Literal[
@@ -24,8 +35,10 @@ ActionType = Literal[
 # Action types whose tables arrive with a later ticket (Build Plan §3.2). Until then the row is rejected
 # with this reason and stays under "Failed" on the phone (R07-BR5).
 NOT_BUILT = {
-    "CASH": "TK-19", "NOTE_TEXT": "TK-21", "NOTE_VOICE": "TK-21",
+    "CASH": "TK-19",
 }
+# R04-BR13: captured before the reassignment, these stay on the case for the new owner.
+KEPT_AFTER_REASSIGN = {"VISIT_CHECKIN", "NOTE_TEXT", "NOTE_VOICE"}
 
 
 class Rejected(Exception):
@@ -88,6 +101,21 @@ class VisitCheckinPayload(_Payload):
     accuracy_m: float | None = Field(default=None, ge=0)
     fix_source: Literal["FRESH", "LAST_KNOWN", "NONE"]
     mocked: bool = False
+
+
+class NoteTextPayload(_Payload):
+    language: str = Field(min_length=2, max_length=16)  # typed notes: any language and script (R20-BR1)
+    text: str = Field(min_length=1, max_length=5000)
+    captured_at: AwareDatetime
+
+
+class NoteVoicePayload(_Payload):
+    language: Literal["en", "hi", "mr"]  # R20-BR1
+    consent_given: bool
+    audio_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    audio_bytes: int = Field(gt=0, le=notes_service.MAX_AUDIO_BYTES)  # R20-BR3
+    duration_s: int = Field(gt=0, le=notes_service.MAX_DURATION_S)  # R20-BR3
+    captured_at: AwareDatetime
 
 
 class MfiMeetingPayload(_Payload):
@@ -530,7 +558,39 @@ def _apply_mfi_meeting(conn, p: Principal, case: dict, row: dict) -> UUID:
     return row["client_uuid"]
 
 
+def _apply_note(conn, p: Principal, case: dict, row: dict) -> UUID:
+    """E13, R20-BR4, R20-BR8: a typed note is final; a voice note waits for its audio (O31, R07-BR8)."""
+    voice = row["action_type"] == "NOTE_VOICE"
+    body = _parse(NoteVoicePayload if voice else NoteTextPayload, row["payload"])
+    if voice and not body.consent_given:
+        raise Rejected("a voice note needs the borrower's consent; type the note instead (R20-BR4)")
+    text = None if voice else body.text.strip()
+    if not voice and not text:
+        raise Rejected("payload.text is empty")
+    if voice and conn.execute("SELECT 1 FROM note WHERE audio_sha256 = %s", (body.audio_sha256,)).fetchone():
+        raise Rejected("this audio already belongs to another note (R07-BR8)")
+    conn.execute(
+        """INSERT INTO note (id, lender_id, case_id, agent_id, kind, language, text, consent_given, audio_sha256,
+               audio_bytes, duration_s, state, captured_at, gps_time, retain_until)
+           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+        (row["client_uuid"], p.lender_id, case["id"], p.user_id, "VOICE" if voice else "TEXT", body.language, text,
+         True if voice else None, body.audio_sha256 if voice else None, body.audio_bytes if voice else None,
+         body.duration_s if voice else None, "CAPTURED" if voice else "SYNCED", body.captured_at, row["gps_time"],
+         guard.add_months(body.captured_at, 6) if voice else None),
+    )
+    # Never the note text in the audit chain or the event (R15-BR2).
+    event = {"kind": "VOICE" if voice else "TEXT", "language": body.language, **({"consent_given": True} if voice else {})}
+    seq = _record(conn, p, case, "NOTE_CAPTURED", "note", row["client_uuid"], event, row=row)
+    outbox.emit(
+        conn, lender_id=p.lender_id, event_type="note.captured", entity="note", entity_id=row["client_uuid"],
+        case_id=case["id"], actor_id=p.user_id, actor_role=p.role, audit_seq=seq, payload=event,
+    )
+    return row["client_uuid"]
+
+
 HANDLERS = {
+    "NOTE_TEXT": _apply_note,
+    "NOTE_VOICE": _apply_note,
     "VISIT_CHECKIN": _apply_visit_checkin,
     "OUTCOME": _apply_outcome,
     "PROMISE": _apply_promise,
@@ -569,19 +629,22 @@ def _apply_row(conn, p: Principal, row: dict) -> dict:
             reason = f"Reassigned by your manager on {reassigned_at.astimezone(classification.IST).strftime('%d %b %Y')} (R04-BR13)"
         else:
             reason = "the case was reassigned (R04-BR13)"
-        # R04-BR13: visits (and TK-21 notes) captured before reassignment stay on the case for the new owner.
+        # R04-BR13: visits and notes captured before reassignment stay on the case for the new owner.
         capture_at = row["gps_time"] if row["gps_time"] is not None else row["device_time"]
         if (
             allocation["end_reason"] == "REASSIGNED"
-            and row["action_type"] == "VISIT_CHECKIN"
+            and row["action_type"] in KEPT_AFTER_REASSIGN
             and reassigned_at is not None
             and capture_at < reassigned_at
         ):
             try:
                 with conn.transaction():
-                    entity_id, _visit_res, rule_ids, warnings = _apply_visit_checkin(
-                        conn, p, case, row, alloc=allocation
-                    )
+                    if row["action_type"] == "VISIT_CHECKIN":
+                        entity_id, _visit_res, rule_ids, warnings = _apply_visit_checkin(
+                            conn, p, case, row, alloc=allocation
+                        )
+                    else:
+                        entity_id = HANDLERS[row["action_type"]](conn, p, case, row)
                 preserved = True
             except Rejected as exc:
                 result, reason = "REJECTED_INVALID", str(exc)
@@ -710,6 +773,16 @@ _TABLES = {
                         received_at, distance_m, flags, sync_result, rule_ids, updated_at, deleted_at,
                         case_id AS _case_id, updated_at AS _changed_at
                  FROM visit""",
+    # Notes on the agent's cases with the latest transcript only: the history is L2 and above (R20-BR7).
+    # The audio itself is never pulled (R07-BR3).
+    "notes": """SELECT n.id, n.case_id, (n.agent_id = %(me)s) AS is_mine, n.kind, n.language, n.text, n.state,
+                       n.transcribe_attempts, n.duration_s, n.captured_at, n.gps_time, n.uploaded_at,
+                       (n.audio_ref IS NOT NULL) AS audio_uploaded, v.text AS transcript,
+                       v.version AS transcript_version, n.updated_at, n.deleted_at,
+                       n.case_id AS _case_id, GREATEST(n.updated_at, coalesce(v.created_at, n.updated_at)) AS _changed_at
+                FROM note n
+                LEFT JOIN LATERAL (SELECT text, version, created_at FROM transcript_version
+                                   WHERE note_id = n.id ORDER BY version DESC LIMIT 1) v ON true""",
     "agent_tasks": """SELECT id, case_id, kind, promise_id, due_at, state, created_at, updated_at,
                              deleted_at, case_id AS _case_id, updated_at AS _changed_at
                       FROM agent_task WHERE agent_id = %(me)s""",

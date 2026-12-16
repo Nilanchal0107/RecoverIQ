@@ -38,3 +38,7 @@ MIGRATIONS_DIR = os.environ.get(
     "MIGRATIONS_DIR",
     os.path.join(os.path.dirname(__file__), "..", "..", "migrations"),
 )
+# Voice notes are files on the VM's data disk; the database holds their path (AD-14, R20-BR5).
+FILE_STORE_DIR = os.environ.get("FILE_STORE_DIR") or os.path.join(os.path.dirname(__file__), "..", "..", "data", "files")
+# The AI worker's service token: it can only pull jobs and post results (Architecture §5, AD-13).
+WORKER_TOKEN = os.environ.get("WORKER_TOKEN", "")

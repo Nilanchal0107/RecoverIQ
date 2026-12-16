@@ -31,6 +31,7 @@ import {
   TrackBadge,
 } from '../components/ui'
 import { ApiError } from '../api'
+import { NoteDetail } from '../components/cases/NoteDetail'
 import { formatErrorMessage, formatInrFromPaise, formatIstDateTime } from '../lib/format'
 
 export default function CaseDetail() {
@@ -563,6 +564,7 @@ export default function CaseDetail() {
               <option value="VISIT">Visits</option>
               <option value="MFI_MEETING">MFI meetings</option>
               <option value="OUTCOME">Outcomes</option>
+              <option value="NOTE">Notes</option>
             </select>
           </div>
           <div className="card-body">
@@ -590,6 +592,13 @@ export default function CaseDetail() {
                     )}
                     {item.rule_ids && item.rule_ids.length > 0 && (
                       <div className="tl-note mono">Rules: {item.rule_ids.join(', ')}</div>
+                    )}
+                    {item.kind === 'NOTE' && (
+                      <NoteDetail
+                        item={item}
+                        canPlay={!!me?.permissions.includes('O57')}
+                        canSeeHistory={!!me?.permissions.includes('O58')}
+                      />
                     )}
                     {item.recording_id && canPlayRecording && (
                       <div className="tl-note" style={{ marginTop: 6 }}>

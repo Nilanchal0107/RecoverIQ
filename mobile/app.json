@@ -9,7 +9,8 @@
       "versionCode": 1,
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_FINE_LOCATION"
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.RECORD_AUDIO"
       ],
       "blockedPermissions": [
         "android.permission.ACCESS_BACKGROUND_LOCATION",
@@ -32,6 +33,12 @@
           "locationWhenInUsePermission": "Allow RecoverIQ to stamp visit check-in GPS coordinates while you use the app.",
           "isAndroidBackgroundLocationEnabled": false,
           "isAndroidForegroundServiceEnabled": false
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow RecoverIQ to record a borrower note, only after the borrower agrees."
         }
       ]
     ]

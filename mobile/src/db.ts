@@ -1,10 +1,13 @@
 import * as Crypto from "expo-crypto";
+import * as FileSystem from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
 import * as SQLite from "expo-sqlite";
 
 // The local database: the cache of pulled records and the outbox (Offline Sync Spec §1, §2; R07-BR4, R07-BR5).
 const DB_NAME = "recoveriq.db";
 export const DB_KEY_KEY = "recoveriq.db-key";
+// Voice notes waiting for upload, in app storage (not the cache, which Android may clear).
+export const NOTES_DIR = `${FileSystem.documentDirectory}notes/`;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS outbox (
@@ -29,6 +32,12 @@ CREATE TABLE IF NOT EXISTS records (
 );
 CREATE INDEX IF NOT EXISTS records_case ON records (case_id);
 CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+-- Voice-note audio not yet confirmed by the server; a pull never touches it (R07-BR8, R20-BR5).
+CREATE TABLE IF NOT EXISTS audio_queue (
+  note_id TEXT PRIMARY KEY,
+  uri TEXT NOT NULL,
+  sha256 TEXT NOT NULL
+);
 `;
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -71,4 +80,5 @@ export async function wipeDb() {
   await db?.closeAsync();
   await SQLite.deleteDatabaseAsync(DB_NAME).catch(() => undefined);  // none yet is fine
   await SecureStore.deleteItemAsync(DB_KEY_KEY);
+  await FileSystem.deleteAsync(NOTES_DIR, { idempotent: true });  // unsent voice notes go with the database
 }

@@ -4,10 +4,11 @@ import NetInfo from "@react-native-community/netinfo";
 import * as Crypto from "expo-crypto";
 import { AuthError, request } from "./auth";
 import { openDb, wipeDb } from "./db";
+import { uploadPendingAudio } from "./notes";
 
 // Offline sync: outbox push, then cursor pull (Offline Sync Spec §2, §3; R07-BR5 to R07-BR9, R21-BR8).
 
-export const SCHEMA_VERSION = 5;  // the server's sync_service.SCHEMA_VERSION
+export const SCHEMA_VERSION = 6;  // the server's sync_service.SCHEMA_VERSION
 const BATCH = 50;  // R07-BR5
 export const BACKOFF_MS = [5_000, 30_000, 120_000, 300_000];  // 5 s, 30 s, 2 min, then every 5 min (R07-BR5)
 const PULL_EVERY_MS = 60_000;  // R21-BR8
@@ -286,6 +287,7 @@ async function pull(tokens: TokenSource, full: boolean) {
 /** Push always runs before pull, so the pull already holds the phone's own work (Offline Sync Spec §3). */
 export async function syncOnce(tokens: TokenSource) {
   await pushAll(tokens);
+  await uploadPendingAudio(tokens);  // JSON first, then audio (R07-BR8, Sync T10)
   try {
     await pull(tokens, false);
   } catch (e) {
