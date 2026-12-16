@@ -192,6 +192,7 @@ export function WorklistScreen({
                   <StatusBadge status={item.status} lang={lang} />
                   {item.dueToday ? <ToneBadge tone="brand" symbol="◷" label={translate(lang, "chipDueToday")} bold /> : null}
                   {item.brokenSinceSync ? <ToneBadge tone="bad" symbol="!" label={translate(lang, "chipBroken")} bold /> : null}
+                  {item.followUpRest ? <ToneBadge tone="warn" symbol="!" label={translate(lang, "taskFollowUpRest")} bold /> : null}
                   {item.openPromiseDue && !item.dueToday ? (
                     <ToneBadge tone="info" symbol="◷" label={`${translate(lang, "duePrefix")} ${formatDate(item.openPromiseDue, lang)}`} outline />
                   ) : null}

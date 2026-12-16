@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .core import config, crypto, errors
 from .core.db import connect
-from .domain import payment_gateway, payments_service
+from .domain import jobs_service, payment_gateway, payments_service
 from .routes import (
     agencies,
     agent_auth,
@@ -20,7 +20,7 @@ from .routes import (
     calls,
     cases,
     demo,
-    escalations,
+    followups,
     imports,
     nudges,
     payments,
@@ -55,6 +55,16 @@ async def _payment_poller():
             logger.error("Payment poller failed with %s", type(e).__name__)
 
 
+async def _hourly_jobs():
+    """Judge the promises and move late work up (R11-BR4 to R11-BR6, BR8): at the start, then every hour."""
+    while True:
+        try:
+            await asyncio.to_thread(jobs_service.run)
+        except Exception as e:
+            logger.error("Hourly jobs failed with %s", type(e).__name__)
+        await asyncio.sleep(config.HOURLY_JOBS_SECONDS)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     # Refuse to start with missing settings or with a database user that can change audit rows.
@@ -65,11 +75,12 @@ async def lifespan(_app: FastAPI):
         problem = least_privilege_problem(conn) or payment_gateway.settings_problem()
     if problem:
         raise RuntimeError(problem)
-    poller = asyncio.create_task(_payment_poller())
+    jobs = [asyncio.create_task(_payment_poller()), asyncio.create_task(_hourly_jobs())]
     yield
-    poller.cancel()
-    with suppress(asyncio.CancelledError):
-        await poller
+    for job in jobs:
+        job.cancel()
+        with suppress(asyncio.CancelledError):
+            await job
 
 
 def create_app(cors_origins: list[str] | None = None) -> FastAPI:
@@ -99,8 +110,8 @@ def create_app(cors_origins: list[str] | None = None) -> FastAPI:
     application.include_router(sync.router)
     application.include_router(payments.router)
     application.include_router(visits.router)
+    application.include_router(followups.router)
     application.include_router(calls.router)
-    application.include_router(escalations.router)
     return application
 
 

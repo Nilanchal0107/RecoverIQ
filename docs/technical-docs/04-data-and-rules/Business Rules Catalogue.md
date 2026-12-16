@@ -350,7 +350,7 @@ Each escalation carries its reason, next action, owner and due time (R11-BR6).
 
 | Cause | Trigger | First owner | Rule |
 |---|---|---|---|
-| `TASK_OVERDUE` | The agent's follow-up task (call within 1 day after a broken promise) not done | L2 of the branch | R11-BR5 |
+| `TASK_OVERDUE` | The agent's follow-up task (call within 1 day after a broken promise) not done, or a promise broke and no agent can do the task | L2 of the branch | R11-BR5 |
 | `PTP_BROKEN_REPEAT` | Second `BROKEN` promise on the case within 60 days | L2; next action "review the case" | R11-BR5 |
 | `LATE_VIOLATION` | Offline action broke a hard block (`FLAGGED_VIOLATION`) | L2 | R15-BR5 |
 | `FLAGGED_VISIT` | Visit from a mock location | L2 | R06-BR4 |

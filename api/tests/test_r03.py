@@ -137,7 +137,7 @@ def test_r03_ac2_time_triggers_and_signals_move_digital_to_field_and_field_never
     # Give D14P an open promise, D14C a partial confirmed payment, and PTP2 one broken promise.
     conn.execute(
         """INSERT INTO promise_to_pay (lender_id, case_id, amount, due_date, deadline_at, state, created_by)
-           VALUES (%s, %s, 50000, '2026-12-20', '2026-12-21T00:00:00Z', 'CREATED', %s)""",
+           VALUES (%s, %s, 50000, '2026-12-24', '2026-12-25T18:29:00Z', 'CREATED', %s)""",
         (lender["lender"], c_d14p["id"], lender["users"]["l1.north"][0]),
     )
     case_state.apply_confirmed_payment(

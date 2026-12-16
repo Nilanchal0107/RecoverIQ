@@ -5,14 +5,27 @@ Each pushed row is applied in its own transaction, so a 5xx never loses the rows
 phone's resend gets DUPLICATE for those.
 """
 
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 from typing import Literal
 from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
 
 from ..core.errors import ApiError
-from . import audit, case_state, classification, guard, outbox, pii, rules_service, scoring, settings_service
+from . import (
+    audit,
+    case_state,
+    classification,
+    disputes_service,
+    escalations_service,
+    guard,
+    outbox,
+    pii,
+    promises_service,
+    rules_service,
+    scoring,
+    settings_service,
+)
 from .auth import Principal
 
 SCHEMA_VERSION = 5  # bump when the pulled tables change shape: phones then resync in full (R07-BR7)
@@ -117,81 +130,34 @@ def _record(
     )
 
 
-def _transition_if_allowed(conn, p: Principal, case: dict, to_status: str, cause: str) -> None:
-    """An event never forces a status: if the move is no longer allowed, the status stays (R21-BR11)."""
-    if case["status"] not in case_state.CAUSE_RULES[cause].from_statuses:
-        return
-    case_state.transition_case(
-        conn, lender_id=p.lender_id, case_id=case["id"], to_status=to_status, cause=cause,
-        actor_id=p.user_id, actor_role=p.role,
-    )
+def _captured(row: dict) -> datetime:
+    """The time of the action on the phone: the GPS time where there was a fix."""
+    return row["gps_time"] or row["device_time"]
 
 
 def _apply_promise(conn, p: Principal, case: dict, row: dict) -> UUID:
-    """R11-BR1: ₹ up to the overdue amount, due within 30 days; a new promise replaces the open one."""
+    """R11-BR1. The phone uses the real clock, so the demo offset gives the same moment on the business clock."""
     body = _parse(PromisePayload, row["payload"])
-    now = classification.effective_now(conn, p.lender_id)
-    # Judged on the day it was captured, by GPS time where there was a fix, not the day it synced.
-    captured = row["gps_time"] or row["device_time"]
-    today = min(now, captured).astimezone(classification.IST).date()
-    is_open = case["status"] not in case_state.TERMINAL_STATUSES
-    if is_open and body.amount > case["overdue_amount"]:
-        raise Rejected("amount is more than the overdue amount (R11-BR1)")
-    if not today <= body.due_date <= today + timedelta(days=30):
-        raise Rejected("due_date must be from today to 30 days ahead (R11-BR1)")
-    deadline = datetime.combine(body.due_date + timedelta(days=1), time(23, 59), classification.IST)  # R11-BR2 grace
-    old = None
-    if is_open:
-        old = conn.execute(
-            "UPDATE promise_to_pay SET state = 'CANCELLED', judged_at = %s"
-            " WHERE case_id = %s AND lender_id = %s AND state = 'CREATED' RETURNING id",
-            (now, case["id"], p.lender_id),
-        ).fetchone()
-    # A promise for a case already PAID or CLOSED goes into the timeline only (R21-BR11): it is never judged.
-    conn.execute(
-        """INSERT INTO promise_to_pay (id, lender_id, case_id, amount, due_date, deadline_at, borrower_words, state,
-               created_by, judged_at)
-           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
-        (row["client_uuid"], p.lender_id, case["id"], body.amount, body.due_date, deadline, body.borrower_words,
-         "CREATED" if is_open else "CANCELLED", p.user_id, None if is_open else now),
-    )
-    if old is not None:
-        conn.execute("UPDATE promise_to_pay SET replaced_by_id = %s WHERE id = %s", (row["client_uuid"], old["id"]))
-    event = {"amount": body.amount, "due_date": body.due_date.isoformat(), "replaced_id": old and old["id"]}
-    seq = _record(conn, p, case, "PROMISE_RECORDED", "promise_to_pay", row["client_uuid"], event)
-    outbox.emit(
-        conn, lender_id=p.lender_id, event_type="promise.created", entity="promise_to_pay",
-        entity_id=row["client_uuid"], case_id=case["id"], actor_id=p.user_id, actor_role=p.role, audit_seq=seq,
-        payload=event,
-    )
-    _transition_if_allowed(conn, p, case, "PTP", "PROMISE_RECORDED")
-    return row["client_uuid"]
+    offset = classification.effective_now(conn, p.lender_id) - conn.execute("SELECT now() AS t").fetchone()["t"]
+    try:
+        return promises_service.record(
+            conn, lender_id=p.lender_id, case_id=case["id"], actor_id=p.user_id, actor_role=p.role, amount=body.amount,
+            due_date=body.due_date, borrower_words=body.borrower_words, promise_id=row["client_uuid"],
+            captured_at=_captured(row), made_at=_captured(row) + offset)
+    except ApiError as exc:
+        raise Rejected(exc.message) from None
 
 
 def _apply_dispute(conn, p: Principal, case: dict, row: dict) -> UUID:
-    """R11-BR7, R11-BR8: owned at the level the lender set for its type; the case becomes DISPUTED."""
+    """R11-BR7, R11-BR8."""
     body = _parse(DisputePayload, row["payload"])
-    note = (body.note or "").strip() or None
-    if body.type == "OTHER" and note is None:
-        raise Rejected("payload.note is required for OTHER (R11-BR8)")
-    level = settings_service.dispute_owners(conn, p.lender_id)[body.type]
-    owner, level = case_state.manager_for(conn, lender_id=p.lender_id, branch_id=case["branch_id"], level=level)
-    if owner is None:
-        raise Rejected("no active manager can own this dispute (R11-BR8)")
-    now = classification.effective_now(conn, p.lender_id)
-    conn.execute(
-        """INSERT INTO dispute (id, lender_id, case_id, type, note, raised_by, owner_user_id, level, state, due_at)
-           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'OPEN', %s)""",
-        (row["client_uuid"], p.lender_id, case["id"], body.type, note, p.user_id, owner, level, now + timedelta(days=7)),
-    )
-    seq = _record(conn, p, case, "DISPUTE_OPENED", "dispute", row["client_uuid"], {"type": body.type, "level": level})
-    outbox.emit(
-        conn, lender_id=p.lender_id, event_type="dispute.opened", entity="dispute", entity_id=row["client_uuid"],
-        case_id=case["id"], actor_id=p.user_id, actor_role=p.role, audit_seq=seq,
-        payload={"type": body.type, "level": level, "owner_user_id": owner},
-    )
-    _transition_if_allowed(conn, p, case, "DISPUTED", "DISPUTE_RAISED")
-    return row["client_uuid"]
+    try:
+        return disputes_service.record(
+            conn, lender_id=p.lender_id, case_id=case["id"], actor_id=p.user_id, actor_role=p.role, kind=body.type,
+            note=body.note, dispute_id=row["client_uuid"])
+    except ApiError as exc:
+        fields = exc.extra.get("errors")
+        raise Rejected(f"payload.{fields[0]['field']}: {fields[0]['message']}" if fields else exc.message) from None
 
 
 def _ensure_no_conduct_block(conn, lender_id: UUID, case: dict) -> None:
@@ -311,35 +277,6 @@ def _accuracy_band(fix_source: str, accuracy_m: float | None) -> str:
     if accuracy_m <= 200:
         return "WEAK"
     return "POOR"
-
-
-def _open_visit_escalation(
-    conn, p: Principal, case: dict, *, cause: str, visit_id: UUID, next_action: str,
-) -> None:
-    """Open an L2 escalation for a mocked visit (R06-BR4) or offline guard violation (R15-BR5)."""
-    owner, level = case_state.manager_for(conn, lender_id=p.lender_id, branch_id=case["branch_id"], level="L2")
-    if owner is None:
-        return
-    now = classification.effective_now(conn, p.lender_id)
-    esc = conn.execute(
-        """INSERT INTO escalation (
-               lender_id, case_id, cause, source_entity, source_id, owner_user_id, level, next_action, due_at, state
-           )
-           VALUES (%s, %s, %s, 'visit', %s, %s, %s, %s, %s, 'OPEN')
-           RETURNING *""",
-        (p.lender_id, case["id"], cause, visit_id, owner, level, next_action, now + timedelta(days=3)),
-    ).fetchone()
-    seq = audit.record(
-        conn, lender_id=p.lender_id, actor_id=case_state.SYSTEM_ACTOR_ID, actor_role="SYSTEM",
-        action="ESCALATION_OPENED", entity="escalation", entity_id=esc["id"],
-        payload={"case_id": case["id"], "cause": cause, "level": level, "owner_user_id": owner, "visit_id": visit_id},
-        org_unit_id=case["branch_id"],
-    )
-    outbox.emit(
-        conn, lender_id=p.lender_id, event_type="escalation.opened", entity="escalation", entity_id=esc["id"],
-        case_id=case["id"], actor_id=case_state.SYSTEM_ACTOR_ID, actor_role="SYSTEM", audit_seq=seq,
-        payload={"cause": cause, "level": level, "owner_user_id": owner, "visit_id": visit_id},
-    )
 
 
 def _apply_visit_checkin(
@@ -465,8 +402,8 @@ def _apply_visit_checkin(
             audit_seq=seq, payload={"flags": flags, "distance_m": distance_m, "accuracy_band": band, "fix_source": body.fix_source},
         )
     if "MOCK_LOCATION" in flags:
-        _open_visit_escalation(
-            conn, p, case, cause="FLAGGED_VISIT", visit_id=row["client_uuid"],
+        escalations_service.open_escalation(
+            conn, case=case, cause="FLAGGED_VISIT", source_entity="visit", source_id=row["client_uuid"],
             next_action="Review mock-location check-in (R06-BR4)",
         )
     if rule_ids:
@@ -475,8 +412,8 @@ def _apply_visit_checkin(
             case_id=case["id"], case_version=case["version"], actor_id=p.user_id, actor_role=p.role,
             audit_seq=seq, payload={"rule_ids": rule_ids, "action": "VISIT_CHECKIN"},
         )
-        _open_visit_escalation(
-            conn, p, case, cause="LATE_VIOLATION", visit_id=row["client_uuid"],
+        escalations_service.open_escalation(
+            conn, case=case, cause="LATE_VIOLATION", source_entity="visit", source_id=row["client_uuid"],
             next_action=f"Review offline visit check-in rule violation ({', '.join(rule_ids)})",
         )
     if case["status"] not in case_state.TERMINAL_STATUSES:
@@ -548,8 +485,9 @@ def _apply_row(conn, p: Principal, row: dict) -> dict:
     if conn.execute("SELECT 1 FROM sync_change WHERE idempotency_key = %s", (key,)).fetchone():
         return {**out, "result": "DUPLICATE"}
 
+    # Lock the case before the audit chain, as all the other writers do. If not, two writers can wait for each other.
     case = conn.execute(
-        "SELECT * FROM collection_case WHERE id = %s AND lender_id = %s", (row["case_id"], p.lender_id)
+        "SELECT * FROM collection_case WHERE id = %s AND lender_id = %s FOR UPDATE", (row["case_id"], p.lender_id)
     ).fetchone()
     entity_id, reason, rule_ids, warnings = None, None, [], []
     reassigned_at, preserved = None, False

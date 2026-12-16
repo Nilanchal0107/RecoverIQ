@@ -125,6 +125,7 @@ export type WorklistItem = {
   openPromiseAmount: number | null;
   dueToday: boolean;
   brokenSinceSync: boolean;
+  followUpRest: boolean;
   unsentCount: number;
   readOnly: boolean;
   reassignedAt: string | null;
@@ -342,6 +343,8 @@ function buildWorklistItem(input: BuildWorklistInput): WorklistItem {
     openPromiseAmount: openPromise?.amount ?? null,
     dueToday,
     brokenSinceSync,
+    // Partly kept promise: the agent follows up on the rest (R11-BR5). It does not change the order (R05-BR3).
+    followUpRest: tasks.some((t) => t.state === "OPEN" && t.kind === "FOLLOW_UP_REST"),
     unsentCount,
     readOnly,
     reassignedAt: c.reassigned_at ?? null,
