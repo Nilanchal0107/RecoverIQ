@@ -1,19 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { OSM_TILE_SIZE as TILE_SIZE, type OsmPoint as Point, buildOsmTiles, projectWorldPx } from '../lib/osm'
 
-type Point = { lat: number; lng: number }
-
-const TILE_SIZE = 256
 const DEFAULT_WIDTH = 440
 const VIEW_HEIGHT = 220
-
-function projectWorldPx(lat: number, lng: number, zoom: number): { x: number; y: number } {
-  const clampedLat = Math.max(-85.05112878, Math.min(85.05112878, lat))
-  const scale = TILE_SIZE * 2 ** zoom
-  const x = ((lng + 180) / 360) * scale
-  const sinLat = Math.sin((clampedLat * Math.PI) / 180)
-  const y = (0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI)) * scale
-  return { x, y }
-}
 
 function chooseZoom(visit: Point | null, centroid: Point | null, viewWidth: number): number {
   if (!visit || !centroid) return 15
@@ -77,28 +66,7 @@ export default function VisitPinMap({
     if (!center) return null
 
     const zoom = chooseZoom(visitPoint, centroidPoint, viewWidth)
-    const maxTile = 2 ** zoom
-    const centerPx = projectWorldPx(center.lat, center.lng, zoom)
-    const originX = centerPx.x - viewWidth / 2
-    const originY = centerPx.y - VIEW_HEIGHT / 2
-
-    const startTx = Math.floor(originX / TILE_SIZE)
-    const endTx = Math.floor((originX + viewWidth) / TILE_SIZE)
-    const startTy = Math.floor(originY / TILE_SIZE)
-    const endTy = Math.floor((originY + VIEW_HEIGHT) / TILE_SIZE)
-    const tiles: { key: string; url: string; left: number; top: number }[] = []
-    for (let tx = startTx; tx <= endTx; tx += 1) {
-      for (let ty = startTy; ty <= endTy; ty += 1) {
-        if (ty < 0 || ty >= maxTile) continue
-        const wrappedX = ((tx % maxTile) + maxTile) % maxTile
-        tiles.push({
-          key: `${zoom}-${tx}-${ty}`,
-          url: `https://tile.openstreetmap.org/${zoom}/${wrappedX}/${ty}.png`,
-          left: tx * TILE_SIZE - originX,
-          top: ty * TILE_SIZE - originY,
-        })
-      }
-    }
+    const { tiles, originX, originY } = buildOsmTiles(center, zoom, viewWidth, VIEW_HEIGHT)
 
     const toView = (p: Point) => {
       const world = projectWorldPx(p.lat, p.lng, zoom)

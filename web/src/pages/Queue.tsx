@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useNavigate, useOutletContext } from 'react-router-dom'
+import { useNavigate, useOutletContext, useSearchParams } from 'react-router-dom'
 import { RefreshCw, Search } from 'lucide-react'
 import {
   getOrgUnits,
@@ -19,6 +19,7 @@ type TrackFilter = 'ALL' | CaseTrack
 
 export default function Queue() {
   const nav = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const me = useOutletContext<Me | undefined>()
   const [tree, setTree] = useState<OrgTree>()
   const [items, setItems] = useState<CaseSummary[]>([])
@@ -27,13 +28,34 @@ export default function Queue() {
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState('')
 
-  const [track, setTrack] = useState<TrackFilter>('ALL')
-  const [band, setBand] = useState<'ALL' | ScoreBand>('ALL')
-  const [bucket, setBucket] = useState<'ALL' | AssetTag>('ALL')
-  const [status, setStatus] = useState<string>('ALL')
-  const [branchId, setBranchId] = useState<string>('ALL')
-  const [q, setQ] = useState('')
+  const [track, setTrack] = useState<TrackFilter>(() => (searchParams.get('track') as TrackFilter) || 'ALL')
+  const [band, setBand] = useState<'ALL' | ScoreBand>(() => (searchParams.get('band') as 'ALL' | ScoreBand) || 'ALL')
+  const [bucket, setBucket] = useState<'ALL' | AssetTag>(() => (searchParams.get('asset_tag') as 'ALL' | AssetTag) || 'ALL')
+  const [status, setStatus] = useState<string>(() => searchParams.get('status') || 'ALL')
+  const [branchId, setBranchId] = useState<string>(() => searchParams.get('branch_id') || 'ALL')
+  const [regionId, setRegionId] = useState<string>(() => searchParams.get('region_id') || 'ALL')
+  const [portfolioId, setPortfolioId] = useState<string>(() => searchParams.get('portfolio_id') || 'ALL')
+  const [q, setQ] = useState(() => searchParams.get('q') || '')
   const [language, setLanguage] = useState<ScoreLanguage>('en')
+
+  useEffect(() => {
+    const trackParam = (searchParams.get('track') as TrackFilter) || 'ALL'
+    const bandParam = (searchParams.get('band') as 'ALL' | ScoreBand) || 'ALL'
+    const bucketParam = (searchParams.get('asset_tag') as 'ALL' | AssetTag) || 'ALL'
+    const statusParam = searchParams.get('status') || 'ALL'
+    const branchParam = searchParams.get('branch_id') || 'ALL'
+    const regionParam = searchParams.get('region_id') || 'ALL'
+    const portfolioParam = searchParams.get('portfolio_id') || 'ALL'
+    const queryParam = searchParams.get('q') || ''
+    setTrack(trackParam)
+    setBand(bandParam)
+    setBucket(bucketParam)
+    setStatus(statusParam)
+    setBranchId(branchParam)
+    setRegionId(regionParam)
+    setPortfolioId(portfolioParam)
+    setQ(queryParam)
+  }, [searchParams])
 
   useEffect(() => {
     if (!me?.permissions.includes('O42')) return
@@ -51,11 +73,13 @@ export default function Queue() {
       asset_tag: bucket === 'ALL' ? undefined : bucket,
       status: status === 'ALL' ? undefined : status,
       branch_id: branchId === 'ALL' ? undefined : branchId,
+      region_id: regionId === 'ALL' ? undefined : regionId,
+      portfolio_id: portfolioId === 'ALL' ? undefined : portfolioId,
       q: q.trim() || undefined,
       limit: '50',
       cursor: cursor ?? undefined,
     }),
-    [track, band, bucket, status, branchId, q],
+    [track, band, bucket, status, branchId, regionId, portfolioId, q],
   )
 
   const load = useCallback(
@@ -182,6 +206,22 @@ export default function Queue() {
               onChange={(e) => setQ(e.target.value)}
             />
           </label>
+          {(regionId !== 'ALL' || portfolioId !== 'ALL') && (
+            <button
+              type="button"
+              className="btn sm"
+              onClick={() => {
+                setRegionId('ALL')
+                setPortfolioId('ALL')
+                const next = new URLSearchParams(searchParams)
+                next.delete('region_id')
+                next.delete('portfolio_id')
+                setSearchParams(next)
+              }}
+            >
+              Clear scope slice
+            </button>
+          )}
           <span className="muted num" style={{ marginLeft: 'auto', fontSize: 12.5 }}>
             {loading ? 'Loading…' : `${items.length} open ${items.length === 1 ? 'case' : 'cases'}`}
           </span>

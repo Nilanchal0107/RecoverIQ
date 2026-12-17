@@ -164,6 +164,10 @@ REQUESTS = {
     "O29": ("POST", "/api/calls", {"case_id": str(uuid.uuid4())}),
     "O55": ("POST", f"/api/calls/{uuid.uuid4()}/end", {}),
     "O56": ("GET", f"/api/recordings/{uuid.uuid4()}/audio", None),
+    "O2": ("GET", "/api/dashboards/summary", None),
+    "O49": ("GET", "/api/dashboards/live", None),
+    "O23": ("GET", "/api/leaderboard", None),
+    "O79": ("GET", f"/api/leaderboard/agents/{uuid.uuid4()}/events", None),
 }
 HTTP_CELLS = [(role, op) for op in REQUESTS for role in matrix_doc.ROLES]
 
@@ -185,6 +189,11 @@ def test_r17_ac1_the_server_allows_or_refuses_each_built_route_as_the_matrix_say
         # A malformed CSV makes an allowed request return MISSING_HEADER without inserting rows.
         r = client.post(path, headers=headers, files={"file": ("bad.csv", b"bad", "text/csv")},
                         data={"is_synthetic": "true"})
+    elif op == "O49" and role in matrix_doc.roles_of(op, DOC_ROWS):
+        with client.stream("GET", path, headers=headers) as stream_resp:
+            next(stream_resp.iter_lines(), None)
+            assert stream_resp.status_code != 403
+        return
     else:
         r = client.request(method, path, headers=headers, json=body)
     if role in matrix_doc.roles_of(op, DOC_ROWS):

@@ -24,7 +24,14 @@ def get_settings(p: Principal = Depends(require("O93")), conn=Depends(get_db)):
 
 @router.put("/settings/{key}", operation_id="O18")  # W10, W19 (R08-BR1, R12-BR1, R11-BR8, R06-BR5, CR-19)
 def put_setting(
-    key: Literal["unit_costs", "dispute_owners", "channel_switches", "far_visit_km", "cash_limit"],
+    key: Literal[
+        "unit_costs",
+        "dispute_owners",
+        "channel_switches",
+        "far_visit_km",
+        "cash_limit",
+        "fair_score_weights",
+    ],
     body: SettingBody,
     p: Principal = Depends(require("O18")),
     conn=Depends(get_db),

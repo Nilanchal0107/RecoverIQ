@@ -364,10 +364,14 @@ def notice_moved(conn, old_id: UUID, new_id: UUID) -> None:
 
 def _activated(conn, p: Principal, *, allocation_id: UUID, case_id: UUID, agent_id: UUID, notice: dict,
                channel: str, now: datetime, action: str, rule_ids: list[str]) -> dict:
+    # R13-BR1: snapshot initial exposure and bucket at confirmation so Fair Score uses allocation-time values.
     row = conn.execute(
         """UPDATE allocation SET state = 'ACTIVE', confirmed_by = %s, confirmed_at = %s, notice_channel = %s,
-                  notice_attempt_id = %s, notice_sent_at = %s, visitable_from = %s
-           WHERE id = %s RETURNING *""",
+                  notice_attempt_id = %s, notice_sent_at = %s, visitable_from = %s,
+                  overdue_at_allocation = c.overdue_amount, asset_tag_at_allocation = c.asset_tag
+           FROM collection_case c
+           WHERE allocation.id = %s AND c.id = allocation.case_id AND c.lender_id = allocation.lender_id
+           RETURNING allocation.*""",
         (p.user_id, now, channel, notice["notice_attempt_id"], notice["notice_sent_at"],
          notice["visitable_from"], allocation_id),
     ).fetchone()

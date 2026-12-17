@@ -4,6 +4,7 @@ import re
 import uuid
 
 import pytest
+from fastapi.sse import EventSourceResponse
 
 from app.seed import seed_lender
 from tests.conftest import PASSWORD, events, sign_in
@@ -47,14 +48,20 @@ def test_r22_ac3_an_empty_second_lender_sees_none_of_the_first_lenders_data(conn
     assert "Alpha Recovery Agency" in own and "411001" in own
 
     gets = [r for r in api_routes() if "GET" in r.methods]
-    assert {r.operation_id for r in gets} >= {"O3", "O4", "O10", "O42", "O47", "O80", "O85", "O88", "O93", "O94", "O90", "O24"}
+    assert {r.operation_id for r in gets} >= {"O3", "O4", "O10", "O42", "O47", "O49", "O80", "O85", "O88", "O93", "O94", "O90", "O24"}
     for who in ("exec", "l1.north", "l1.south", "l2.alpha"):
         headers = sign_in(client, b["users"][who][1])
         for route in gets:
             path = re.sub(r"\{(\w+)\}", lambda m: str(known.get(m[1], uuid.uuid4())), route.path)
-            r = client.get(path, headers=headers)
-            assert r.status_code < 500, (who, path, r.text)
-            leaked = [m for m in markers if m in r.text]
+            if route.response_class is EventSourceResponse:
+                with client.stream("GET", path, headers=headers) as stream_resp:
+                    assert stream_resp.status_code < 500, (who, path)
+                    body_text = next(stream_resp.iter_lines(), "")
+            else:
+                r = client.get(path, headers=headers)
+                assert r.status_code < 500, (who, path, r.text)
+                body_text = r.text
+            leaked = [m for m in markers if m in body_text]
             assert not leaked, (who, route.operation_id, path, leaked)
 
     # The lists of the empty lender are empty, not just free of the first lender's names.

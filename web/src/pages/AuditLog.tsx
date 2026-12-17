@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Download, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { downloadAuditCsv, listAuditEvents, verifyChain, type AuditEvent, type Verify } from '../api'
 import { formatErrorMessage, formatIstDateTime, istDayBoundary } from '../lib/format'
@@ -14,6 +15,16 @@ const ACTIONS = [
   'USER_DEACTIVATED',
   'FIRST_EXEC_CREATED',
   'AUDIT_EXPORTED',
+  'PAYMENT_CONFIRMED',
+  'CASH_RECORDED',
+  'VISIT_RECORDED',
+  'CALL_COMPLETED',
+  'NUDGE_SENT',
+  'CASE_STATUS_CHANGED',
+  'CASE_AGED',
+  'DISPUTE_RESOLVED',
+  'SETTING_CHANGED',
+  'GUARD_DECISION',
 ]
 const RESULT_BADGE: Record<AuditEvent['result'], string> = {
   OK: 'b-ok',
@@ -22,8 +33,23 @@ const RESULT_BADGE: Record<AuditEvent['result'], string> = {
   FLAGGED: 'b-warn',
 }
 
+function readFiltersFromParams(sp: URLSearchParams): Record<string, string | undefined> {
+  const keys = ['entity', 'entity_id', 'actor_id', 'action', 'result', 'from', 'to']
+  const out: Record<string, string | undefined> = {}
+  for (const k of keys) {
+    const val = sp.get(k)
+    if (val) out[k] = val
+  }
+  return out
+}
+
 export default function AuditLog() {
-  const [filters, setFilters] = useState<Record<string, string | undefined>>({})
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [filters, setFilters] = useState<Record<string, string | undefined>>(() => readFiltersFromParams(searchParams))
+
+  useEffect(() => {
+    setFilters(readFiltersFromParams(searchParams))
+  }, [searchParams])
   const [items, setItems] = useState<AuditEvent[]>([])
   const [cursor, setCursor] = useState<string | null>(null)
   const [open, setOpen] = useState<number | null>(null)
@@ -128,7 +154,12 @@ export default function AuditLog() {
               </option>
             ))}
           </select>
-          <select className="select" aria-label="Action" onChange={(e) => setFilter('action', e.target.value)}>
+          <select
+            className="select"
+            aria-label="Action"
+            value={filters.action ?? ''}
+            onChange={(e) => setFilter('action', e.target.value)}
+          >
             <option value="">All actions</option>
             {ACTIONS.map((action) => (
               <option key={action}>{action}</option>
@@ -138,6 +169,7 @@ export default function AuditLog() {
             className="select"
             aria-label="Case or record ID"
             placeholder="Case or record ID"
+            value={filters.entity_id ?? ''}
             onChange={(e) => setFilter('entity_id', e.target.value.trim())}
           />
           <label className="muted">
@@ -156,6 +188,18 @@ export default function AuditLog() {
               onChange={(e) => setFilter('to', istDayBoundary(e.target.value, true))}
             />
           </label>
+          {(filters.from || filters.to || filters.action || filters.entity_id) && (
+            <button
+              type="button"
+              className="btn sm"
+              onClick={() => {
+                setFilters({})
+                setSearchParams(new URLSearchParams())
+              }}
+            >
+              Clear filters
+            </button>
+          )}
         </div>
         <div className="table-wrap">
           <table>

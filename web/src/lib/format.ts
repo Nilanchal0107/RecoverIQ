@@ -54,6 +54,29 @@ export function formatInrFromPaise(paise: number | null | undefined): string {
   }).format(rupees)
 }
 
+export function formatAsOfClock(iso: string): string {
+  return new Intl.DateTimeFormat('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone: 'Asia/Kolkata',
+  }).format(new Date(iso))
+}
+
+export function formatShortDate(iso: string): string {
+  if (!iso) return ''
+  return new Intl.DateTimeFormat('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Kolkata',
+  }).format(new Date(iso))
+}
+
+export function formatPct(rate: number): string {
+  return `${(rate * 100).toFixed(1)}%`
+}
+
 /** The India date of `now` plus `days`, as yyyy-mm-dd for a date input. */
 export function istDate(now: number, days = 0): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(now + days * 86_400_000))
