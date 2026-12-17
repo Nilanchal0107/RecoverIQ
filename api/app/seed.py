@@ -4,10 +4,10 @@ import csv
 import json
 import os
 import sys
+import uuid
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
-import uuid
 
 from .core import config
 from .core.db import connect
@@ -16,6 +16,8 @@ from .core.security import hasher
 from .domain import (
     agencies_service,
     allocation_service,
+    audit,
+    case_state,
     cash_service,
     classification,
     demo_service,
@@ -248,6 +250,10 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
         sc("SYN-DEMO-0014", "SC-14", "Alpha", dpd=40, bounces=1, missed=1, phone="+919800010014", lang="mr", pincode=spare[0]),
     ]
     _import(conn, imp, "seed-scripted.csv", script, as_of)
+    scripted_ids = {
+        _case_of(conn, lender_id, row["loan_account_no"])["id"]
+        for row in script
+    }
 
     # Allocate SC-05, SC-07, SC-10, SC-16 and SC-17 ten days back, so their `visitable_from` has already passed (CR-03). 11:00 India time
     # is inside the contact window (CR-07). The clock is cleared at the end.
@@ -361,6 +367,7 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
         # The phone uses the real clock. The server moves it to the simulated time.
         cash_service.record(conn, ag01, case=_case_of(conn, lender_id, "SYN-DEMO-0016"), payment_id=sc16_cash,
                             amount=400_000, captured_at=datetime.now(IST), gps_time=None)
+        _seed_demo_history(conn, a=a, out=out, as_of=as_of, l1=l1, region_of=region_of, scripted_ids=scripted_ids)
     finally:
         demo_service.set_simulated_time(conn, imp, None)
 
@@ -382,6 +389,133 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
     if files_dir:
         _write_demo_files(Path(files_dir), as_of, owned["Alpha"])
     return out
+
+
+def _seed_demo_history(conn, *, a: dict, out: dict, as_of: date, l1: dict, region_of: dict, scripted_ids: set) -> None:
+    """Populate realistic MTD/90d history on non-scripted cases so W02, W13 (incl. AG-10 unranked), and M13 have live data."""
+    lender_id = a["lender"]
+    imp = l1["North"]
+    alloc_dt = datetime.combine(as_of - timedelta(days=9), time(11, 0), tzinfo=IST)
+    today_dt = datetime.combine(as_of, time(10, 30), tzinfo=IST)
+
+    # Branch agent targets: keep AG-08 unallocated (no cert) and AG-10 <= 3 cases (< 5 -> not ranked on W13/M13).
+    plan = {
+        "Alpha": [("AG-01", 6, 4), ("AG-02", 6, 3), ("AG-03", 5, 2)],
+        "Bravo": [("AG-04", 6, 4), ("AG-05", 5, 3), ("AG-06", 5, 1)],
+        "Charlie": [("AG-07", 6, 3)],
+        "Delta": [("AG-09", 5, 2), ("AG-10", 3, 1)],
+    }
+
+    demo_service.set_simulated_time(conn, imp, alloc_dt)
+    allocated: list[tuple[dict, str, str, int, int]] = []
+    for branch, items in plan.items():
+        branch_id = a["branches"][branch]
+        pool = conn.execute(
+            """
+            SELECT * FROM collection_case
+            WHERE lender_id = %s AND branch_id = %s AND deleted_at IS NULL
+              AND status IN ('OPEN', 'IN_PROGRESS', 'PTP')
+            ORDER BY dpd DESC, overdue_amount DESC, id
+            LIMIT 40
+            """,
+            (lender_id, branch_id),
+        ).fetchall()
+        pool = [c for c in pool if c["id"] not in scripted_ids]
+        cursor_idx = 0
+        for agent_key, target_cases, paid_cases in items:
+            agent_id = out["agents"][agent_key]
+            mgr = l1[region_of[branch]]
+            slice_cases = pool[cursor_idx : cursor_idx + target_cases]
+            cursor_idx += len(slice_cases)
+            for idx, c in enumerate(slice_cases):
+                conn.execute("UPDATE collection_case SET track = 'FIELD' WHERE id = %s", (c["id"],))
+                prop = conn.execute(
+                    """
+                    INSERT INTO allocation (lender_id, case_id, agent_id, method, state, eligibility, reason, created_at, created_by)
+                    VALUES (%s, %s, %s, 'MANUAL', 'PROPOSED', '{}'::jsonb, 'Demo MTD history', %s, %s) RETURNING id
+                    """,
+                    (lender_id, c["id"], agent_id, alloc_dt, mgr.user_id),
+                ).fetchone()
+                conn.execute(
+                    """
+                    UPDATE allocation SET state = 'ACTIVE', confirmed_by = %s, confirmed_at = %s,
+                           notice_channel = 'SMS', notice_sent_at = %s, visitable_from = %s,
+                           overdue_at_allocation = %s, asset_tag_at_allocation = %s
+                    WHERE id = %s
+                    """,
+                    (mgr.user_id, alloc_dt, alloc_dt, alloc_dt + timedelta(hours=24),
+                     c["overdue_amount"], c["asset_tag"], prop["id"]),
+                )
+                allocated.append((c, agent_key, branch, idx, paid_cases))
+
+    demo_service.set_simulated_time(conn, imp, today_dt)
+    branch_coords = {
+        r["branch_id"]: (float(r["lat"]), float(r["lng"]))
+        for r in conn.execute(
+            """
+            SELECT bp.branch_id, AVG(ST_Y(pc.centroid::geometry)) AS lat, AVG(ST_X(pc.centroid::geometry)) AS lng
+            FROM branch_pincode bp
+            JOIN pincode pc ON pc.pincode = bp.pincode AND pc.centroid IS NOT NULL
+            WHERE bp.lender_id = %s
+            GROUP BY bp.branch_id
+            """,
+            (lender_id,),
+        ).fetchall()
+    }
+
+    month_start_dt = datetime.combine(as_of.replace(day=1), time(9, 0), IST)
+    seen_visit_agents: set[str] = set()
+    for c, agent_key, branch, idx, paid_cases in allocated:
+        agent_id = out["agents"][agent_key]
+        if idx < paid_cases:
+            pay_amt = c["overdue_amount"] if idx % 2 == 0 else max(100, c["overdue_amount"] // 2)
+            paid_at_dt = max(month_start_dt, today_dt - timedelta(days=idx % 3))
+            case_state.apply_confirmed_payment(
+                conn, lender_id=lender_id, case_id=c["id"], amount=pay_amt, source="WEBHOOK",
+                gateway_payment_id=f"pay_seed_{str(c['id'])[:12]}",
+                credited_agent_id=agent_id, confirmed_at=paid_at_dt,
+            )
+        if agent_key not in seen_visit_agents and c["branch_id"] in branch_coords:
+            seen_visit_agents.add(agent_key)
+            lat, lng = branch_coords[c["branch_id"]]
+            conn.execute(
+                """
+                INSERT INTO visit (
+                  lender_id, case_id, agent_id, lat, lng, geog, accuracy_m, accuracy_band,
+                  fix_source, mocked, gps_time, device_time, uptime_ms, distance_m, sync_result, review_state
+                ) VALUES (
+                  %s, %s, %s, %s, %s, ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography,
+                  14, 'GOOD', 'FRESH', false, %s, %s, 15000, 180, 'APPLIED', 'NOT_FLAGGED'
+                )
+                """,
+                (lender_id, c["id"], agent_id, lat + 0.002 * len(seen_visit_agents), lng + 0.002,
+                 lng + 0.002, lat + 0.002 * len(seen_visit_agents), today_dt, today_dt),
+            )
+            conn.execute(
+                """
+                INSERT INTO contact_attempt (
+                  lender_id, case_id, borrower_id, kind, channel, status, guard_result, requested_by, call_duration_s, created_at
+                ) VALUES (%s, %s, %s, 'CALL', 'BRIDGE', 'COMPLETED', 'ALLOW', %s, 180, %s)
+                """,
+                (lender_id, c["id"], c["borrower_id"], agent_id, today_dt),
+            )
+    # Seed default demo unit costs when unset so W02 cost per recovery shows demo values out of the box (OQ-09, R12-BR1).
+    conn.execute(
+        """
+        INSERT INTO lender_setting (lender_id, key, version, value)
+        SELECT %s, 'unit_costs', 1, %s::jsonb
+        WHERE NOT EXISTS (SELECT 1 FROM lender_setting WHERE lender_id = %s AND key = 'unit_costs')
+        """,
+        (lender_id, json.dumps({"sms": 0.25, "email": 0, "whatsapp": 0.115, "call_per_minute": 1, "visit": 150}), lender_id),
+    )
+
+    # Demo 90-day / MTD history and today's field activity (Seed Data Spec step 4, R12-BR1, R13-AC6).
+    for row in [c for c, _, _, _, _ in allocated[:2]]:
+        audit.record(
+            conn, lender_id=lender_id, actor_id=case_state.SYSTEM_ACTOR_ID, actor_role="SYSTEM",
+            action="CASE_AGED", entity="collection_case", entity_id=row["id"], org_unit_id=row["branch_id"],
+            payload={"from_asset_tag": "SMA_0", "to_asset_tag": row["asset_tag"], "from_dpd": 28, "to_dpd": row["dpd"]},
+        )
 
 
 def _write_demo_files(d: Path, as_of: date, pins: list[tuple[str, str]]) -> None:

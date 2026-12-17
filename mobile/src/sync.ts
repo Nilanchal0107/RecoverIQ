@@ -5,6 +5,7 @@ import * as Crypto from "expo-crypto";
 import { AuthError, request } from "./auth";
 import { openDb, wipeDb } from "./db";
 import { uploadPendingAudio } from "./notes";
+import { syncProgressQuietly } from "./progress";
 
 // Offline sync: outbox push, then cursor pull (Offline Sync Spec §2, §3; R07-BR5 to R07-BR9, R21-BR8).
 
@@ -299,6 +300,8 @@ export async function syncOnce(tokens: TokenSource) {
     await pushAll(tokens);  // R07-BR7, Sync T9: push the outbox, then resync in full
     await pull(tokens, true);
   }
+  // Keep offline M13 "Last synced copy" fresh after pull (R13-BR4, R13-AC5).
+  await syncProgressQuietly(tokens).catch(() => undefined);
 }
 
 export async function readCounts(): Promise<SyncCounts> {

@@ -37,15 +37,23 @@ export async function agenciesCsv(): Promise<Blob> {
 
 export const UNIT_COST_KEYS = ['sms', 'email', 'whatsapp', 'call_per_minute', 'visit'] as const
 export const DISPUTE_TYPES = ['PAID_CLAIM', 'AMOUNT_WRONG', 'NOT_MY_LOAN', 'AGENT_CONDUCT', 'OTHER'] as const
+export const FAIR_SCORE_BUCKETS = ['STANDARD', 'SMA_0', 'SMA_1', 'SMA_2', 'NPA'] as const
+export type FairScoreWeightsConfig = {
+  weights: Record<(typeof FAIR_SCORE_BUCKETS)[number], number>
+  penalties: { flagged_violation: number; agent_conduct_dispute: number }
+}
 export type Settings = {
   unit_costs?: { version: number; value: Record<(typeof UNIT_COST_KEYS)[number], number> }
   dispute_owners: { version: number; value: Record<(typeof DISPUTE_TYPES)[number], 'L1' | 'L2'> }
   channel_switches: { version: number; value: ChannelSwitches }
   far_visit_km: { version: number; value: { km: number } }
   cash_limit: { version: number; value: { inr: number } }
+  fair_score_weights: { version: number; value: FairScoreWeightsConfig }
 }
 
 export const getSettings = () => call<Settings>('/settings', {}, 'Could not load the settings.')
 
-export const putSetting = (key: 'unit_costs' | 'dispute_owners' | 'far_visit_km' | 'cash_limit', value: object) =>
-  call<{ version: number }>(`/settings/${key}`, { method: 'PUT', body: JSON.stringify({ value }) }, 'Could not save the setting.')
+export const putSetting = (
+  key: 'unit_costs' | 'dispute_owners' | 'far_visit_km' | 'cash_limit' | 'fair_score_weights',
+  value: object,
+) => call<{ version: number }>(`/settings/${key}`, { method: 'PUT', body: JSON.stringify({ value }) }, 'Could not save the setting.')

@@ -683,7 +683,16 @@ export default function App() {
                   onDismissFailed={(clientUuid) => void dismissFailedRow(clientUuid)}
                 />
               )}
-              {tab === "progress" && <ProgressScreen lang={language} demoMode={demoMode} />}
+              {tab === "progress" && (
+                <ProgressScreen
+                  lang={language}
+                  demoMode={demoMode}
+                  tokens={tokens}
+                  agentId={session?.user.id ?? agentProfile?.id ?? ""}
+                  online={sync.online}
+                  syncTick={sync.tick}
+                />
+              )}
               {tab === "me" && (
                 <MeScreen
                   profile={agentProfile}

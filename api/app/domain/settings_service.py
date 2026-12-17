@@ -1,7 +1,8 @@
-"""Versioned per-lender settings: unit costs, dispute owners, far-visit distance, cash limit (W19), channel switches (W10)
-(O93, O18; E40, R12-BR1, R11-BR8, R08-BR1, R06-BR5, CR-19)."""
+"""Versioned per-lender settings: unit costs, dispute owners, far-visit distance, cash limit, fair score weights (W19, W13), channel switches (W10)
+(O93, O18; E40, R12-BR1, R13-BR1, R11-BR8, R08-BR1, R06-BR5, CR-19)."""
 
 import json
+import math
 
 from ..core.errors import ApiError
 from . import audit
@@ -18,6 +19,13 @@ DEFAULT_CHANNEL_SWITCHES = {"sms": True, "email": True, "whatsapp": False}
 DEFAULT_FAR_VISIT_KM = {"km": 5}
 # CR-19: cash of ₹2,00,000 or more from one borrower in one day is refused. A lender can set a lower limit.
 DEFAULT_CASH_LIMIT = {"inr": 200_000}
+# R13-BR1, Business Rules §5.6 & §6.1: default difficulty weights (0.0-5.0) and penalties (0-100).
+FAIR_SCORE_BUCKET_KEYS = ("STANDARD", "SMA_0", "SMA_1", "SMA_2", "NPA")
+FAIR_SCORE_PENALTY_KEYS = ("flagged_violation", "agent_conduct_dispute")
+DEFAULT_FAIR_SCORE_WEIGHTS = {
+    "weights": {"STANDARD": 1.0, "SMA_0": 1.0, "SMA_1": 1.3, "SMA_2": 1.6, "NPA": 2.0},
+    "penalties": {"flagged_violation": 5, "agent_conduct_dispute": 10},
+}
 CR12_WARNING = (
     "CR-12: WhatsApp's policy lists debt collection as prohibited. Only UTILITY reminders go, to borrowers "
     "who opted in."
@@ -52,6 +60,33 @@ def _validate(key: str, value: object) -> dict:
         if type(inr) is not int or not 1 <= inr <= DEFAULT_CASH_LIMIT["inr"]:
             raise _out_of_range("cash_limit needs inr: a whole number of rupees from 1 to 2,00,000.", "CR-19")
         return {"inr": inr}
+    if key == "fair_score_weights":
+        if not isinstance(value, dict) or set(value) != {"weights", "penalties"}:
+            raise _out_of_range("fair_score_weights needs exactly: weights and penalties.", "R13-BR1")
+        weights = value["weights"]
+        penalties = value["penalties"]
+        if not isinstance(weights, dict) or set(weights) != set(FAIR_SCORE_BUCKET_KEYS):
+            raise _out_of_range(
+                f"fair_score_weights.weights needs exactly: {', '.join(FAIR_SCORE_BUCKET_KEYS)}.", "R13-BR1"
+            )
+        if not isinstance(penalties, dict) or set(penalties) != set(FAIR_SCORE_PENALTY_KEYS):
+            raise _out_of_range(
+                f"fair_score_weights.penalties needs exactly: {', '.join(FAIR_SCORE_PENALTY_KEYS)}.", "R13-BR1"
+            )
+        if any(
+            isinstance(v, bool) or not isinstance(v, int | float) or not math.isfinite(v) or not 0.0 <= float(v) <= 5.0
+            for v in weights.values()
+        ):
+            raise _out_of_range("Each fair score bucket weight must be between 0.0 and 5.0.", "R13-BR1")
+        if any(
+            isinstance(v, bool) or not isinstance(v, int | float) or not math.isfinite(v) or not 0 <= float(v) <= 100
+            for v in penalties.values()
+        ):
+            raise _out_of_range("Each fair score penalty must be between 0 and 100.", "R13-BR1")
+        return {
+            "weights": {k: float(weights[k]) for k in FAIR_SCORE_BUCKET_KEYS},
+            "penalties": {k: float(penalties[k]) for k in FAIR_SCORE_PENALTY_KEYS},
+        }
     if not isinstance(value, dict) or set(value) != set(DEFAULT_DISPUTE_OWNERS):
         raise _out_of_range(f"dispute_owners needs exactly: {', '.join(DEFAULT_DISPUTE_OWNERS)}.", "R11-BR8")
     if any(v not in ("L2", "L1") for v in value.values()):
@@ -69,6 +104,7 @@ def get_settings(conn, p: Principal) -> dict:
     out.setdefault("channel_switches", {"version": 0, "value": DEFAULT_CHANNEL_SWITCHES})
     out.setdefault("far_visit_km", {"version": 0, "value": DEFAULT_FAR_VISIT_KM})
     out.setdefault("cash_limit", {"version": 0, "value": DEFAULT_CASH_LIMIT})
+    out.setdefault("fair_score_weights", {"version": 0, "value": DEFAULT_FAIR_SCORE_WEIGHTS})
     return out
 
 
@@ -126,3 +162,32 @@ def cash_limit(conn, lender_id) -> int:
         "SELECT value FROM lender_setting WHERE lender_id = %s AND key = 'cash_limit' AND active", (lender_id,)
     ).fetchone()
     return (row["value"] if row else DEFAULT_CASH_LIMIT)["inr"] * 100
+
+
+def unit_costs(conn, lender_id) -> dict | None:
+    """Active unit costs in rupees, or None if not configured yet (OQ-09, R12-BR1)."""
+    row = conn.execute(
+        "SELECT value FROM lender_setting WHERE lender_id = %s AND key = 'unit_costs' AND active", (lender_id,)
+    ).fetchone()
+    return row["value"] if row else None
+
+
+def fair_score_weights(conn, lender_id, *, version: int | None = None) -> tuple[int, dict]:
+    """Return (version, value) for fair_score_weights, defaulting to version 0 when unsaved (R13-BR1)."""
+    if version is None:
+        row = conn.execute(
+            "SELECT version, value FROM lender_setting WHERE lender_id = %s AND key = 'fair_score_weights' AND active",
+            (lender_id,),
+        ).fetchone()
+        if row:
+            return int(row["version"]), row["value"]
+        return 0, DEFAULT_FAIR_SCORE_WEIGHTS
+    if version == 0:
+        return 0, DEFAULT_FAIR_SCORE_WEIGHTS
+    row = conn.execute(
+        "SELECT version, value FROM lender_setting WHERE lender_id = %s AND key = 'fair_score_weights' AND version = %s",
+        (lender_id, version),
+    ).fetchone()
+    if row is None:
+        raise ApiError(404, "NOT_FOUND", "No such fair_score_weights version.")
+    return int(row["version"]), row["value"]
