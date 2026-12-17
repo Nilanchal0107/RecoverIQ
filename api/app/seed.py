@@ -391,6 +391,20 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
     return out
 
 
+def _pay_online(conn, manager, *, case_id, amount: int) -> None:
+    """The borrower pays a link of the manager. The signed mock event goes through the real webhook code (R10-BR1).
+
+    This always uses the mock, so a seed with real test keys makes no links for old payments at Razorpay."""
+    mode, config.RAZORPAY_MODE = config.RAZORPAY_MODE, "mock"
+    try:
+        payments_service.create_link(conn, manager, case_id=case_id, amount=amount, purpose="MANAGER")
+        link = conn.execute("SELECT gateway_link_id FROM payment_link WHERE case_id = %s AND status = 'CREATED'",
+                            (case_id,)).fetchone()
+        payments_service.mock_pay(conn, link["gateway_link_id"])
+    finally:
+        config.RAZORPAY_MODE = mode
+
+
 def _seed_demo_history(conn, *, a: dict, out: dict, as_of: date, l1: dict, region_of: dict, scripted_ids: set) -> None:
     """Populate realistic MTD/90d history on non-scripted cases so W02, W13 (incl. AG-10 unranked), and M13 have live data."""
     lender_id = a["lender"]
@@ -470,11 +484,9 @@ def _seed_demo_history(conn, *, a: dict, out: dict, as_of: date, l1: dict, regio
         if idx < paid_cases:
             pay_amt = c["overdue_amount"] if idx % 2 == 0 else max(100, c["overdue_amount"] // 2)
             paid_at_dt = max(month_start_dt, today_dt - timedelta(days=idx % 3))
-            case_state.apply_confirmed_payment(
-                conn, lender_id=lender_id, case_id=c["id"], amount=pay_amt, source="WEBHOOK",
-                gateway_payment_id=f"pay_seed_{str(c['id'])[:12]}",
-                credited_agent_id=agent_id, confirmed_at=paid_at_dt,
-            )
+            demo_service.set_simulated_time(conn, imp, paid_at_dt)
+            _pay_online(conn, l1[region_of[branch]], case_id=c["id"], amount=pay_amt)
+            demo_service.set_simulated_time(conn, imp, today_dt)
         if agent_key not in seen_visit_agents and c["branch_id"] in branch_coords:
             seen_visit_agents.add(agent_key)
             lat, lng = branch_coords[c["branch_id"]]

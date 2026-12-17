@@ -6,8 +6,9 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
+from app.core import config
 from app.core.errors import ApiError
-from app.domain import classification, jobs_service, pii
+from app.domain import classification, jobs_service, payment_gateway, pii
 from app.domain.imports_parser import parse_rows
 from app.domain.seed_generator import build_rows
 from app.seed import seed_demo, seed_lender
@@ -193,3 +194,23 @@ def test_r23_seed_rows_repeat_for_the_same_seed_and_match_the_volumes():
     assert first == build_rows(7, date(2026, 12, 20), 2000, pins, mfi_pins=[("411001", "Pune")])
     assert sum(r["state"] == "Maharashtra" for r in first) == 1200 and sum(r["portfolio_code"] == "MFI" for r in first) == 400
     assert len({r["phone"] for r in first}) == 1860  # 120 borrowers with two loans, 10 with three
+
+
+def test_r10_br1_a_seed_with_real_payment_keys_makes_no_links_for_old_payments_at_razorpay(conn, admin, monkeypatch):
+    """The history uses the mock. Only the active link of SC-06 goes to the gateway of the settings."""
+    made = []
+
+    class Live(payment_gateway.MockGateway):
+        name = "live"
+
+        def create(self, **kw):
+            made.append(kw["case_id"])
+            return super().create(**kw)
+
+    monkeypatch.setattr(payment_gateway, "RazorpayGateway", lambda live=Live(): live)
+    monkeypatch.setattr(config, "RAZORPAY_MODE", "live")
+    a = seed_lender(admin, "keys", PASSWORD)
+    load_test_directory(admin)
+    seed_demo(admin, a, cases=100)
+    assert made == [case_row(admin, a["lender"], "SYN-DEMO-0004")["id"]]
+    assert config.RAZORPAY_MODE == "live"
