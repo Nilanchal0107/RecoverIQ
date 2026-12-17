@@ -21,6 +21,7 @@ from .routes import (
     cases,
     dashboards,
     demo,
+    exports,
     followups,
     imports,
     leaderboard,
@@ -117,6 +118,7 @@ def create_app(cors_origins: list[str] | None = None) -> FastAPI:
     application.include_router(cases.router)
     application.include_router(dashboards.router)
     application.include_router(demo.router)
+    application.include_router(exports.router)
     application.include_router(imports.router)
     application.include_router(leaderboard.router)
     application.include_router(rules.router)

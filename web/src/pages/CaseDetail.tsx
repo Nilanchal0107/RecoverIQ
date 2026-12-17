@@ -1,11 +1,12 @@
 import { FormEvent, Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useOutletContext, useParams } from 'react-router-dom'
-import { CalendarCheck, Eye, EyeOff, Link2, MessageCircleWarning, Radio, Send, ShieldAlert, ShieldX, XCircle } from 'lucide-react'
+import { CalendarCheck, Download, Eye, EyeOff, Link2, MessageCircleWarning, Radio, Send, ShieldAlert, ShieldX, XCircle } from 'lucide-react'
 import {
   CAUSE_LABEL,
   DISPUTE_LABEL,
   clearCaseTrackOverride,
   closeCase,
+  downloadEvidencePack,
   fetchRecordingAudioUrl,
   getCaseDetail,
   overrideCaseTrack,
@@ -57,6 +58,7 @@ export default function CaseDetail() {
   const [unmaskError, setUnmaskError] = useState('')
   const [unmaskBusy, setUnmaskBusy] = useState(false)
 
+  const [packBusy, setPackBusy] = useState(false)
   const [linkModal, setLinkModal] = useState(false)
   const [followUpModal, setFollowUpModal] = useState<'PROMISE' | 'CANCEL' | 'DISPUTE' | null>(null)
   const [closeModal, setCloseModal] = useState(false)
@@ -203,6 +205,20 @@ export default function CaseDetail() {
     }
   }
 
+  async function exportPack(format: 'pdf' | 'json') {
+    if (!id) return
+    setNudge(undefined)
+    setPackBusy(true)
+    try {
+      await downloadEvidencePack(id, format)
+      setNudge({ ok: true, text: 'The evidence pack is downloaded. The audit log has this export.' })
+    } catch (err) {
+      setNudge({ ok: false, text: formatErrorMessage(err) })
+    } finally {
+      setPackBusy(false)
+    }
+  }
+
   // O6 (R08-BR8, R15-BR5): a blocked reminder shows its rule IDs and stays on the timeline.
   async function sendReminder() {
     if (!id) return
@@ -343,6 +359,13 @@ export default function CaseDetail() {
               Raise dispute…
             </button>
           )}
+          {me?.permissions.includes('O8') &&
+            (['pdf', 'json'] as const).map((format) => (
+              <button key={format} className="btn" disabled={packBusy} onClick={() => void exportPack(format)}>
+                <Download size={15} />
+                Evidence pack ({format.toUpperCase()})
+              </button>
+            ))}
           {canClose && (
             <button
               className="btn"
@@ -651,7 +674,7 @@ export default function CaseDetail() {
                         canSeeHistory={!!me?.permissions.includes('O58')}
                       />
                     )}
-                    {item.recording_id && canPlayRecording && (
+                    {item.recording_id && item.recording_state !== 'PURGED' && canPlayRecording && (
                       <div className="tl-note" style={{ marginTop: 6 }}>
                         {audioUrls[item.recording_id] ? (
                           <audio controls src={audioUrls[item.recording_id]} style={{ height: 32 }} />

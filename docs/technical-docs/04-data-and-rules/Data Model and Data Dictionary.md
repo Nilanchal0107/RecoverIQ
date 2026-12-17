@@ -146,7 +146,7 @@ Versioned per-lender settings. One `active` row per key.
 - `fair_score_weights`: [[R13 Agent Leaderboard|R13]]-BR1.
 - `far_visit_km`: [[R06 Visit and Location Tracking|R6]]-BR5.
 - `cash_limit`: CR-19.
-- `retention_overrides`: longer periods only, [[R16 Security and Privacy|R16]]-BR2.
+- `retention_overrides`: longer periods only, [[R16 Security and Privacy|R16]]-BR2. The value is `recording_months`, `voice_note_months` and `borrower_months`, in whole months.
 
 #### E2 Portfolio
 
@@ -350,9 +350,10 @@ R1-BR2, BR3; R16-BR1, BR3; R08-BR1, BR6; [[R19 Sentiment View|R19]]-BR2. When tw
 |---|---|---|---|---|---|---|
 | `portfolio_id` | uuid → E2 | ✓ | | | | scope |
 | `borrower_id` | uuid → E6 | ✓ | | | | scope |
-| `loan_account_no_enc`, `_key_id` | bytea, text | ✓ | | | ✓ | mgr, masked; unmask with reason |
-| `loan_account_no_bidx` | bytea | ✓ | UNIQUE with `lender_id` | Account key | | sys |
-| `loan_account_last4` | char(4) | ✓ | | **Proposed:** stored plain for masked display | | scope |
+| `loan_account_no_enc`, `_key_id` | bytea, text | until erased | | | ✓ | mgr, masked; unmask with reason |
+| `loan_account_no_bidx` | bytea | until erased | UNIQUE with `lender_id` | Account key | | sys |
+| `loan_account_last4` | char(4) | ✓ | `XXXX` after the purge | **Proposed:** stored plain for masked display | | scope |
+| `erased_at` | timestamptz | | | The purge erased the case of this account (§5) | | mgr |
 | `emi_amount` | money | ✓ | > 0 | | | scope |
 | `overdue_principal`, `overdue_interest` | money | ✓ | ≥ 0 | From the latest file | | scope |
 | `penal_charges` | money | ✓ | ≥ 0; default 0 | Never added to principal or interest | | scope |
@@ -777,9 +778,9 @@ R19-BR3, BR4.
 | `branch_id`, `region_id` | uuid → E3 | | the org unit of the thing that changed; both empty for a lender-wide event | Who can read the event: L2 their branch, L1 their region and the lender-wide events, EXEC all (R17-BR4; [[Decision Log]] 2026-12-09) | same |
 | `payload_hash`, `prev_hash`, `hash` | bytea | ✓ | `hash = SHA-256(prev_hash ‖ payload_hash ‖ seq)` | | same |
 
-R15-BR1 – BR4. The application's database user has `INSERT` and `SELECT` only.
+R15-BR1 – BR4. The application's database user has `INSERT` and `SELECT` only. One database function, `tombstone_case_audit`, can write the tombstones of one case. It refuses a case that is open, that has a `legal_hold`, or that was paid or closed less than 1 year ago.
 
-**Hash encoding** ([[Decision Log]] 2026-12-09). `canonical(x)` is x as JSON with sorted keys, no spaces, UTF-8; times are UTC with microseconds. `payload_hash` = SHA-256 of `canonical` of all the fields of the event, `payload` included, but not the three hash fields. Thus a change to any field breaks the chain. `seq` is 8 bytes, big-endian, in the `hash` formula. The first event of a chain has `prev_hash` = 32 zero bytes. The code is `api/app/audit.py`. After a retention purge (TK-26), the payload is a tombstone, so the check cannot calculate `payload_hash` again for that event. For a tombstoned event, the check uses the kept `payload_hash` and checks the links only (R15-BR4).
+**Hash encoding** ([[Decision Log]] 2026-12-09). `canonical(x)` is x as JSON with sorted keys, no spaces, UTF-8; times are UTC with microseconds. `payload_hash` = SHA-256 of `canonical` of all the fields of the event, `payload` included, but not the three hash fields. Thus a change to any field breaks the chain. `seq` is 8 bytes, big-endian, in the `hash` formula. The first event of a chain has `prev_hash` = 32 zero bytes. The code is `api/app/audit.py`. After a retention purge, the payload is a tombstone, so the check cannot calculate `payload_hash` again for that event. The check then uses the kept `payload_hash` for the links (R15-BR4). The `RETENTION_PURGED` event of the case holds the SHA-256 of each tombstoned record, by `seq`, and the check compares it. Thus a later edit of a tombstone, or a false tombstone, also breaks the chain ([[Decision Log]] 2026-12-17).
 
 #### E23 SyncChange
 
@@ -860,6 +861,10 @@ Periods live in [[R16 Security and Privacy|R16]]-BR2; the legal minimums are in 
 | Audit events | `E22.payload` | Audit events | Payload replaced by a tombstone; `payload_hash` kept ([[R15 Audit and Compliance\|R15]]-BR4) |
 | Phone cache | phone database | Phone cache | [[Offline Sync Spec#1. Cached data]] |
 | Free text: typed notes, outcome notes, promise words, replies, sentiment excerpts, webhook payloads | `E13.text`, `E33.note`, `E14.borrower_words`, `E41.text`, `E37.reason`, `E17.payload` | Free text (R16-BR2) | Erased with the borrower's personal fields (§6 Q10) |
+| Message texts and receipts | `E11.rendered_text`; `E18.content` name and loan digits | Sent message texts … (R16-BR2) | Erased with the borrower's personal fields |
+| Review notes and typed reasons | Notes of disputes, escalations and visit reviews; reasons of allocations, track pins and rejected cash; `E22.reason` | Sent message texts … (R16-BR2) | Erased with the borrower's personal fields |
+
+**How a value is erased.** Encrypted values and blind indexes become null. Text becomes `[erased]`, so a screen shows why it is not there. A borrower with more than one case keeps the fields of `E6` and the replies (`E41`) until the last case is erased.
 
 ## 6. Open questions
 

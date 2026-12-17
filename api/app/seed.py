@@ -28,6 +28,7 @@ from .domain import (
     pincodes_service,
     promises_service,
     sync_service,
+    telephony_service,
 )
 from .domain.auth import principal_of
 from .domain.classification import IST, ensure_default_rule
@@ -166,8 +167,8 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
               team: dict | None = None, files_dir: str | Path | None = None) -> dict:
     """Fill the lender `a` (from seed_lender) with the demo data, through the import path (R01-BR9, R23-AC4).
 
-    Done here: Spec §5 steps 2, 3 and 5 for SC-01 – SC-08, SC-10 – SC-17. SC-21 is the empty second lender.
-    Not yet: the 90-day history (step 4) and SC-09, SC-18 – SC-20, which need commands that later tickets build.
+    Done here: Spec §5 steps 2, 3 and 5 for SC-01 – SC-17. SC-21 is the empty second lender.
+    Not yet: the 90-day history (step 4) and SC-18 – SC-20, which need commands that later tickets build.
     `team` holds the local phone and email of the scripted borrowers (never committed)."""
     lender_id = a["lender"]
     _refuse_real_data(conn, lender_id)
@@ -236,6 +237,7 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
         sc("SYN-DEMO-0004", "SC-06", "Alpha", dpd=25, bounces=0, missed=1, phone=team["phone"], lang="en", email=team["email"]),
         sc("SYN-DEMO-0005", "SC-07", "Alpha", dpd=100, bounces=3, missed=3, phone="+919800010005", lang="en"),
         sc("SYN-DEMO-0006", "SC-08", "Alpha", dpd=100, bounces=3, missed=3, phone="+919800010006", lang="en"),
+        sc("SYN-DEMO-0007", "SC-09", "Alpha", dpd=100, bounces=3, missed=3, phone="+919800010007", lang="hi"),
         sc("SYN-DEMO-0015", "SC-15", "Alpha", dpd=45, bounces=1, missed=2, phone="+919800010015", lang="en"),
         sc("SYN-DEMO-0008", "SC-10", "Delta", dpd=100, bounces=3, missed=3, phone="+919800010008", lang="en"),
         # SC-11 & SC-12: MFI cases on Bravo demonstrating R15-BR6 / CR-14 (2 missed -> open vs 1 missed -> blocked).
@@ -280,6 +282,8 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
         sync_service._apply_outcome(conn, ag01, _case_of(conn, lender_id, "SYN-DEMO-0006"), {
             "client_uuid": uuid.uuid4(), "device_time": called, "gps_time": None,
             "payload": {"contact_attempt_id": str(uuid.uuid4()), "who_reached": "BORROWER", "result": "REFUSED"}})
+
+        _seed_full_history(conn, as_of=as_of, imp=imp, l2=l2_alpha, agent=ag01, pin=owned["Alpha"][0][0])
 
         day11 = datetime.combine(as_of - timedelta(days=10), time(11, 0), tzinfo=IST)
         demo_service.set_simulated_time(conn, imp, day11)
@@ -403,6 +407,66 @@ def _pay_online(conn, manager, *, case_id, amount: int) -> None:
         payments_service.mock_pay(conn, link["gateway_link_id"])
     finally:
         config.RAZORPAY_MODE = mode
+
+
+def _seed_full_history(conn, *, as_of: date, imp, l2, agent, pin: str) -> None:
+    """SC-09: one case with each kind of record, for the evidence pack (R15-BR8, demo step 9).
+
+    Each step uses the service of the product at its own simulated time, so the audit chain is complete."""
+    lender_id = imp.lender_id
+    case = lambda: _case_of(conn, lender_id, "SYN-DEMO-0007")  # noqa: E731
+
+    def at(days_back: int, hour: int) -> datetime:
+        now = datetime.combine(as_of - timedelta(days=days_back), time(hour, 0), tzinfo=IST)
+        demo_service.set_simulated_time(conn, imp, now)
+        return now
+
+    def row(now: datetime, payload: dict, action: str = "NOTE_TEXT") -> dict:
+        return {"client_uuid": uuid.uuid4(), "action_type": action, "case_id": case()["id"], "device_time": now,
+                "gps_time": now, "uptime_ms": 60_000, "payload": payload}
+
+    def call(now: datetime, seconds: int, result: str) -> None:
+        attempt = telephony_service.start_call(conn, agent, case_id=case()["id"])["contact_attempt_id"]
+        telephony_service.end_call(conn, agent, call_id=str(attempt), duration_s=seconds)
+        sync_service._apply_outcome(conn, agent, case(), row(now, {
+            "contact_attempt_id": str(attempt), "who_reached": "BORROWER", "result": result}, "OUTCOME"))
+
+    def visit(now: datetime, north: float) -> None:
+        point = conn.execute("SELECT ST_Y(centroid::geometry) AS lat, ST_X(centroid::geometry) AS lng FROM pincode"
+                             " WHERE pincode = %s", (pin,)).fetchone()
+        sync_service._apply_visit_checkin(conn, agent, case(), row(now, {
+            "lat": float(point["lat"]) + north, "lng": float(point["lng"]), "accuracy_m": 14.0, "fix_source": "FRESH",
+            "mocked": False}, "VISIT_CHECKIN"))
+
+    def note(now: datetime, language: str, text: str) -> None:
+        sync_service._apply_note(conn, agent, case(), row(now, {
+            "language": language, "text": text, "captured_at": now.isoformat()}))
+
+    at(21, 11)
+    allocation_service.reassign(conn, imp, case_id=case()["id"], version=case()["version"], agent_id=agent.user_id,
+                                reason="Seeded scripted case", notice_channel="SMS")
+    call(at(19, 11), 95, "REFUSED")
+    now = at(18, 12)
+    visit(now, 0.002)
+    note(now, "hi", "उधारकर्ता ने कहा कि वेतन इस सप्ताह मिलेगा")
+    at(17, 11)
+    promise_id = promises_service.create(
+        conn, l2, case_id=case()["id"], version=case()["version"], amount=200_000, due_date=as_of - timedelta(days=15),
+        borrower_words="I will pay 2,000 after my salary (synthetic)")["id"]
+    at(15, 12)
+    _pay_online(conn, l2, case_id=case()["id"], amount=200_000)
+    at(13, 11)
+    promises_service.judge(conn, lender_id, promise_id)  # the hourly job does this too
+    dispute = disputes_service.create(
+        conn, l2, case_id=case()["id"], version=case()["version"], kind="AMOUNT_WRONG",
+        note="The borrower asks why the interest changed (synthetic)")
+    at(12, 11)
+    disputes_service.resolve(conn, l2, dispute_id=dispute["id"], outcome="RESOLVED_FOR_LENDER",
+                             note="The interest is correct. The manager explained it (synthetic)")
+    call(at(11, 11), 140, "REFUSED")
+    now = at(11, 13)
+    visit(now, 0.001)
+    note(now, "mr", "कर्जदाराने पुढील हप्त्याबद्दल विचारले")
 
 
 def _seed_demo_history(conn, *, a: dict, out: dict, as_of: date, l1: dict, region_of: dict, scripted_ids: set) -> None:

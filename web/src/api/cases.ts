@@ -1,4 +1,4 @@
-import { buildQuery, call, send } from './client'
+import { buildQuery, call, download, send } from './client'
 import { subscribeSse } from './sse'
 import type {
   CaseDetail,
@@ -38,6 +38,10 @@ export const getCaseDetail = (caseId: string, language: ScoreLanguage = 'en') =>
     { headers: { 'Accept-Language': language } },
     'Could not load case details.',
   )
+
+/** O8: the evidence pack of one case, always masked (R15-BR8, R15-BR9). */
+export const downloadEvidencePack = (caseId: string, format: 'pdf' | 'json') =>
+  download(`/cases/${caseId}/evidence-pack?format=${format}`, `evidence-${caseId}.${format}`, 'Could not export the evidence pack.')
 
 export const unmaskCaseField = (caseId: string, field: UnmaskField, reason: string) =>
   call<{ field: UnmaskField; value: string | null }>(

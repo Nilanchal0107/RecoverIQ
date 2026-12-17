@@ -33,6 +33,12 @@ def _path(ref: str) -> Path:
     return Path(config.FILE_STORE_DIR) / ref
 
 
+def delete_audio(ref: str | None) -> None:
+    """Delete the file of a purged voice note (R16-BR2). A file that is not there is not an error."""
+    if ref:
+        _path(ref).unlink(missing_ok=True)
+
+
 def _load_note(conn, note_id: UUID) -> dict:
     note = conn.execute(
         """SELECT n.*, c.branch_id FROM note n JOIN collection_case c ON c.id = n.case_id AND c.lender_id = n.lender_id
@@ -77,9 +83,10 @@ def upload_audio(conn, p: Principal, *, note_id: UUID, claimed_sha256: str | Non
     if digest != (claimed_sha256 or "").lower() or digest != note["audio_sha256"]:
         raise ApiError(400, "VALIDATION_FAILED", "The audio does not match its SHA-256.", rule_ids=["R20-BR5"])
     # Two uploads at once: the second waits here, then answers as a resend.
-    done = conn.execute("SELECT audio_ref, uploaded_at FROM note WHERE id = %s FOR UPDATE", (note_id,)).fetchone()
-    if done["audio_ref"] is not None:
-        return {"audio_sha256": digest, "uploaded_at": done["uploaded_at"]}
+    done = conn.execute("SELECT audio_ref, uploaded_at, purged_at FROM note WHERE id = %s FOR UPDATE", (note_id,)).fetchone()
+    if done["audio_ref"] is not None or done["purged_at"] is not None:
+        # A purged note stores nothing. The phone gets the same answer, so it deletes its own copy (R16-BR2).
+        return {"audio_sha256": digest, "uploaded_at": done["uploaded_at"] or done["purged_at"]}
 
     ref = f"notes/{digest}.aac"
     path = _path(ref)

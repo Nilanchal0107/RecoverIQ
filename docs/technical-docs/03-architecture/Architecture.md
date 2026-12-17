@@ -3,7 +3,7 @@ type: technical-doc
 doc: 5
 status: locked
 owner: AI
-updated: 2026-12-07
+updated: 2026-12-17
 tags: [technical]
 ---
 
@@ -100,6 +100,7 @@ Every choice here costs nothing to run, on free tiers or open-source software.
 | WhatsApp | Meta Cloud API test number, behind a per-lender switch, off by default | | Policy question `OQ-11` | [[Integration - WhatsApp]] |
 | Email | Brevo transactional; Resend as fallback | | Free plan | [[Integration - Email]] |
 | Telephony | Mock `TelephonyProvider` | | `S2` settled | [[Integration - Telephony]] |
+| PDF packs | `fpdf2` and `uharfbuzz`, with the Noto Sans fonts in `api/app/assets/fonts` | `api/requirements.txt` | Hindi and Marathi letters must join; free licences | [[Decision Log]] 2026-12-17 |
 | Seed data | Faker `en_IN` for people; a real pin-code directory for places | | | [[Integration - Seed Data]] |
 | Hosting | Azure for Students, one Standard_B2ls_v2 VM (2 vCPU, 4 GiB), Central India, Docker Compose, Caddy | | Student credit, no card | [[Integration - Hosting]] |
 | Web hosting | Vercel, built from `web/` on `main` | | The deck already links to `https://recover-iq-nine.vercel.app/` | [[Decision Log]] 2026-12-07; [[Integration - Hosting]] |

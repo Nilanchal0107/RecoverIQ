@@ -178,7 +178,7 @@ The **Req** column gives the requirement IDs. Consumers marked **SSE** push to o
 | DPD ageing and rescore | nightly | `case.asset_tag_changed`, `score.calculated` | R2-BR6, R18 |
 | Default-rule job | nightly and on rule change | `case.default_flag_changed` | R18-BR4 |
 | No-activity check | daily | `allocation.reassign_suggested` | R4-BR11 |
-| Retention purge | daily | `retention.purged` | R16-BR2 |
+| Retention purge | hourly, with the jobs above; also when `O44` moves the demo clock | `retention.purged` | R16-BR2 |
 | Sentiment batch | nightly (never alongside STT) | `sentiment.batch_completed` | R19-BR6 |
 | Learning labels / proposal | nightly / weekly (Sunday night) | `learning.*` | R14-BR2 |
 | Agency list reminder | daily | (W17 reminder) | R15-BR10 |

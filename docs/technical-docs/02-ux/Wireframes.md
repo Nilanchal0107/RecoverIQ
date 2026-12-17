@@ -553,7 +553,7 @@ The hold-out size and its counts are shown here, with no lift figure (R14-BR6).
 ### W15 Import and demo controls (R)
 
 - **Import:** file upload, a column check, then the result as "0 new · 2,000 updated · 3 rejected" with a table of rejected rows ([[R01 Case Intake|R1]]-BR3 – BR8).
-- **Demo panel** (L1, demo mode only, [[R23 Prototype and Pilot-to-Scale|R23]]-AC3): [Generate synthetic portfolio], the simulated-time control, [Run sentiment now] and [Run learning job now].
+- **Demo panel** (L1, demo mode only, [[R23 Prototype and Pilot-to-Scale|R23]]-AC3): [Generate synthetic portfolio], the simulated-time control, [Run sentiment now] and [Run learning job now]. A warning at the control says that a move of 6 months or more deletes recordings, voice notes and old borrower details for good ([[R16 Security and Privacy|R16]]-BR2, [[Decision Log]] 2026-12-17).
 
 ### W16 Users and devices (R)
 
@@ -570,7 +570,7 @@ The hold-out size and its counts are shown here, with no lift figure (R14-BR6).
 
 ### W19 Lender settings and exports (R)
 
-- **Elements:** unit costs, each labelled "demo value" until `OQ-09` closes; dispute owners by type; [Export due-diligence pack]; [Export all data (exit)].
+- **Elements:** unit costs, each labelled "demo value" until `OQ-09` closes; dispute owners by type; the retention periods, longer only ([[R16 Security and Privacy|R16]]-BR2); [Export due-diligence pack]. [Export all data (exit)] waits for `OQ-30`.
 - **Role:** any L1 manager; every change is an audit event ([[R17 Role Permissions|R17]]-BR2).
 
 ## 4. Borrower-facing screens

@@ -12,7 +12,7 @@ from typing import Protocol
 from uuid import UUID
 
 from ..core.errors import ApiError
-from . import audit, classification, guard, outbox, pii, rules_service
+from . import audit, classification, guard, outbox, pii, rules_service, settings_service
 from .auth import Principal
 from .permissions import DEFAULT_RANKS
 from .scope import case_in_scope
@@ -28,6 +28,8 @@ class TelephonyProvider(Protocol):
     def end_call(self, *, session_id: str, duration_s: int, started_at: datetime, ended_at: datetime) -> dict: ...
 
     def read_recording(self, storage_ref: str) -> bytes: ...
+
+    def delete_recording(self, storage_ref: str) -> None: ...
 
 
 class MockTelephony:
@@ -57,8 +59,16 @@ class MockTelephony:
     def read_recording(self, storage_ref: str) -> bytes:
         return RECORDING_ASSET.read_bytes()
 
+    def delete_recording(self, storage_ref: str) -> None:
+        """Nothing to delete: each mock call plays the same sample file, and that file holds no borrower data."""
+
 
 _PROVIDER: TelephonyProvider = MockTelephony()
+
+
+def delete_recording(storage_ref: str) -> None:
+    """Delete the audio at the provider when its period ends (R16-BR2, CR-02)."""
+    _PROVIDER.delete_recording(storage_ref)
 
 
 def start_call(conn, p: Principal, *, case_id: UUID, provider: TelephonyProvider | None = None) -> dict:
@@ -271,7 +281,8 @@ def end_call(
         if duration_s is not None
         else max(1, int((ended_at - started_at).total_seconds()))
     )
-    retain_until = guard.add_months(started_at, 6)  # CR-02, R16-BR2: call time + 6 months
+    # CR-02, R16-BR2: 6 months from the call, or the longer period of the lender.
+    retain_until = guard.add_months(started_at, settings_service.retention(conn, p.lender_id)["recording_months"])
     case = conn.execute(
         "SELECT id, version, branch_id, legal_hold FROM collection_case WHERE id = %s AND lender_id = %s",
         (attempt["case_id"], p.lender_id),

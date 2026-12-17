@@ -519,7 +519,8 @@ def _apply_note(conn, p: Principal, case: dict, row: dict) -> UUID:
         (row["client_uuid"], p.lender_id, case["id"], p.user_id, "VOICE" if voice else "TEXT", body.language, text,
          True if voice else None, body.audio_sha256 if voice else None, body.audio_bytes if voice else None,
          body.duration_s if voice else None, "CAPTURED" if voice else "SYNCED", body.captured_at, row["gps_time"],
-         guard.add_months(body.captured_at, 6) if voice else None),
+         guard.add_months(body.captured_at, settings_service.retention(conn, p.lender_id)["voice_note_months"])
+         if voice else None),
     )
     # Never the note text in the audit chain or the event (R15-BR2).
     event = {"kind": "VOICE" if voice else "TEXT", "language": body.language, **({"consent_given": True} if voice else {})}

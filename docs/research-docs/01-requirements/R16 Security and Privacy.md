@@ -4,7 +4,7 @@ id: R16
 priority: must
 status: locked
 owner: AI
-updated: 2026-12-07
+updated: 2026-12-17
 tags: [requirement]
 ---
 
@@ -58,6 +58,7 @@ _Number each rule `R16-BR1`, `R16-BR2`, … One rule per line, with exact values
    | Borrower personal fields | while the case is open, and 1 year after it is `PAID` or `CLOSED` ([[Compliance Rules Register#CR-10 Masking, logs and breach reporting\|CR-10]] minimum) | Erased; the case keeps IDs, amounts and history. A reopened case stops the clock (decided 2026-12-07) |
    | Audit events | for the life of the lender's account; at least 1 year ([[Compliance Rules Register#CR-10 Masking, logs and breach reporting\|CR-10]]) | Payload tombstoned with the borrower's fields ([[R15 Audit and Compliance\|R15]]-BR4) |
    | Free text: typed notes, outcome notes, promise words, replies, sentiment excerpts, webhook payloads | as borrower personal fields (decided 2026-12-07) | Erased with them |
+   | Sent message texts, the name and the loan digits on receipts, dispute, escalation and visit-review notes, and typed reasons | as borrower personal fields (decided 2026-12-17) | Erased with them. A receipt keeps its number, amounts and dates |
    | Phone cache | until the case leaves the agent ([[R07 Offline Capability\|R7]]-BR3) or the device is revoked | Deleted |
 
    A `legal_hold` (dispute or court case) suspends every deletion for that case ([[Compliance Rules Register#CR-02 Call recording and retention|CR-02]]). The purge runs daily (`O37`). A lender may set a **longer** period per data type, never shorter than this table; stating its own legal duty (tax, anti-money-laundering) is the lender's job at onboarding. At exit, RecoverIQ hands the data back through the exit export ([[Compliance Rules Register#CR-24 RBI outsourcing due-diligence and exit portability|CR-24]]) and deletes its copy (decided 2026-12-05).
