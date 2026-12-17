@@ -273,6 +273,19 @@ _MESSAGE_WORDS = {
 }
 
 
+# What the timeline shows for an event whose payload is a tombstone (R15-BR4).
+_ERASED_EVENTS = {
+    "CASE_STATUS_CHANGED": ("STATUS", "Status changed"),
+    "CASE_REOPENED": ("STATUS", "Case reopened"),
+    "CASE_AGED": ("STATUS", "DPD aged"),
+    "CASE_DEFAULT_FLAG_CHANGED": ("STATUS", "Default flag changed"),
+    "CASE_TRACK_CHANGED": ("TRACK", "Track changed"),
+    "TRACK_OVERRIDE_SET": ("TRACK", "Track pinned"),
+    "TRACK_OVERRIDE_CLEARED": ("TRACK", "Track override cleared"),
+    "GUARD_DECISION": ("NUDGE", "Contact decision"),
+}
+
+
 def _build_timeline(conn, *, lender_id: UUID, case: dict, show_note_text: bool) -> list[dict]:
     """Assemble newest-first case timeline without exposing raw personal data (R05-BR4, R15-BR2)."""
     case_id = case["id"]
@@ -304,6 +317,12 @@ def _build_timeline(conn, *, lender_id: UUID, case: dict, show_note_text: bool) 
         actor = row["actor_name"] or row["actor_role"]
         payload = row["payload"] or {}
         action = row["action"]
+        if payload.get("tombstone"):  # the purge erased the details of this event (R16-BR2)
+            kind, label = _ERASED_EVENTS[action]
+            items.append({"kind": kind, "id": f"audit-{row['seq']}", "at": at, "actor": actor,
+                          "summary": f"{label} · details erased", "rule_ids": row["rule_ids"], "flags": None,
+                          "seq": row["seq"]})
+            continue
         if action in ("CASE_STATUS_CHANGED", "CASE_REOPENED"):
             summary = f"Status {payload.get('from')} → {payload.get('to')} ({payload.get('cause')})"
             kind = "STATUS"
@@ -547,6 +566,8 @@ def _build_timeline(conn, *, lender_id: UUID, case: dict, show_note_text: bool) 
         if call["recording_id"]:
             ret_str = call["retain_until"].astimezone(classification.IST).strftime("%d %b %Y")
             summary = f"Bridged call ({call['call_duration_s'] or 0}s) · recorded · retain until {ret_str}"
+            if call["recording_state"] == "PURGED":
+                summary = f"Bridged call ({call['call_duration_s'] or 0}s) · recording deleted, its period ended {ret_str}"
         else:
             summary = "Bridged call · started"
         items.append(

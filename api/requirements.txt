@@ -6,4 +6,6 @@ PyJWT==2.15.1
 argon2-cffi==25.1.0
 cryptography==51.0.1  # AES-256-GCM and HMAC for personal fields (R16-BR3)
 python-multipart==0.0.34
+fpdf2==2.9.0  # the PDF packs (R15-BR8, R16-BR6); LGPL-3.0, used as a library and not changed
+uharfbuzz==0.57.0  # joins the letters of Hindi and Marathi text in the PDF packs
 faker==40.69.0  # synthetic names and street text, en_IN (Seed Data Spec §1)

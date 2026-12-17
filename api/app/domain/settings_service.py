@@ -19,6 +19,9 @@ DEFAULT_CHANNEL_SWITCHES = {"sms": True, "email": True, "whatsapp": False}
 DEFAULT_FAR_VISIT_KM = {"km": 5}
 # CR-19: cash of ₹2,00,000 or more from one borrower in one day is refused. A lender can set a lower limit.
 DEFAULT_CASH_LIMIT = {"inr": 200_000}
+# R16-BR2: the shortest periods, in months. A lender can only make them longer.
+DEFAULT_RETENTION = {"recording_months": 6, "voice_note_months": 6, "borrower_months": 12}
+MAX_RETENTION_MONTHS = 1200  # a limit for typing errors, not a rule
 # R13-BR1, Business Rules §5.6 & §6.1: default difficulty weights (0.0-5.0) and penalties (0-100).
 FAIR_SCORE_BUCKET_KEYS = ("STANDARD", "SMA_0", "SMA_1", "SMA_2", "NPA")
 FAIR_SCORE_PENALTY_KEYS = ("flagged_violation", "agent_conduct_dispute")
@@ -87,6 +90,14 @@ def _validate(key: str, value: object) -> dict:
             "weights": {k: float(weights[k]) for k in FAIR_SCORE_BUCKET_KEYS},
             "penalties": {k: float(penalties[k]) for k in FAIR_SCORE_PENALTY_KEYS},
         }
+    if key == "retention_overrides":
+        if not isinstance(value, dict) or set(value) != set(DEFAULT_RETENTION):
+            raise _out_of_range(f"retention_overrides needs exactly: {', '.join(DEFAULT_RETENTION)}.", "R16-BR2")
+        for k, shortest in DEFAULT_RETENTION.items():
+            if type(value[k]) is not int or not shortest <= value[k] <= MAX_RETENTION_MONTHS:
+                raise _out_of_range(
+                    f"{k} must be a whole number of months from {shortest} to {MAX_RETENTION_MONTHS}.", "R16-BR2")
+        return dict(value)
     if not isinstance(value, dict) or set(value) != set(DEFAULT_DISPUTE_OWNERS):
         raise _out_of_range(f"dispute_owners needs exactly: {', '.join(DEFAULT_DISPUTE_OWNERS)}.", "R11-BR8")
     if any(v not in ("L2", "L1") for v in value.values()):
@@ -104,6 +115,7 @@ def get_settings(conn, p: Principal) -> dict:
     out.setdefault("channel_switches", {"version": 0, "value": DEFAULT_CHANNEL_SWITCHES})
     out.setdefault("far_visit_km", {"version": 0, "value": DEFAULT_FAR_VISIT_KM})
     out.setdefault("cash_limit", {"version": 0, "value": DEFAULT_CASH_LIMIT})
+    out.setdefault("retention_overrides", {"version": 0, "value": DEFAULT_RETENTION})
     out.setdefault("fair_score_weights", {"version": 0, "value": DEFAULT_FAIR_SCORE_WEIGHTS})
     return out
 
@@ -131,6 +143,8 @@ def put_setting(conn, p: Principal, *, key: str, value: object) -> dict:
         " VALUES (%s, %s, %s, %s::jsonb, true, %s)",
         (p.lender_id, key, version, json.dumps(new), p.user_id),
     )
+    if key == "retention_overrides":
+        _move_end_dates(conn, p.lender_id, new)
     audit.record(
         conn, lender_id=p.lender_id, actor_id=p.user_id, actor_role=p.role, action="SETTING_CHANGED",
         entity="lender_setting", entity_id=p.lender_id, rule_ids=["R17-BR2"],
@@ -138,6 +152,23 @@ def put_setting(conn, p: Principal, *, key: str, value: object) -> dict:
     )
     warnings = [CR12_WARNING] if key == "channel_switches" and new["whatsapp"] else []
     return {"key": key, "version": version, "value": new, "warnings": warnings}
+
+
+def _move_end_dates(conn, lender_id, months: dict) -> None:
+    """Give each kept recording and voice note its new end date, so the date on W04 is the date of the purge."""
+    later = "(({} AT TIME ZONE 'UTC') + make_interval(months => %s)) AT TIME ZONE 'UTC'"
+    conn.execute(f"UPDATE recording SET retain_until = {later.format('notice_played_at')}"
+                 " WHERE lender_id = %s AND state <> 'PURGED'", (months["recording_months"], lender_id))
+    conn.execute(f"UPDATE note SET retain_until = {later.format('captured_at')}"
+                 " WHERE lender_id = %s AND kind = 'VOICE' AND purged_at IS NULL", (months["voice_note_months"], lender_id))
+
+
+def retention(conn, lender_id) -> dict:
+    """The lender's active retention periods in months (R16-BR2)."""
+    row = conn.execute(
+        "SELECT value FROM lender_setting WHERE lender_id = %s AND key = 'retention_overrides' AND active", (lender_id,)
+    ).fetchone()
+    return row["value"] if row else DEFAULT_RETENTION
 
 
 def dispute_owners(conn, lender_id) -> dict:

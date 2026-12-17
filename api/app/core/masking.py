@@ -3,6 +3,11 @@
 Audit payloads keep only IDs and masked values. They never keep raw personal data (R15-BR2).
 """
 
+# The purge puts these in place of erased text and loan digits, so a screen shows why a value is missing (R16-BR2).
+# The database function `tombstone_case_audit` writes the same word.
+ERASED = "[erased]"
+ERASED_LAST4 = "XXXX"
+
 
 def mask_phone(phone: str | None) -> str | None:
     """Keep the first 2 and the last 2 digits of the 10-digit number: 98XXXXXX21."""
@@ -30,6 +35,8 @@ def mask_name(name: str | None) -> str | None:
     """The first letter of each word, each with a full stop: R. K. S."""
     if not name:
         return None
+    if name == ERASED:
+        return name
     return " ".join(f"{word[0].upper()}." for word in name.split() if word[0].isalnum())
 
 

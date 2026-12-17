@@ -3,7 +3,7 @@ type: technical-doc
 doc: 16
 status: locked
 owner: AI
-updated: 2026-12-16
+updated: 2026-12-17
 tags: [technical]
 ---
 
@@ -129,7 +129,7 @@ Named records the demo and tests rely on. Each is pinned by its loan account num
 | SC-06 | Case `SYN-DEMO-0004` with an active payment link to the team phone | `CREATED` link | Demo step 5: Razorpay test payment → webhook → `PAID` → receipt; R10-AC1 |
 | SC-07 | Case `SYN-DEMO-0005` with an open promise due the day after the seed date | `PTP` | Demo step 6: simulated time breaks it → agent task |
 | SC-08 | Case `SYN-DEMO-0006` with one promise broken 20 days ago and one open | `PTP` | Second broken promise → escalation to L2 (R11-BR5) |
-| SC-09 | Case `SYN-DEMO-0007` with a full history: allocation, notice, calls, visits, notes, promises, a payment, a dispute | `IN_PROGRESS` | Demo step 9: evidence pack, then tamper with a row and verification fails (R15) |
+| SC-09 | Case `SYN-DEMO-0007`, allocated to AG-01, with a full history: allocation, notice, 2 calls, 2 visits, 2 typed notes (Hindi, Marathi), a kept promise, a payment with its receipt, a resolved dispute | `IN_PROGRESS` | Demo step 9: evidence pack, then tamper with a row and verification fails (R15) |
 | SC-10 | Tamil Nadu case `SYN-DEMO-0008` | Allocated to AG-09 | CR-18 banner (R15-BR7) |
 | SC-11 | MFI borrower with 2 successive missed meetings | Home visit allowed | CR-14 gate open (R15-BR6) |
 | SC-12 | MFI borrower with 1 missed meeting | Home visit blocked | CR-14 gate closed |

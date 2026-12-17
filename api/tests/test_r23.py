@@ -6,8 +6,10 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
+from app.core import config
 from app.core.errors import ApiError
-from app.domain import classification, jobs_service, pii
+from app.domain import classification, evidence_service, jobs_service, payment_gateway, pii
+from app.domain.auth import principal_of
 from app.domain.imports_parser import parse_rows
 from app.domain.seed_generator import build_rows
 from app.seed import seed_demo, seed_lender
@@ -102,7 +104,7 @@ def test_r23_ac4_seed_writes_through_the_import_path_and_places_the_scripted_cas
     batches = conn.execute("SELECT is_synthetic FROM import_batch WHERE lender_id = %s", (lender,)).fetchall()
     assert len(batches) == 2 and all(b["is_synthetic"] for b in batches)
     cases = conn.execute("SELECT is_synthetic FROM collection_case WHERE lender_id = %s", (lender,)).fetchall()
-    assert len(cases) == 100 + 16 and all(c["is_synthetic"] for c in cases)
+    assert len(cases) == 100 + 17 and all(c["is_synthetic"] for c in cases)
     assert len(out["agents"]) == 10
 
     sc03, sc04 = case_row(conn, lender, "SYN-DEMO-0001"), case_row(conn, lender, "SYN-DEMO-0002")
@@ -136,6 +138,21 @@ def test_r23_ac4_seed_writes_through_the_import_path_and_places_the_scripted_cas
                         (sc13["borrower_id"],)).fetchall()
     assert [s["day"] for s in sent] == [date.today()] * 2  # "2 messages already sent today" (Seed Data Spec, SC-13)
     assert conn.execute("SELECT simulated_offset FROM lender WHERE id = %s", (lender,)).fetchone()["simulated_offset"] is None
+
+    # SC-09: the case with a full history. Demo step 9 exports its evidence pack (R15-BR8).
+    sc09 = case_row(conn, lender, "SYN-DEMO-0007")
+    l2 = principal_of(conn, conn.execute("SELECT * FROM app_user WHERE id = %s", (a["users"]["l2.alpha"][0],)).fetchone())
+    pack = evidence_service.build(conn, l2, sc09["id"])
+    assert (sc09["status"], sc09["legal_hold"]) == ("IN_PROGRESS", False)
+    assert [(x["agent"], x["state"]) for x in pack["allocations"]] == [("AG-01 (synthetic)", "ACTIVE")]
+    assert pack["pre_visit_notices"][0]["sent_at"] and [c["recording"]["state"] for c in pack["calls"]] == ["KEPT", "KEPT"]
+    assert [(v["review_state"], v["flags"]) for v in pack["visits"]] == [("NOT_FLAGGED", []), ("NOT_FLAGGED", [])]
+    assert [n["language"] for n in pack["notes"]] == ["hi", "mr"] and all(n["text"] for n in pack["notes"])
+    assert [x["state"] for x in pack["promises"]] == ["KEPT"]
+    (paid,) = pack["payments"]
+    assert (paid["state"], paid["amount"], paid["receipts"][0]["kind"]) == ("CONFIRMED", 200_000, "FINAL")
+    assert [d["state"] for d in pack["disputes"]] == ["RESOLVED_FOR_LENDER"]
+    assert pack["audit_chain"]["check"]["ok"] and pack["pack"]["label"] == "SYNTHETIC DEMO DATA"
 
     # SC-07, SC-08, SC-15: the promises and the dispute of demo step 6 (R11).
     tomorrow = classification.effective_today(conn, lender) + timedelta(days=1)
@@ -193,3 +210,23 @@ def test_r23_seed_rows_repeat_for_the_same_seed_and_match_the_volumes():
     assert first == build_rows(7, date(2026, 12, 20), 2000, pins, mfi_pins=[("411001", "Pune")])
     assert sum(r["state"] == "Maharashtra" for r in first) == 1200 and sum(r["portfolio_code"] == "MFI" for r in first) == 400
     assert len({r["phone"] for r in first}) == 1860  # 120 borrowers with two loans, 10 with three
+
+
+def test_r10_br1_a_seed_with_real_payment_keys_makes_no_links_for_old_payments_at_razorpay(conn, admin, monkeypatch):
+    """The history uses the mock. Only the active link of SC-06 goes to the gateway of the settings."""
+    made = []
+
+    class Live(payment_gateway.MockGateway):
+        name = "live"
+
+        def create(self, **kw):
+            made.append(kw["case_id"])
+            return super().create(**kw)
+
+    monkeypatch.setattr(payment_gateway, "RazorpayGateway", lambda live=Live(): live)
+    monkeypatch.setattr(config, "RAZORPAY_MODE", "live")
+    a = seed_lender(admin, "keys", PASSWORD)
+    load_test_directory(admin)
+    seed_demo(admin, a, cases=100)
+    assert made == [case_row(admin, a["lender"], "SYN-DEMO-0004")["id"]]
+    assert config.RAZORPAY_MODE == "live"

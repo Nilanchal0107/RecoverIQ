@@ -1,8 +1,12 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
+import { Download } from 'lucide-react'
 import {
   DISPUTE_TYPES,
+  RETENTION_KEYS,
+  SHORTEST_MONTHS,
   UNIT_COST_KEYS,
+  downloadDueDiligencePack,
   getSettings,
   putSetting,
   type Me,
@@ -24,15 +28,31 @@ const DISPUTE_LABEL: Record<(typeof DISPUTE_TYPES)[number], string> = {
   AGENT_CONDUCT: 'Agent conduct',
   OTHER: 'Other',
 }
+const RETENTION_LABEL: Record<(typeof RETENTION_KEYS)[number], string> = {
+  recording_months: 'Call recordings (months from the call)',
+  voice_note_months: 'Voice notes (months from the capture)',
+  borrower_months: 'Borrower details (months after paid or closed)',
+}
+type FormKey = 'unit_costs' | 'dispute_owners' | 'far_visit_km' | 'cash_limit' | 'retention_overrides'
+const FORM_LABEL: Record<FormKey, string> = {
+  unit_costs: 'unit costs',
+  dispute_owners: 'dispute owners',
+  far_visit_km: 'far-visit distance',
+  cash_limit: 'cash limit',
+  retention_overrides: 'retention periods',
+}
+const numbersOf = (data: FormData, keys: readonly string[]) =>
+  Object.fromEntries(keys.map((k) => [k, Number(data.get(k))]))
 
-// W19 Lender settings (R12-BR1, R11-BR8): unit costs and dispute owners. Lender-wide, so any L1 manager may
-// change them and each change is an audit event; the other roles only read. The exports of W19 come with TK-26.
+// W19 Lender settings (R12-BR1, R11-BR8, R16-BR2) and the due-diligence pack (R16-BR6). Lender-wide, so any L1
+// manager may change them and each change is an audit event; the other roles only read. The exit export is OQ-30.
 export default function Settings() {
   const me = useOutletContext<Me | undefined>()
   const canEdit = !!me?.permissions.includes('O18')
   const [settings, setSettings] = useState<LenderSettings>()
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [exporting, setExporting] = useState(false)
 
   const load = useCallback(
     () => getSettings().then(setSettings).catch((err) => setError(formatErrorMessage(err))),
@@ -42,7 +62,21 @@ export default function Settings() {
     load()
   }, [load])
 
-  async function save(e: FormEvent<HTMLFormElement>, key: 'unit_costs' | 'dispute_owners' | 'far_visit_km' | 'cash_limit') {
+  async function exportPack() {
+    setError('')
+    setMessage('')
+    setExporting(true)
+    try {
+      await downloadDueDiligencePack()
+      setMessage('The due-diligence pack is downloaded. The audit log has this export.')
+    } catch (err) {
+      setError(formatErrorMessage(err))
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  async function save(e: FormEvent<HTMLFormElement>, key: FormKey) {
     e.preventDefault()
     const data = new FormData(e.currentTarget)
     const value =
@@ -50,19 +84,14 @@ export default function Settings() {
         ? { km: Number(data.get('km')) }
         : key === 'cash_limit'
         ? { inr: Number(data.get('inr')) }
-        : Object.fromEntries(
-            (key === 'unit_costs' ? UNIT_COST_KEYS : DISPUTE_TYPES).map((k) => [
-              k,
-              key === 'unit_costs' ? Number(data.get(k)) : String(data.get(k)),
-            ]),
-          )
-    const label =
-      key === 'unit_costs' ? 'unit costs' : key === 'far_visit_km' ? 'far-visit distance' : key === 'cash_limit' ? 'cash limit' : 'dispute owners'
+        : key === 'dispute_owners'
+        ? Object.fromEntries(DISPUTE_TYPES.map((k) => [k, String(data.get(k))]))
+        : numbersOf(data, key === 'unit_costs' ? UNIT_COST_KEYS : RETENTION_KEYS)
     setError('')
     setMessage('')
     try {
       const saved = await putSetting(key, value)
-      setMessage(`Saved ${label} (version ${saved.version}).`)
+      setMessage(`Saved ${FORM_LABEL[key]} (version ${saved.version}).`)
       await load()
     } catch (err) {
       setError(formatErrorMessage(err))
@@ -78,6 +107,12 @@ export default function Settings() {
           <h1>Lender settings</h1>
           <p>These settings apply to the whole lender. Each change is a new version and an audit event.</p>
         </div>
+        {me?.permissions.includes('O92') && (
+          <button className="btn" disabled={exporting} onClick={() => void exportPack()}>
+            <Download size={15} />
+            {exporting ? 'Making the pack…' : 'Export due-diligence pack'}
+          </button>
+        )}
       </div>
       {message && (
         <div className="callout ok" role="status">
@@ -187,6 +222,38 @@ export default function Settings() {
             />
           </label>
           {canEdit && <button className="btn primary">Save cash limit</button>}
+        </form>
+      </section>
+
+      <section className="card import-card">
+        <div className="card-head">
+          <h3>Retention periods</h3>
+          <span className="sub">
+            how long personal data is kept before it is deleted for good (R16-BR2). You can only make a period longer than
+            the shortest one: 6, 6 and 12 months.
+          </span>
+        </div>
+        <form
+          key={settings.retention_overrides.version}
+          className="card-body import-controls"
+          onSubmit={(e) => save(e, 'retention_overrides')}
+        >
+          {RETENTION_KEYS.map((k) => (
+            <label key={k}>
+              {RETENTION_LABEL[k]}
+              <input
+                name={k}
+                type="number"
+                min={SHORTEST_MONTHS[k]}
+                max="1200"
+                step="1"
+                required
+                defaultValue={settings.retention_overrides.value[k]}
+                disabled={!canEdit}
+              />
+            </label>
+          ))}
+          {canEdit && <button className="btn primary">Save retention periods</button>}
         </form>
       </section>
     </div>

@@ -88,3 +88,17 @@ export function buildQuery(params: Record<string, string | undefined>): string {
   const qs = new URLSearchParams(entries).toString()
   return qs ? `?${qs}` : ''
 }
+
+/** Save a file of the API on the computer of the user. The server audits each export (R15-BR9). */
+export async function download(path: string, filename: string, failure: string): Promise<void> {
+  const res = await send(path, {})
+  if (!res.ok) {
+    const body = await res.json().catch(() => null)
+    throw new ApiError(res.status, body?.code ?? 'ERROR', body?.message ?? failure)
+  }
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(await res.blob())
+  link.download = filename
+  link.click()
+  URL.revokeObjectURL(link.href)
+}

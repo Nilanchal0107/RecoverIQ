@@ -120,6 +120,10 @@ def test_r16_ac1_no_response_of_any_route_carries_raw_personal_data(conn, client
             if op == "O26":
                 r = client.post(path, headers=headers, files={"file": ("bad.csv", b"bad", "text/csv")},
                                 data={"is_synthetic": "true"})
+            elif op == "O49":  # a live stream does not end, so read its first line only; test_r12_ac3 reads its events
+                with client.stream(method, path, headers=headers) as stream:
+                    assert raw_values_in(next(stream.iter_lines(), "")) == [], (role, op)
+                continue
             else:
                 r = client.request(method, path, headers=headers, json=body)
             assert raw_values_in(r.text) == [], (role, op)

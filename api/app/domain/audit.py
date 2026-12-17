@@ -9,6 +9,10 @@ How the hashes are made (Decision Log 2026-12-09):
 - `hash = SHA-256(prev_hash || payload_hash || seq)`. `seq` is 8 bytes, big-endian (R15-BR3).
 - The first event of a chain has `prev_hash` = 32 zero bytes.
 
+Tombstones (R15-BR4). The purge replaces the payload of an event and keeps its three hashes. The fields then do not
+agree with `payload_hash`. Thus the purge writes one RETENTION_PURGED event that holds the record hash of each
+tombstone, and `verify` compares the tombstone with that hash. A later edit of a tombstone breaks the chain.
+
 Rules for the code that calls `record`:
 - Call it in the same transaction as the change that it records (R15-BR3). If the change rolls back,
   the event rolls back too.
@@ -23,6 +27,7 @@ from uuid import UUID
 
 GENESIS = bytes(32)
 RESULTS = ("OK", "BLOCKED", "FLAGGED", "REJECTED")
+PURGE_ACTION = "RETENTION_PURGED"
 
 # The fields that the record hash covers, in the sequence that the table stores them.
 RECORD_FIELDS = (
@@ -161,9 +166,7 @@ def verify(conn, lender_id, from_seq: int | None = None, to_seq: int | None = No
 
     Return `{ok, checked, first_broken_seq}`. The check stops at the first event that fails.
     An event fails if its hashes do not agree with its fields, or if an event before it is missing.
-
-    TK-26 (retention purge) must change this check: for an event whose payload is a tombstone,
-    use the kept `payload_hash` and check the links only (R15-BR4, R15-AC4 purge part).
+    A tombstone has the kept `payload_hash`. Its fields must agree with the hash in the event of its purge (R15-BR4).
     """
     start = max(from_seq or 1, 1)
     expected_prev = GENESIS
@@ -175,6 +178,12 @@ def verify(conn, lender_id, from_seq: int | None = None, to_seq: int | None = No
         if before is None:
             return {"ok": False, "checked": 0, "first_broken_seq": start}
         expected_prev = bytes(before["hash"])
+    tombstones = {}
+    for purge in conn.execute(
+        "SELECT payload->'tombstones' AS t FROM audit_event WHERE lender_id = %s AND action = %s AND payload ? 'tombstones'",
+        (lender_id, PURGE_ACTION),
+    ):
+        tombstones |= purge["t"]
     checked = 0
     expected_seq = start
     # A named (server-side) cursor reads the rows in batches, so a long chain does not fill the memory.
@@ -187,10 +196,12 @@ def verify(conn, lender_id, from_seq: int | None = None, to_seq: int | None = No
         )
         for row in cur:
             seq = row["seq"]
+            body = record_hash(row)
+            erased = tombstones.get(str(seq))
             if (
                 seq != expected_seq
                 or bytes(row["prev_hash"]) != expected_prev
-                or bytes(row["payload_hash"]) != record_hash(row)
+                or (bytes(row["payload_hash"]) != body if erased is None else erased != body.hex())
                 or bytes(row["hash"]) != chain_hash(expected_prev, row["payload_hash"], seq)
             ):
                 return {"ok": False, "checked": checked, "first_broken_seq": min(seq, expected_seq)}

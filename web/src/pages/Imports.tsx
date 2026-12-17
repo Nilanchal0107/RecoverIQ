@@ -91,6 +91,12 @@ export default function Imports() {
                 Use real time
               </button>
             </div>
+            <div className="callout" role="note">
+              <div>
+                <b>The purge runs when you set the time.</b> A move of 6 months or more deletes recordings, voice notes and
+                old borrower details for good. You cannot get them back (R16-BR2).
+              </div>
+            </div>
             <p role="status" className="muted">
               {timeMessage}
             </p>

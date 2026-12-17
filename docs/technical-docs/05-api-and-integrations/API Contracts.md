@@ -267,7 +267,7 @@ All configuration is versioned: a write inserts the next `version` and flips `ac
 | `O86` | `POST /agencies` | L1 `(p)` | `E36` fields | `201 Agency` | — | W17 | CR-13 |
 | `O87` | `PATCH /agencies/{id}` | L1 `(p)` | `E36` fields | `200 Agency` | — | W17 | CR-13 |
 | `O88` | `GET /agencies/export.csv` | L1 `(p)` | — | `200 text/csv`; audited | — | W17 | R15-BR10 |
-| `O92` | `GET /exports/{kind}` | L1 `(p)` | `kind` = `due-diligence` or `exit` | `200` file; masked; audited | — | W19 | R16-BR6, CR-24 (gap `G13`) |
+| `O92` | `GET /exports/{kind}` | L1 `(p)` | `kind` = `due-diligence` (a PDF). `exit` is not built: its contents are `OQ-30` | `200` file; masked; audited | — | W19 | R16-BR6, CR-24 (gap `G13`) |
 | `O89` | `POST /setup/first-exec` | S | `{ name, email }` | `201 User` (`EXEC`) with `initial_password`, as `O81`; the setup account is then `DEACTIVATED` | `409 ALREADY_DONE` | W01 | R17-BR5 |
 
 ### 3.12 Import and demo
