@@ -1,5 +1,6 @@
 """Synthetic demo lender: regions, branches and one Executive, L1 and L2 users.
-Run: SEED_PASSWORD=... python -m app.seed [slug]. It logs in as MIGRATION_DATABASE_URL."""
+Run: SEED_PASSWORD=... python -m app.seed [slug]. It logs in as MIGRATION_DATABASE_URL.
+Load test (R22-AC1): SEED_PASSWORD=... python -m app.seed --load, on a database with the pin-code directory."""
 import csv
 import json
 import os
@@ -106,6 +107,7 @@ AGENTS = (
 ALL_SKILLS = ["STANDARD", "SMA_0", "SMA_1", "SMA_2", "NPA"]
 # Branch → (state, region). Each branch owns one real district of the directory (R04-BR2).
 BRANCH_STATE = {"Alpha": "Maharashtra", "Bravo": "Maharashtra", "Charlie": "Uttar Pradesh", "Delta": "Tamil Nadu"}
+REGION_OF = {b: r for r, bs in REGIONS.items() for b in bs}
 
 
 def load_pincode_directory(conn, path: str | Path) -> int:
@@ -164,6 +166,37 @@ def _import(conn, p, name: str, rows: list[dict], as_of: date) -> dict:
     return out
 
 
+def _own_districts(conn, a: dict, l1: dict) -> tuple[dict, dict]:
+    """Each branch owns one district of the directory; Maharashtra has two branches, so two districts (R04-BR2)."""
+    owned: dict[str, list[tuple[str, str]]] = {}
+    districts = {s: _districts(conn, s) for s in set(BRANCH_STATE.values())}
+    next_district = defaultdict(int)
+    for branch, state in BRANCH_STATE.items():
+        if next_district[state] >= len(districts[state]):
+            raise ApiError(409, "NO_PINCODES", f"The pin-code directory has too few districts with coordinates for {state}.")
+        district, pins = districts[state][next_district[state]]
+        next_district[state] += 1
+        owned[branch] = [(p, district) for p in pins]
+        pincodes_service.replace_branch_pincodes(
+            conn, l1[REGION_OF[branch]], branch_id=a["branches"][branch], raw=("pincode\n" + "\n".join(pins) + "\n").encode()
+        )
+    return owned, districts
+
+
+LOAD_CASES = 50_000  # R22-BR1 pilot-lender target; also the import's MAX_ROWS, so one file
+
+
+def seed_load(conn, password: str, *, cases: int = LOAD_CASES, seed: int = SEED, slug: str = "load") -> dict:
+    """Seed Data Spec §5 Load-test variant: a separate synthetic lender, `cases` cases, history skipped (R22-AC1)."""
+    a = seed_lender(conn, slug, password)
+    as_of = date.today()
+    l1 = {"North": _who(conn, a, "l1.north"), "South": _who(conn, a, "l1.south")}
+    owned, _ = _own_districts(conn, a, l1)
+    state_pins = {s: [pc for b, st in BRANCH_STATE.items() if st == s for pc in owned[b]] for s in set(BRANCH_STATE.values())}
+    _import(conn, l1["North"], "load-cases.csv", build_rows(seed, as_of, cases, state_pins, mfi_pins=owned["Bravo"]), as_of)
+    return a
+
+
 def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date | None = None,
               team: dict | None = None, files_dir: str | Path | None = None) -> dict:
     """Fill the lender `a` (from seed_lender) with the demo data, through the import path (R01-BR9, R23-AC4).
@@ -176,21 +209,9 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
     as_of = as_of or date.today()
     team = {"phone": "+919800000003", "email": "team@example.test", **(team or {})}
     l1 = {"North": _who(conn, a, "l1.north"), "South": _who(conn, a, "l1.south")}
-    region_of = {"Alpha": "North", "Bravo": "North", "Charlie": "South", "Delta": "South"}
+    region_of = REGION_OF
 
-    # Each branch owns one district of the directory; Maharashtra has two branches, so two districts.
-    owned: dict[str, list[str]] = {}
-    districts = {s: _districts(conn, s) for s in set(BRANCH_STATE.values())}
-    next_district = defaultdict(int)
-    for branch, state in BRANCH_STATE.items():
-        if next_district[state] >= len(districts[state]):
-            raise ApiError(409, "NO_PINCODES", f"The pin-code directory has too few districts with coordinates for {state}.")
-        district, pins = districts[state][next_district[state]]
-        next_district[state] += 1
-        owned[branch] = [(p, district) for p in pins]
-        pincodes_service.replace_branch_pincodes(
-            conn, l1[region_of[branch]], branch_id=a["branches"][branch], raw=("pincode\n" + "\n".join(pins) + "\n").encode()
-        )
+    owned, districts = _own_districts(conn, a, l1)
     spare = [p for s in districts["Maharashtra"][2:] for p in s[1]]
     if not spare:
         raise ApiError(409, "NO_PINCODES", "SC-14 needs a Maharashtra pin code that no branch owns.")
@@ -408,11 +429,14 @@ def _seed_learning_history(conn, *, lender_id, as_of: date, seed: int, scripted_
     rng = random.Random(seed + 20)
     at = datetime.combine(as_of - timedelta(days=45), time(11, 0), tzinfo=IST)
     rows = conn.execute(
-        """SELECT c.id, c.portfolio_id, c.dpd, l.bounce_count, l.missed_emis FROM collection_case c
+        """SELECT c.id, c.portfolio_id, c.dpd, l.bounce_count, l.missed_emis, l.loan_account_no_enc,
+                  l.loan_account_no_key_id FROM collection_case c
            JOIN loan_account l ON l.id = c.loan_account_id
-           WHERE c.lender_id = %s AND c.status IN ('OPEN', 'IN_PROGRESS', 'PTP') ORDER BY c.id""",
+           WHERE c.lender_id = %s AND c.status IN ('OPEN', 'IN_PROGRESS', 'PTP')""",
         (lender_id,),
     ).fetchall()
+    # By account number, not by the random case id, so the same seed draws the same labels (Spec §5 Repeatability).
+    rows.sort(key=lambda c: pii.plain(c, "loan_account_no", lender_id))
     taken: dict = defaultdict(int)
     for c in rows:
         if c["id"] in scripted_ids or taken[c["portfolio_id"]] >= LEARNING_CASES:
@@ -650,7 +674,15 @@ def _write_demo_files(d: Path, as_of: date, pins: list[tuple[str, str]]) -> None
     (d / "import-bad-rows.csv").write_bytes(csv_bytes(bad))
 
 
-if __name__ == "__main__":
+if __name__ == "__main__" and sys.argv[1:] == ["--load"]:
+    with connect(config.MIGRATION_DATABASE_URL) as c:
+        run(c)
+        directory = os.environ.get("PINCODE_DIRECTORY_CSV")
+        if directory and not c.execute("SELECT 1 FROM pincode LIMIT 1").fetchone():
+            print("pin codes loaded:", load_pincode_directory(c, directory))
+        loaded = seed_load(c, os.environ["SEED_PASSWORD"])
+        print("seeded load-test lender", loaded["lender"], "users:", [e for _, e in loaded["users"].values()])
+elif __name__ == "__main__":
     slug = sys.argv[1] if len(sys.argv) > 1 else "demo"
     with connect(config.MIGRATION_DATABASE_URL) as c:
         run(c)

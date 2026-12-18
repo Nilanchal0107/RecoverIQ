@@ -171,3 +171,41 @@ def test_r22_ac2_a_portfolio_added_by_configuration_follows_its_own_contact_wind
     blocked = client.post(f"/api/cases/{case_of['TW']}/nudges", headers=l1, json=send)
     assert blocked.status_code == 422 and "CR-01" in blocked.json()["rule_ids"], blocked.text
     assert client.post(f"/api/cases/{case_of['PL']}/nudges", headers=l1, json=send).status_code == 201
+
+
+# R22-AC1 and NFR-A1: the code the Ops checks run (Test Plan §2, §4 Operations checks) ----------------------
+
+
+def test_r22_ac1_load_seed_writes_a_separate_lender_through_the_import_path(conn, admin, client):
+    """Seed Data Spec §5 Load-test variant: the same generator, history skipped, its own lender."""
+    from app.seed import seed_load
+    from tests.test_r23 import load_test_directory
+
+    load_test_directory(admin)
+    a = seed_load(conn, PASSWORD, cases=120)
+    conn.commit()
+    n = conn.execute(
+        "SELECT count(*) AS n, bool_and(is_synthetic) AS syn, count(*) FILTER (WHERE status = 'OPEN') AS open"
+        " FROM collection_case WHERE lender_id = %s", (a["lender"],)).fetchone()
+    assert n == {"n": 120, "syn": True, "open": 120}
+    assert not conn.execute("SELECT 1 FROM visit WHERE lender_id = %s", (a["lender"],)).fetchone()  # no history
+    queue = client.get("/api/cases", headers=sign_in(client, a["users"]["exec"][1])).json()["items"]
+    assert len(queue) == 50  # the page the Locust file times
+
+
+def test_nfr_a1_chain_check_passes_a_good_restore_and_names_a_broken_lender(conn, admin, client, capsys):
+    from app import chain_check
+
+    a = seed_lender(conn, "alpha", PASSWORD)
+    b = seed_lender(conn, "beta", PASSWORD)
+    conn.commit()
+    for who in (a, b):
+        sign_in(client, who["users"]["exec"][1])
+        sign_in(client, who["users"]["l1.north"][1])
+    conn.commit()
+    assert chain_check.check_all(admin) is True
+    admin.execute("UPDATE audit_event SET action = 'EDITED' WHERE lender_id = %s AND seq = 2", (b["lender"],))
+    admin.commit()
+    assert chain_check.check_all(admin) is False
+    out = capsys.readouterr().out
+    assert f"FAIL {b['lender']} first_broken_seq=2" in out and f"ok {a['lender']}" in out
