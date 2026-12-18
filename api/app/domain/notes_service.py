@@ -22,6 +22,7 @@ from .scope import case_in_scope
 
 MAX_AUDIO_BYTES = 2 * 1024 * 1024  # R20-BR3: under 2 MB
 MAX_DURATION_S = 120  # R20-BR3: 2 minutes
+STT_LOCK = 2000025  # R19-BR6: the sentiment batch holds it; no TRANSCRIBE job is claimed meanwhile
 TRANSCRIBE_ATTEMPTS = 3  # R20-BR6, R20-AC4: "transcript failed" after 3 failed attempts
 CORRECTION_WINDOW = timedelta(days=7)  # R20-BR7
 LEASE = timedelta(minutes=5)  # a worker that dies mid-job loses the job to the next claim
@@ -205,6 +206,9 @@ def claim(conn, kinds: list[str]) -> dict | None:
 
     Each claim is an attempt, so a worker that dies mid-job also uses one up (R20-BR6).
     """
+    if "TRANSCRIBE" in kinds and not conn.execute(
+            "SELECT pg_try_advisory_xact_lock_shared(%s) AS ok", (STT_LOCK,)).fetchone()["ok"]:
+        kinds = [k for k in kinds if k != "TRANSCRIBE"]  # the sentiment batch runs: no speech-to-text now (R19-BR6)
     for lost in conn.execute(
         """SELECT * FROM worker_job WHERE kind = ANY(%s) AND state = 'RUNNING' AND lease_until < now()
                AND attempts >= max_attempts FOR UPDATE SKIP LOCKED""",

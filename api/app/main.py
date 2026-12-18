@@ -30,6 +30,7 @@ from .routes import (
     payments,
     pincodes,
     rules,
+    sentiment,
     settings,
     sync,
     users,
@@ -135,6 +136,7 @@ def create_app(cors_origins: list[str] | None = None) -> FastAPI:
     application.include_router(notes.router)
     application.include_router(webhooks.router)
     application.include_router(worker.router)
+    application.include_router(sentiment.router)
     return application
 
 

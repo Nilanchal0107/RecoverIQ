@@ -40,6 +40,8 @@ import { ApiError } from '../api'
 import { NoteDetail } from '../components/cases/NoteDetail'
 import { formatErrorMessage, formatInrFromPaise, formatIstDateTime } from '../lib/format'
 
+const SENTIMENT_LABEL: Record<string, string> = { NEGATIVE: 'Negative', NEUTRAL: 'Neutral', POSITIVE: 'Positive' }
+
 export default function CaseDetail() {
   const { id } = useParams<{ id: string }>()
   const me = useOutletContext<Me | undefined>()
@@ -752,6 +754,27 @@ export default function CaseDetail() {
                   {detail.borrower.city ? `${detail.borrower.city}, ` : ''}
                   {detail.borrower.state} · {detail.borrower.pincode}
                 </dd>
+
+                {detail.borrower.sentiment_signals && (
+                  <>
+                    <dt>Sentiment</dt>
+                    <dd>
+                      {/* R19-BR4: the band and the reasons behind it, to choose the approach */}
+                      <div>{SENTIMENT_LABEL[detail.borrower.sentiment_band ?? ''] ?? 'Not rated'}</div>
+                      {detail.borrower.sentiment_signals.length > 0 && (
+                        <ul className="sub" style={{ margin: '4px 0 0', paddingLeft: 16 }}>
+                          {detail.borrower.sentiment_signals.map((s) => (
+                            <li key={`${s.occurred_at}-${s.reason}`}>
+                              {formatIstDateTime(s.occurred_at)} · {s.reason} ·{' '}
+                              {s.value < 0 ? 'Negative' : s.value > 0 ? 'Positive' : 'Neutral'} ·{' '}
+                              {s.label_by === 'AI' ? 'AI' : 'Rules'}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </dd>
+                  </>
+                )}
               </dl>
             </div>
           </div>

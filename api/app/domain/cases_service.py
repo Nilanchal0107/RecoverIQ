@@ -7,7 +7,7 @@ from uuid import UUID
 
 from ..core import db
 from ..core.errors import ApiError, field_error
-from . import audit, case_state, classification, notes_service, outbox, pii, routing, scoring
+from . import audit, case_state, classification, notes_service, outbox, pii, routing, scoring, sentiment_service
 from .auth import Principal
 from .scope import case_in_scope, case_scope_sql, load_scoped_case, managed_unit_ids
 
@@ -229,7 +229,7 @@ def list_cases(
                 "agent": {"id": row["agent_id"], "name": row["agent_name"]} if row["agent_id"] else None,
                 "visitable_from": row["visitable_from"].isoformat() if row["visitable_from"] else None,
                 "open_promise_due": row["open_promise_due"].isoformat() if row["open_promise_due"] else None,
-                "sentiment_band": row["sentiment_band"],
+                "sentiment_band": None if p.role == "EXEC" else row["sentiment_band"],  # R19-BR5: aggregates only
                 "is_synthetic": row["is_synthetic"],
             }
         )
@@ -710,6 +710,9 @@ def get_case_detail(conn, p: Principal, *, case_id: UUID, language: str = "en") 
     ).fetchone()["paise"]
 
     borrower_masked = pii.borrower_view(borrower, loan, p.rank)
+    if p.role != "EXEC":  # R19-BR4: the band and its reasons on the case; the Executive sees aggregates only (R19-BR5)
+        borrower_masked["sentiment_band"] = borrower["sentiment_band"]
+        borrower_masked["sentiment_signals"] = sentiment_service.person_signals(conn, lender_id, borrower["id"])
     state_warning = (
         {
             "rule_id": "CR-18",

@@ -36,7 +36,7 @@ _CASE_DUE = f"""
               {DEFAULT_RETENTION['borrower_months']})) < %(now)s"""
 CASES_DUE = f"SELECT c.id {_CASE_DUE} ORDER BY c.id"
 
-# Free text with a name in it, by case. A sentiment excerpt (E37.reason) joins this list with TK-25.
+# Free text with a name in it, by case. A sentiment excerpt (E37.reason) is erased below (R19-BR1).
 _CASE_TEXT = (
     ("note", "text"), ("contact_outcome", "note"), ("promise_to_pay", "borrower_words"),
     ("contact_attempt", "rendered_text"), ("visit", "review_note"), ("dispute", "note"),
@@ -114,6 +114,8 @@ def purge_case(conn, lender_id: UUID, case_id: UUID) -> None:
         (ERASED_LAST4, now, case["loan_account_id"]))
     for table, column in _CASE_TEXT:
         conn.execute(f"UPDATE {table} SET {column} = %s WHERE case_id = %s AND {column} IS NOT NULL", (ERASED, case_id))
+    conn.execute("UPDATE sentiment_signal SET reason = %s WHERE case_id = %s AND source_kind IN ('NOTE', 'REPLY')",
+                 (ERASED, case_id))
     conn.execute(
         "UPDATE receipt SET content = content || %s WHERE payment_id IN (SELECT id FROM payment WHERE case_id = %s)",
         (Jsonb({"borrower_name": ERASED, "loan_last4": ERASED_LAST4}), case_id))

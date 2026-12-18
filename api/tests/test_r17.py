@@ -166,6 +166,8 @@ REQUESTS = {
     "O56": ("GET", f"/api/recordings/{uuid.uuid4()}/audio", None),
     "O2": ("GET", "/api/dashboards/summary", None),
     "O49": ("GET", "/api/dashboards/live", None),
+    "O22": ("GET", "/api/sentiment", None),
+    "O78": ("POST", "/api/sentiment/run", None),
     "O23": ("GET", "/api/leaderboard", None),
     "O8": ("GET", f"/api/cases/{uuid.uuid4()}/evidence-pack", None),
     "O92": ("GET", "/api/exports/due-diligence", None),
