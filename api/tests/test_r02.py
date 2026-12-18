@@ -352,8 +352,10 @@ def test_r02_ac4_each_trigger_writes_new_score_row_and_keeps_history(conn, clien
     assert history[0]["id"] == first_score_id
     latest_case = conn.execute("SELECT latest_score_id, latest_score_value FROM collection_case WHERE id = %s",
                                (case["id"],)).fetchone()
-    assert latest_case["latest_score_id"] == history[-1]["id"]
-    assert latest_case["latest_score_value"] == history[-1]["value"]
+    # The rows of one transaction share their timestamps, so the last call (NIGHTLY_AGEING) names the latest row.
+    (last,) = [row for row in history if row["trigger"] == "NIGHTLY_AGEING"]
+    assert latest_case["latest_score_id"] == last["id"]
+    assert latest_case["latest_score_value"] == last["value"]
 
 
 def test_r02_ac5_fallback_to_v1_rules_and_unapproved_v2_never_scores(conn, client):

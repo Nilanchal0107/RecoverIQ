@@ -272,7 +272,7 @@ def score_case(
     """Compute and append an E9 Score row, update collection_case pointer, and emit score.calculated (R02-BR6)."""
     case = conn.execute(
         """
-        SELECT c.id, c.lender_id, c.portfolio_id, c.dpd, c.version,
+        SELECT c.id, c.lender_id, c.portfolio_id, c.dpd, c.version, c.track,
                l.bounce_count, l.missed_emis
         FROM collection_case c
         JOIN loan_account l ON l.id = c.loan_account_id AND l.lender_id = c.lender_id
@@ -330,24 +330,27 @@ def score_case(
         portfolio_id=case["portfolio_id"],
         ai_worker_available=ai_worker_available,
     )
+    inputs = {
+        "dpd": case["dpd"],
+        "bounce_count": case["bounce_count"] or 0,
+        "missed_emis": case["missed_emis"] or 0,
+        "broken_90d": int(promise_stats["broken_90d"] or 0),
+        "kept_90d": int(promise_stats["kept_90d"] or 0),
+        "has_answered_contact_14d": answered,
+    }
     value, band, reasons = compute_v1_score(
         model["params"],
-        dpd=case["dpd"],
-        bounce_count=case["bounce_count"] or 0,
-        missed_emis=case["missed_emis"] or 0,
-        broken_90d=int(promise_stats["broken_90d"] or 0),
-        kept_90d=int(promise_stats["kept_90d"] or 0),
+        **inputs,
         latest_broken_amount=latest_broken["amount"] if latest_broken else None,
         latest_broken_due_date=latest_broken["due_date"] if latest_broken else None,
-        has_answered_contact_14d=answered,
     )
 
     score_row = conn.execute(
         """
         INSERT INTO score (
-            lender_id, case_id, value, band, reasons, model_version_id, source, trigger, computed_at
+            lender_id, case_id, value, band, reasons, model_version_id, source, trigger, computed_at, inputs
         )
-        VALUES (%s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s)
+        VALUES (%s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s, %s::jsonb)
         RETURNING *
         """,
         (
@@ -360,6 +363,7 @@ def score_case(
             source,
             trigger,
             now,
+            json.dumps({**inputs, "track": case["track"]}),  # the learning job refits points from these (R14-BR2)
         ),
     ).fetchone()
 

@@ -3,6 +3,7 @@ Run: SEED_PASSWORD=... python -m app.seed [slug]. It logs in as MIGRATION_DATABA
 import csv
 import json
 import os
+import random
 import sys
 import uuid
 from collections import defaultdict
@@ -35,7 +36,7 @@ from .domain.classification import IST, ensure_default_rule
 from .domain.imports_service import run_import_batch
 from .domain.messages_service import ensure_templates
 from .domain.rules_service import ensure_portfolio_rules
-from .domain.scoring import ensure_scorecard_model
+from .domain.scoring import compute_v1_score, ensure_scorecard_model
 from .domain.seed_generator import build_rows, csv_bytes, scripted_row
 from .migrate import run
 
@@ -168,7 +169,7 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
     """Fill the lender `a` (from seed_lender) with the demo data, through the import path (R01-BR9, R23-AC4).
 
     Done here: Spec §5 steps 2, 3 and 5 for SC-01 – SC-17. SC-21 is the empty second lender.
-    Not yet: the 90-day history (step 4) and SC-18 – SC-20, which need commands that later tickets build.
+    SC-20 is the labelled history of the learning loop. Not yet: the 90-day history (step 4), SC-18 and SC-19.
     `team` holds the local phone and email of the scripted borrowers (never committed)."""
     lender_id = a["lender"]
     _refuse_real_data(conn, lender_id)
@@ -390,9 +391,49 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
         conn, imp, case_id=_case_of(conn, lender_id, "SYN-DEMO-0004")["id"], amount=None, purpose="MANAGER"
     )
 
+    _seed_learning_history(conn, lender_id=lender_id, as_of=as_of, seed=seed, scripted_ids=scripted_ids)
     if files_dir:
         _write_demo_files(Path(files_dir), as_of, owned["Alpha"])
     return out
+
+
+LEARNING_CASES = 400  # SC-20: per portfolio; at least 200 labelled cases each, so "Run learning job now" proposes (R14-BR2)
+
+
+def _seed_learning_history(conn, *, lender_id, as_of: date, seed: int, scripted_ids: set) -> None:
+    """SC-20: one score row 45 days old per case, with its 30-day label drawn by the synthetic generator (R14-BR6).
+
+    Simulated outcomes, not payments: the chance of not paying rises with the score, and bounced EMIs weigh more
+    than the v1 points say, so the learning job has a change to propose. No lift is claimed from them."""
+    rng = random.Random(seed + 20)
+    at = datetime.combine(as_of - timedelta(days=45), time(11, 0), tzinfo=IST)
+    rows = conn.execute(
+        """SELECT c.id, c.portfolio_id, c.dpd, l.bounce_count, l.missed_emis FROM collection_case c
+           JOIN loan_account l ON l.id = c.loan_account_id
+           WHERE c.lender_id = %s AND c.status IN ('OPEN', 'IN_PROGRESS', 'PTP') ORDER BY c.id""",
+        (lender_id,),
+    ).fetchall()
+    taken: dict = defaultdict(int)
+    for c in rows:
+        if c["id"] in scripted_ids or taken[c["portfolio_id"]] >= LEARNING_CASES:
+            continue
+        taken[c["portfolio_id"]] += 1
+        model = ensure_scorecard_model(conn, lender_id=lender_id, portfolio_id=c["portfolio_id"])
+        inputs = {"dpd": max(1, c["dpd"] - 45), "bounce_count": c["bounce_count"] or 0,
+                  "missed_emis": c["missed_emis"] or 0, "broken_90d": 0, "kept_90d": 0,
+                  "has_answered_contact_14d": False}
+        value, band, reasons = compute_v1_score(model["params"], **inputs, latest_broken_amount=None,
+                                                latest_broken_due_date=None)
+        score_id = conn.execute(
+            """INSERT INTO score (lender_id, case_id, value, band, reasons, model_version_id, source, trigger,
+                                  computed_at, inputs)
+               VALUES (%s, %s, %s, %s, %s::jsonb, %s, 'RULES', 'NIGHTLY_AGEING', %s, %s::jsonb) RETURNING id""",
+            (lender_id, c["id"], value, band, json.dumps(reasons), model["id"], at,
+             json.dumps({**inputs, "track": "DIGITAL"})),
+        ).fetchone()["id"]
+        bad = 0.15 + 0.12 * min(inputs["bounce_count"], 3) + 0.04 * min(inputs["missed_emis"], 3) + 0.1 * (inputs["dpd"] > 60)
+        conn.execute("INSERT INTO outcome_label (score_id, lender_id, label, labelled_at) VALUES (%s, %s, %s, %s)",
+                     (score_id, lender_id, "BAD" if rng.random() < min(bad, 0.9) else "GOOD", at + timedelta(days=30)))
 
 
 def _pay_online(conn, manager, *, case_id, amount: int) -> None:
