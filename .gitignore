@@ -31,6 +31,7 @@ venv/
 *.log
 
 # Local test and scratch output
+backups/
 .pytest_cache/
 .scratchpad/
 tmp/

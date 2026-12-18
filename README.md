@@ -10,7 +10,7 @@ Our entry for the Quasar 5.0 hackathon, fintech track: an AI-powered debt-collec
 | `web/` | Manager & executive web app (React, Vite, TypeScript), synthetic data only; see [`web/README.md`](web/README.md) |
 | `docs/` | The team's Obsidian vault: research, requirements, and locked technical documents |
 | `docs/agents/` | How AI agent skills use this repository (issue tracker, labels, domain docs) |
-| `tools/` | Vault link checker (`check_vault_links.py`), gitleaks scan (`secret_scan.sh`), and hosting checks (`verify_tk04.sh`) |
+| `tools/` | Vault link checker (`check_vault_links.py`), gitleaks scan (`secret_scan.sh`), hosting checks (`verify_tk04.sh`), demo reset (`reset_demo.sh`), and TK-27 ops checks: Locust queue load test (`load_test.sh`, `load/`), nightly backup to Azure Blob (`backup.sh`), restore and chain check (`restore_check.sh`), laptop failover (`failover_laptop.sh`) |
 | `docker-compose.yml` | Local and Azure VM stack (`db`, `migrate`, `api`, and `caddy` under `hosted` profile) |
 | `Caddyfile` | TLS 1.2/1.3 reverse proxy config for the hosted API |
 | `openapi.json` | Generated FastAPI OpenAPI specification |
@@ -55,7 +55,7 @@ RecoverIQ/
 │   ├── vercel.json                # Vercel SPA rewrite rules
 │   └── vite.config.ts
 ├── docs/                          # Obsidian vault (open `docs/` as the vault root)
-├── tools/                         # `check_vault_links.py`, `secret_scan.sh`, `verify_tk04.sh`
+├── tools/                         # vault, secret and hosting checks; demo reset; load test, backup, restore, failover
 ├── .github/workflows/ci.yml       # CI jobs: `api`, `web`, and `secret-scan`
 ├── Caddyfile
 ├── docker-compose.yml

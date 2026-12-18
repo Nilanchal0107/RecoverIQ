@@ -74,6 +74,15 @@ services:
       - files:/srv/data/files  # voice-note audio on the data disk (AD-14, R20-BR5)
     depends_on: {migrate: {condition: service_completed_successfully}}
     ports: ["127.0.0.1:8000:8000"]
+  restore-check:  # NFR-A1: a fresh, empty server for tools/restore_check.sh; removed with its volume after each check
+    image: postgis/postgis:16-3.5
+    profiles: ["restore"]
+    environment:
+      POSTGRES_PASSWORD: restore-check-only  # this server holds only a copy for the check and is never exposed
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 3s
+      retries: 20
   caddy:
     image: caddy:2.11-alpine
     profiles: ["hosted"]
