@@ -141,7 +141,7 @@ _EDITS = {"L1": "AGENT L2"}
 
 # Operations that no user role holds: a service token, a provider signature or the public.
 NON_USER_OPERATIONS = frozenset(
-    {"O48", "O27", "O68", "O102", "O95", "O96", "O97", "O98", "O33", "O99", "O100", "O101", "O103", "O105", "O106"}
+    {"O48", "O27", "O68", "O102", "O95", "O96", "O97", "O98", "O33", "O99", "O100", "O101", "O103", "O105", "O106", "O108"}
 )
 
 

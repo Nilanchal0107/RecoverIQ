@@ -105,7 +105,7 @@ def test_r23_ac4_seed_writes_through_the_import_path_and_places_the_scripted_cas
     assert len(batches) == 2 and all(b["is_synthetic"] for b in batches)
     cases = conn.execute("SELECT is_synthetic FROM collection_case WHERE lender_id = %s", (lender,)).fetchall()
     assert len(cases) == 100 + 17 and all(c["is_synthetic"] for c in cases)
-    assert len(out["agents"]) == 10
+    assert len(out["agents"]) == 11
 
     sc03, sc04 = case_row(conn, lender, "SYN-DEMO-0001"), case_row(conn, lender, "SYN-DEMO-0002")
     assert (sc03["track"], sc04["track"], sc04["track_pinned_until"]) == ("DIGITAL", "DIGITAL", None)
@@ -230,3 +230,19 @@ def test_r10_br1_a_seed_with_real_payment_keys_makes_no_links_for_old_payments_a
     seed_demo(admin, a, cases=100)
     assert made == [case_row(admin, a["lender"], "SYN-DEMO-0004")["id"]]
     assert config.RAZORPAY_MODE == "live"
+
+
+def test_o108_demo_accounts_listed_only_for_the_demo_lender_in_demo_mode(conn, client, monkeypatch):
+    from app.seed import seed_lender
+
+    monkeypatch.delenv("SEED_PASSWORD", raising=False)
+    assert client.get("/api/demo/accounts").json() == {"accounts": [], "judge_agent_phone": None}
+    a = seed_lender(conn, "demo", PASSWORD)
+    conn.commit()
+    monkeypatch.setenv("SEED_PASSWORD", PASSWORD)
+    body = client.get("/api/demo/accounts").json()
+    assert [x["email"] for x in body["accounts"]] == ["l2.alpha@demo.example", "l1.north@demo.example", "exec@demo.example"]
+    assert client.post("/api/auth/login", json={"email": "exec@demo.example", "password": PASSWORD}).status_code == 200
+    conn.execute("UPDATE lender SET demo_mode = false WHERE id = %s", (a["lender"],))
+    conn.commit()
+    assert client.get("/api/demo/accounts").json()["accounts"] == []

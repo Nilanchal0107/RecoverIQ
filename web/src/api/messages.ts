@@ -34,8 +34,11 @@ export type InboxMessage = {
   borrower: { name: string | null; phone: string | null; email: string | null }
 }
 
+// R17-BR6: an agent OTP that was not sent (demo mode, phone not on the allow-list). Only on the first page.
+export type DemoOtp = { id: string; phone: string; agent: string; otp: string; at: string; expires_at: string }
+
 export const listDemoInbox = (cursor?: string) =>
-  call<{ items: InboxMessage[]; next_cursor: string | null }>(
+  call<{ items: InboxMessage[]; next_cursor: string | null; otps: DemoOtp[] }>(
     `/demo/inbox${buildQuery({ cursor })}`,
     {},
     'Could not load the demo inbox.',

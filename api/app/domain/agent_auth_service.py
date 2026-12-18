@@ -1,6 +1,7 @@
 """Agent OTP challenges and device registration service (R17-BR6, O48, O27).
 
-The OTP is sent through an SMS adapter. The PIN never leaves the phone.
+The OTP is sent through an SMS adapter; in a demo-mode lender, an OTP for a phone not on the allow-list shows in the
+demo inbox (W18) instead (R17-BR6). The PIN never leaves the phone.
 This module owns only server-side OTP/device state.
 """
 
@@ -22,6 +23,7 @@ from ..core import config
 from ..core.errors import ApiError
 from ..core.security import make_agent_token
 from . import audit, outbox
+from .channels import on_allow_list
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +76,11 @@ def request_otp(conn, *, phone: str) -> dict:
             """,
             (user["id"], cleaned_phone, salt, _hash(otp, salt), datetime.now(UTC) + timedelta(minutes=10)),
         ).fetchone()
+        demo = conn.execute("SELECT demo_mode FROM lender WHERE id = %s", (user["lender_id"],)).fetchone()["demo_mode"]
+        if demo and not on_allow_list("SMS", cleaned_phone):  # R17-BR6: shown in W18, never sent
+            conn.execute("UPDATE agent_otp_challenge SET demo_otp = %s WHERE id = %s", (otp, challenge["id"]))
+            conn.commit()
+            return {"accepted": True}
         try:
             _send_otp(cleaned_phone, otp)
         except (HTTPException, URLError, TimeoutError, OSError, RuntimeError, ValueError):
@@ -139,7 +146,7 @@ def register_device(conn, *, phone: str, otp: str, device_uid: str) -> dict:
 
     consumed = conn.execute(
         """
-        UPDATE agent_otp_challenge SET consumed_at = now()
+        UPDATE agent_otp_challenge SET consumed_at = now(), demo_otp = NULL
         WHERE id = %s AND consumed_at IS NULL AND expires_at > now() AND attempts < 5
         """,
         (challenge["id"],),

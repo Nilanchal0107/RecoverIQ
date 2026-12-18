@@ -23,3 +23,8 @@ export const createFirstExec = (name: string, email: string) =>
     method: 'POST',
     body: JSON.stringify({ name, email }),
   })
+
+// O108: W01's demo panel. Empty when the demo lender is not in demo mode.
+export type DemoAccount = { role: 'L2' | 'L1' | 'EXEC'; email: string; password: string }
+export const getDemoAccounts = () =>
+  call<{ accounts: DemoAccount[]; judge_agent_phone: string | null }>('/demo/accounts', {}, 'Could not load the demo accounts.')
