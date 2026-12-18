@@ -26,6 +26,7 @@ from . import (
     promises_service,
     rules_service,
     scoring,
+    sentiment_service,
     settings_service,
 )
 from .auth import Principal
@@ -791,6 +792,7 @@ def pull(conn, p: Principal, *, last_pulled_at: datetime | None, schema_version:
         view = pii.borrower_view(b, None, p.rank)
         view.pop("phone", None)  # never on the phone, whatever the rank (R07-BR4)
         view["sentiment_band"] = b["sentiment_band"]
+        view["sentiment_signals"] = sentiment_service.person_signals(conn, p.lender_id, b["id"])  # R19-BR4
         views.append({**view, "case_id": b["case_id"]})  # the phone drops it with its case
     changes["borrowers"] = {"created": [], "updated": views, "deleted": []}
 

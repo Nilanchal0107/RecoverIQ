@@ -288,6 +288,9 @@ export type CaseDetail = {
     state: string
     preferred_language: ScoreLanguage
     loan_account_no: string | null
+    // R19-BR4: the person's band and reasons (last 90 days, newest first); absent for the Executive (R19-BR5).
+    sentiment_band?: 'NEGATIVE' | 'NEUTRAL' | 'POSITIVE' | null
+    sentiment_signals?: { reason: string; value: -1 | 0 | 1; label_by: 'AI' | 'RULES'; occurred_at: string }[]
   }
   preferred_language: ScoreLanguage
   score: {

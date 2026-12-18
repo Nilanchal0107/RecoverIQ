@@ -389,6 +389,13 @@ export function CaseScreen({
               label={`${translate(lang, "sentimentLabel")}: ${sentimentLabel(borrower.sentimentBand, lang)}`}
             />
           </View>
+
+          {/* R19-BR4: the reasons behind the band, to choose the approach (e.g. HARDSHIP → refer for restructuring) */}
+          {borrower.sentimentSignals.map((sig) => (
+            <Text key={`${sig.occurred_at}-${sig.reason}`} style={styles.metaText}>
+              {`${formatDate(istDateIso(Date.parse(sig.occurred_at)), lang)} · ${sig.reason} · ${sentimentLabel(sig.value < 0 ? "NEGATIVE" : sig.value > 0 ? "POSITIVE" : "NEUTRAL", lang)} · ${translate(lang, sig.label_by === "AI" ? "chipAi" : "chipRules")}`}
+            </Text>
+          ))}
         </View>
 
         {/* Secondary allowed actions (`R05-BR5`), hidden when read-only/terminal; Call reminder hidden under AGENT_CONDUCT (`R11-BR7`). */}

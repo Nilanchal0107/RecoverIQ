@@ -1,11 +1,19 @@
 """The hourly jobs of the API process (AD-13): judge the promises, then move late work up (R11-BR4 to R11-BR6, BR8; R10-BR5).
-The retention purge runs last (R16-BR2)."""
+The retention purge runs next (R16-BR2), then the nightly sentiment batch (R19-BR6)."""
 
 import logging
 from uuid import UUID
 
 from ..core.db import connect
-from . import cash_service, classification, disputes_service, escalations_service, promises_service, retention_service
+from . import (
+    cash_service,
+    classification,
+    disputes_service,
+    escalations_service,
+    promises_service,
+    retention_service,
+    sentiment_service,
+)
 
 logger = logging.getLogger(__name__)
 JOBS_LOCK = 2000020  # one API process runs the jobs at a time
@@ -25,6 +33,7 @@ _STEPS = (
     ("SELECT id FROM dispute WHERE lender_id = %(lender)s AND state = 'OPEN' AND level = 'L2' AND due_at < %(now)s"
      " AND deleted_at IS NULL ORDER BY due_at, id", disputes_service.move_up),
     *retention_service.STEPS,
+    (sentiment_service.NIGHTLY_DUE, sentiment_service.nightly),  # R19-BR6
 )
 
 

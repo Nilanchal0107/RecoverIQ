@@ -16,6 +16,7 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  Smile,
   Trophy,
   Upload,
   UserCheck,
@@ -121,6 +122,12 @@ export default function Layout() {
             <Trophy size={16} />
             Agents
           </NavLink>
+          {can('O22') && (
+            <NavLink to="/sentiment">
+              <Smile size={16} />
+              Sentiment
+            </NavLink>
+          )}
         </nav>
         <div className="side-label">Data</div>
         <nav className="nav">

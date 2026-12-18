@@ -32,6 +32,7 @@ type RawBorrower = {
   id: string; name: string | null; email: string | null; address: string | null;
   pincode: string; city: string | null; state: string; preferred_language: "en" | "hi" | "mr";
   sentiment_band?: "NEGATIVE" | "NEUTRAL" | "POSITIVE" | null;
+  sentiment_signals?: { reason: string; value: -1 | 0 | 1; label_by: "AI" | "RULES"; occurred_at: string }[]; // R19-BR4: last 90 days, newest first
 };
 type RawLoan = {
   id: string; case_id: string; loan_account_no: string; emi_amount: number;
@@ -179,6 +180,7 @@ export type CaseDetailData = {
     state: string;
     preferredLanguage: "en" | "hi" | "mr";
     sentimentBand: "NEGATIVE" | "NEUTRAL" | "POSITIVE" | null;
+    sentimentSignals: { reason: string; value: -1 | 0 | 1; label_by: "AI" | "RULES"; occurred_at: string }[];
   };
   portfolio: RawPortfolio | null;
   contactWindow: { start: string; end: string };
@@ -595,6 +597,7 @@ export async function readCaseDetail(caseId: string): Promise<CaseDetailData | n
       state: borrower?.state ?? "",
       preferredLanguage: borrower?.preferred_language ?? "en",
       sentimentBand: borrower?.sentiment_band ?? null,
+      sentimentSignals: borrower?.sentiment_signals ?? [],
     },
     portfolio,
     contactWindow,

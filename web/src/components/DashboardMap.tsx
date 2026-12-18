@@ -3,30 +3,10 @@ import { useNavigate } from 'react-router-dom'
 import { Check } from 'lucide-react'
 import type { DashboardBranchCount, DashboardLivePin } from '../api'
 import { formatIstDateTime } from '../lib/format'
-import { OSM_TILE_SIZE, OsmPoint, buildOsmTiles, projectWorldPx } from '../lib/osm'
+import { OSM_TILE_SIZE, OsmPoint, buildOsmTiles, fitViewport, projectWorldPx } from '../lib/osm'
 
 const DEFAULT_WIDTH = 640
 const VIEW_HEIGHT = 320
-
-function fitViewport(points: OsmPoint[], viewWidth: number): { center: OsmPoint; zoom: number } {
-  if (!points.length) return { center: { lat: 19.7515, lng: 75.7139 }, zoom: 5 }
-  const minLat = Math.min(...points.map((p) => p.lat))
-  const maxLat = Math.max(...points.map((p) => p.lat))
-  const minLng = Math.min(...points.map((p) => p.lng))
-  const maxLng = Math.max(...points.map((p) => p.lng))
-  const center = { lat: (minLat + maxLat) / 2, lng: (minLng + maxLng) / 2 }
-  if (points.length === 1 || (Math.abs(maxLat - minLat) < 0.001 && Math.abs(maxLng - minLng) < 0.001)) {
-    return { center, zoom: 13 }
-  }
-  for (let z = 14; z >= 4; z -= 1) {
-    const p1 = projectWorldPx(maxLat, minLng, z)
-    const p2 = projectWorldPx(minLat, maxLng, z)
-    if (Math.abs(p2.x - p1.x) <= viewWidth * 0.72 && Math.abs(p2.y - p1.y) <= VIEW_HEIGHT * 0.68) {
-      return { center, zoom: z }
-    }
-  }
-  return { center, zoom: 4 }
-}
 
 /**
  * OpenStreetMap live field map for W02 (`Design System` §5, `R12-BR2`, `R12-BR3`, `R12-BR4`).
@@ -69,7 +49,7 @@ export default function DashboardMap({
             .filter((b): b is DashboardBranchCount & { lat: number; lng: number } => b.lat !== null && b.lng !== null)
             .map((b) => ({ lat: b.lat, lng: b.lng }))
 
-    const { center, zoom } = fitViewport(rawPoints, viewWidth)
+    const { center, zoom } = fitViewport(rawPoints, viewWidth, VIEW_HEIGHT)
     const { tiles, originX, originY } = buildOsmTiles(center, zoom, viewWidth, VIEW_HEIGHT)
     const toView = (pt: OsmPoint) => {
       const world = projectWorldPx(pt.lat, pt.lng, zoom)

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { setSimulatedTime, uploadImport, type ImportResult, type Me } from '../api'
+import { runSentiment, setSimulatedTime, uploadImport, type ImportResult, type Me } from '../api'
 import {
   formatErrorMessage,
   formatIstDateTime,
@@ -24,6 +24,8 @@ export default function Imports() {
   const [timeMessage, setTimeMessage] = useState('')
   const canImport = !!me?.permissions.includes('O26')
   const canSetTime = !!me?.permissions.includes('O44') && !!me?.lender?.demo_mode
+  const canRunSentiment = !!me?.permissions.includes('O78') && !!me?.lender?.demo_mode
+  const [sentimentMessage, setSentimentMessage] = useState('')
 
   useEffect(() => {
     setCurrentSimulated(me?.lender?.simulated_now ?? null)
@@ -55,6 +57,18 @@ export default function Imports() {
       setTimeMessage(`Simulated time: ${displayTime(result.simulated_now)}`)
     } catch (cause) {
       setTimeMessage(formatErrorMessage(cause, 'Could not update simulated time.'))
+    }
+  }
+
+  async function runSentimentNow() {
+    setSentimentMessage('Running…')
+    try {
+      const r = await runSentiment()
+      setSentimentMessage(
+        r.ran ? `Sentiment batch done: ${r.new_signals ?? 0} new signals.` : 'Not run: speech-to-text is running.',
+      )
+    } catch (cause) {
+      setSentimentMessage(formatErrorMessage(cause, 'Could not run the sentiment batch.'))
     }
   }
 
@@ -99,6 +113,25 @@ export default function Imports() {
             </div>
             <p role="status" className="muted">
               {timeMessage}
+            </p>
+          </div>
+        </section>
+      )}
+
+      {canRunSentiment && (
+        <section className="card import-card">
+          <div className="card-head">
+            <h3>Demo jobs</h3>
+            <span className="sub">W15 demo panel (R19-BR6)</span>
+          </div>
+          <div className="card-body import-controls">
+            <div className="btn-row">
+              <button className="btn" onClick={() => void runSentimentNow()}>
+                Run sentiment now
+              </button>
+            </div>
+            <p role="status" className="muted">
+              {sentimentMessage}
             </p>
           </div>
         </section>

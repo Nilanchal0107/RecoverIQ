@@ -45,3 +45,24 @@ export function buildOsmTiles(
   }
   return { tiles, originX, originY }
 }
+
+/** The centre and zoom that show every point (W02, W12). */
+export function fitViewport(points: OsmPoint[], viewWidth: number, viewHeight: number): { center: OsmPoint; zoom: number } {
+  if (!points.length) return { center: { lat: 19.7515, lng: 75.7139 }, zoom: 5 }
+  const minLat = Math.min(...points.map((p) => p.lat))
+  const maxLat = Math.max(...points.map((p) => p.lat))
+  const minLng = Math.min(...points.map((p) => p.lng))
+  const maxLng = Math.max(...points.map((p) => p.lng))
+  const center = { lat: (minLat + maxLat) / 2, lng: (minLng + maxLng) / 2 }
+  if (points.length === 1 || (Math.abs(maxLat - minLat) < 0.001 && Math.abs(maxLng - minLng) < 0.001)) {
+    return { center, zoom: 13 }
+  }
+  for (let z = 14; z >= 4; z -= 1) {
+    const p1 = projectWorldPx(maxLat, minLng, z)
+    const p2 = projectWorldPx(minLat, maxLng, z)
+    if (Math.abs(p2.x - p1.x) <= viewWidth * 0.72 && Math.abs(p2.y - p1.y) <= viewHeight * 0.68) {
+      return { center, zoom: z }
+    }
+  }
+  return { center, zoom: 4 }
+}

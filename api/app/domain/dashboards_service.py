@@ -101,7 +101,7 @@ def _resolve_period(conn, lender_id: UUID, from_date: date | None, to_date: date
     )
 
 
-def _resolve_filters(
+def resolve_filters(
     conn,
     p: Principal,
     *,
@@ -284,7 +284,7 @@ def get_summary(
 ) -> dict:
     """Return W02 metrics, ageing, roll rate, unit-cost recovery, R13 summary, and today's pins (O2)."""
     win = _resolve_period(conn, p.lender_id, from_date, to_date)
-    flt = _resolve_filters(conn, p, org_unit_id=org_unit_id, portfolio_id=portfolio_id)
+    flt = resolve_filters(conn, p, org_unit_id=org_unit_id, portfolio_id=portfolio_id)
     roll_cutoff = win.now - timedelta(days=30)
 
     q_params = {
@@ -856,7 +856,7 @@ def prepare_live_stream(
     """Validate O49 scope before streaming starts and resolve resume offset (R12-BR2, R12-BR3)."""
     from ..core import db
 
-    flt = _resolve_filters(conn, p, org_unit_id=org_unit_id, portfolio_id=None)
+    flt = resolve_filters(conn, p, org_unit_id=org_unit_id, portfolio_id=None)
     resume_seq = None
     if last_event_id:
         try:
