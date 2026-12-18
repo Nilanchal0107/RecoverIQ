@@ -243,6 +243,8 @@ def get_portfolio_rules(conn, p: Principal, *, portfolio_id: UUID) -> dict:
     portfolio = _load_portfolio(conn, lender_id=p.lender_id, portfolio_id=portfolio_id)
     by_kind = ensure_portfolio_rules(conn, lender_id=p.lender_id, portfolio_id=portfolio_id)
     default_rule = classification.ensure_default_rule(conn, lender_id=p.lender_id, portfolio_id=portfolio_id)
+    from . import learning_service  # learning_service imports this module
+
     v1_model = scoring.ensure_scorecard_model(conn, lender_id=p.lender_id, portfolio_id=portfolio_id)
     v2_model = conn.execute(
         """
@@ -270,6 +272,7 @@ def get_portfolio_rules(conn, p: Principal, *, portfolio_id: UUID) -> dict:
             "params": v1_model["params"],
             "rule_ids": ["R02-BR2", "R02-BR8"],
         },
+        "holdout": learning_service.holdout_counts(conn, p.lender_id, portfolio_id),  # W11 (R14-BR6)
     }
 
 

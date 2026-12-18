@@ -14,6 +14,11 @@ from .auth import Principal
 from .imports_parser import normalize_account_keys, parse_rows, validate_row
 
 
+
+def in_holdout(case_id: UUID) -> bool:
+    """R14-BR3: `hash(case_id) mod 100 < 5`, fixed at creation and permanent."""
+    return int.from_bytes(hashlib.sha256(case_id.bytes).digest()[:4], "big") % 100 < 5
+
 def _borrower_values(borrower: dict, row: dict) -> list | None:
     """Return updated borrower column values if any supplied contact details changed, else None."""
     changed = any(
@@ -134,7 +139,7 @@ def _insert_case(
         rule["params"], dpd=dpd, missed_emis=missed_emis, overdue_amount=amount,
     )
     case_id = uuid4()
-    holdout = int.from_bytes(hashlib.sha256(case_id.bytes).digest()[:4], "big") % 100 < 5
+    holdout = in_holdout(case_id)
     cured_at_intake = amount <= 0
     conn.execute(
         """

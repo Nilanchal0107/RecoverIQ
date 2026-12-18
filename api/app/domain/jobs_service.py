@@ -1,5 +1,6 @@
 """The hourly jobs of the API process (AD-13): judge the promises, then move late work up (R11-BR4 to R11-BR6, BR8; R10-BR5).
-The retention purge runs next (R16-BR2), then the nightly sentiment batch (R19-BR6)."""
+The retention purge runs next (R16-BR2), then the nightly sentiment batch (R19-BR6), the expiry of
+undecided learning proposals and the nightly learning labels (R14-BR1, BR2, BR5)."""
 
 import logging
 from uuid import UUID
@@ -10,6 +11,7 @@ from . import (
     classification,
     disputes_service,
     escalations_service,
+    learning_service,
     promises_service,
     retention_service,
     sentiment_service,
@@ -34,6 +36,8 @@ _STEPS = (
      " AND deleted_at IS NULL ORDER BY due_at, id", disputes_service.move_up),
     *retention_service.STEPS,
     (sentiment_service.NIGHTLY_DUE, sentiment_service.nightly),  # R19-BR6
+    (learning_service.EXPIRY_DUE, learning_service.expire),  # R14-BR5
+    (learning_service.NIGHTLY_DUE, learning_service.nightly),  # R14-BR1, BR2
 )
 
 

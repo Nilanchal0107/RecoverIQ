@@ -24,6 +24,7 @@ from .routes import (
     exports,
     followups,
     imports,
+    learning,
     leaderboard,
     notes,
     nudges,
@@ -137,6 +138,7 @@ def create_app(cors_origins: list[str] | None = None) -> FastAPI:
     application.include_router(webhooks.router)
     application.include_router(worker.router)
     application.include_router(sentiment.router)
+    application.include_router(learning.router)
     return application
 
 
