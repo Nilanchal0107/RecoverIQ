@@ -53,15 +53,26 @@ def app_login():
     return APP_LOGIN
 
 
+@pytest.fixture(scope="session")
+def migrated_template(app_login):
+    """Migrate one database per test run; each test copies it, which is much faster than migrating again."""
+    name = "tmpl_" + uuid.uuid4().hex[:12]
+    with raw_connect(ADMIN_URL, autocommit=True) as admin:
+        admin.execute(f'CREATE DATABASE "{name}"')
+    with db.connect(make_conninfo(ADMIN_URL, dbname=name)) as owner:
+        migrate.run(owner)
+    yield name
+    with raw_connect(ADMIN_URL, autocommit=True) as admin:
+        admin.execute(f'DROP DATABASE "{name}" WITH (FORCE)')
+
+
 @pytest.fixture
-def database(app_login):
+def database(app_login, migrated_template):
     """A new database with all migrations. Yield (owner URL, restricted URL)."""
     name = "t_" + uuid.uuid4().hex[:12]
     with raw_connect(ADMIN_URL, autocommit=True) as admin:
-        admin.execute(f'CREATE DATABASE "{name}"')
+        admin.execute(f'CREATE DATABASE "{name}" TEMPLATE "{migrated_template}"')
     owner_url = make_conninfo(ADMIN_URL, dbname=name)
-    with db.connect(owner_url) as owner:
-        migrate.run(owner)
     yield owner_url, make_conninfo(ADMIN_URL, dbname=name, user=app_login, password=APP_PASSWORD)
     with raw_connect(ADMIN_URL, autocommit=True) as admin:
         admin.execute(f'DROP DATABASE "{name}" WITH (FORCE)')
