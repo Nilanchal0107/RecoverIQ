@@ -397,7 +397,7 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
     return out
 
 
-LEARNING_CASES = 400  # SC-20: at least 200 labelled cases, so "Run learning job now" makes a proposal (R14-BR2)
+LEARNING_CASES = 400  # SC-20: per portfolio; at least 200 labelled cases each, so "Run learning job now" proposes (R14-BR2)
 
 
 def _seed_learning_history(conn, *, lender_id, as_of: date, seed: int, scripted_ids: set) -> None:
@@ -413,7 +413,11 @@ def _seed_learning_history(conn, *, lender_id, as_of: date, seed: int, scripted_
            WHERE c.lender_id = %s AND c.status IN ('OPEN', 'IN_PROGRESS', 'PTP') ORDER BY c.id""",
         (lender_id,),
     ).fetchall()
-    for c in [r for r in rows if r["id"] not in scripted_ids][:LEARNING_CASES]:
+    taken: dict = defaultdict(int)
+    for c in rows:
+        if c["id"] in scripted_ids or taken[c["portfolio_id"]] >= LEARNING_CASES:
+            continue
+        taken[c["portfolio_id"]] += 1
         model = ensure_scorecard_model(conn, lender_id=lender_id, portfolio_id=c["portfolio_id"])
         inputs = {"dpd": max(1, c["dpd"] - 45), "bounce_count": c["bounce_count"] or 0,
                   "missed_emis": c["missed_emis"] or 0, "broken_90d": 0, "kept_90d": 0,

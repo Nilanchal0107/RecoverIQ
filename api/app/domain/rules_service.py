@@ -163,7 +163,7 @@ def validate_portfolio_rule_params(kind: str, params: object) -> dict:
     return {"enabled": params["enabled"]}
 
 
-def _load_portfolio(conn, *, lender_id: UUID, portfolio_id: UUID, for_update: bool = False) -> dict:
+def load_portfolio(conn, *, lender_id: UUID, portfolio_id: UUID, for_update: bool = False) -> dict:
     suffix = " FOR UPDATE" if for_update else ""
     portfolio = conn.execute(
         f"SELECT id, code, name, product FROM portfolio WHERE id = %s AND lender_id = %s{suffix}",
@@ -174,7 +174,7 @@ def _load_portfolio(conn, *, lender_id: UUID, portfolio_id: UUID, for_update: bo
     return portfolio
 
 
-def _user_name(conn, user_id: UUID | None) -> str | None:
+def user_name(conn, user_id: UUID | None) -> str | None:
     if user_id is None:
         return None
     u = conn.execute("SELECT name FROM app_user WHERE id = %s", (user_id,)).fetchone()
@@ -215,7 +215,7 @@ def _serialize_portfolio_rule(conn, row: dict) -> dict:
         "rule_ids": row["rule_ids"],
         "active": row["active"],
         "created_by": row["created_by"],
-        "created_by_name": _user_name(conn, row["created_by"]),
+        "created_by_name": user_name(conn, row["created_by"]),
         "created_at": row["created_at"],
     }
 
@@ -230,7 +230,7 @@ def _serialize_default_rule(conn, row: dict, *, changed: int | None = None) -> d
         "rule_ids": ["R18-BR4"],
         "active": row["active"],
         "created_by": row["created_by"],
-        "created_by_name": _user_name(conn, row["created_by"]),
+        "created_by_name": user_name(conn, row["created_by"]),
         "created_at": row["created_at"],
     }
     if changed is not None:
@@ -240,7 +240,7 @@ def _serialize_default_rule(conn, row: dict, *, changed: int | None = None) -> d
 
 def get_portfolio_rules(conn, p: Principal, *, portfolio_id: UUID) -> dict:
     """Return active PortfolioRules, active DefaultRule, and read-only scorecard info (O94, W10, W11)."""
-    portfolio = _load_portfolio(conn, lender_id=p.lender_id, portfolio_id=portfolio_id)
+    portfolio = load_portfolio(conn, lender_id=p.lender_id, portfolio_id=portfolio_id)
     by_kind = ensure_portfolio_rules(conn, lender_id=p.lender_id, portfolio_id=portfolio_id)
     default_rule = classification.ensure_default_rule(conn, lender_id=p.lender_id, portfolio_id=portfolio_id)
     from . import learning_service  # learning_service imports this module
@@ -288,7 +288,7 @@ def update_portfolio_rule(
     from . import routing
 
     cleaned = validate_portfolio_rule_params(kind, params)
-    _load_portfolio(conn, lender_id=p.lender_id, portfolio_id=portfolio_id, for_update=True)
+    load_portfolio(conn, lender_id=p.lender_id, portfolio_id=portfolio_id, for_update=True)
     by_kind = ensure_portfolio_rules(conn, lender_id=p.lender_id, portfolio_id=portfolio_id)
     current = by_kind[kind]
 
@@ -378,7 +378,7 @@ def update_portfolio_rule(
 def preview_default_rule(conn, p: Principal, *, portfolio_id: UUID, params: object) -> dict:
     """Compute and persist a DefaultRule impact preview without mutating cases (O73, R18-BR4)."""
     cleaned = classification.validate_default_rule_params(params)
-    _load_portfolio(conn, lender_id=p.lender_id, portfolio_id=portfolio_id)
+    load_portfolio(conn, lender_id=p.lender_id, portfolio_id=portfolio_id)
     current = classification.ensure_default_rule(conn, lender_id=p.lender_id, portfolio_id=portfolio_id)
     _, preview = classification.evaluate_default_preview(
         conn,
@@ -416,7 +416,7 @@ def apply_default_rule_with_preview(
 ) -> dict:
     """Confirm a previewed DefaultRule change, re-evaluating open cases in one job (O21, R18-BR4)."""
     cleaned = classification.validate_default_rule_params(params)
-    _load_portfolio(conn, lender_id=p.lender_id, portfolio_id=portfolio_id, for_update=True)
+    load_portfolio(conn, lender_id=p.lender_id, portfolio_id=portfolio_id, for_update=True)
     current = classification.ensure_default_rule(conn, lender_id=p.lender_id, portfolio_id=portfolio_id)
 
     preview_row = conn.execute(

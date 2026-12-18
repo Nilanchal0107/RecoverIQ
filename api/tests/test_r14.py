@@ -41,14 +41,16 @@ def actions(conn) -> list[str]:
 
 
 def test_r14_ac1_each_score_row_is_labelled_30_days_after_it_was_written_and_disputed_cases_are_left_out(conn, client):
-    rows = [make_row(f"LN-SYN-{i:04d}", phone=f"+9198000001{i:02d}", overdue_principal="2000000") for i in range(7)]
+    rows = [make_row(f"LN-SYN-{i:04d}", phone=f"+9198000001{i:02d}", overdue_principal="2000000") for i in range(8)]
     a, l1, ids = setup(conn, client, rows)
-    paid_emi, paid_little, disputed, nothing, kept, paid_all, paid_late = ids
+    paid_emi, paid_little, disputed, nothing, kept, paid_all, paid_late, paid_halves = ids
     manager = _who(conn, a, "l1.north")
 
     at(client, l1, 20)
     _pay_online(conn, manager, case_id=paid_emi, amount=EMI)  # one EMI: good
     _pay_online(conn, manager, case_id=paid_little, amount=EMI // 5)  # less than one EMI: bad
+    for _ in range(2):  # one EMI in two payments: good
+        _pay_online(conn, manager, case_id=paid_halves, amount=EMI // 2)
     _pay_online(conn, manager, case_id=paid_all, amount=case_of(conn, paid_all)["overdue_amount"])  # PAID: good
     l2 = sign_in(client, a["users"]["l2.alpha"][1])  # only an L2 raises a dispute (O54)
     r = client.post(f"/api/cases/{disputed}/disputes", headers=l2, json={
@@ -69,10 +71,10 @@ def test_r14_ac1_each_score_row_is_labelled_30_days_after_it_was_written_and_dis
     jobs_service.run_for_lender(conn, a["lender"])  # the nightly step writes them
 
     assert labels(conn) == {paid_emi: "GOOD", paid_little: "BAD", disputed: "EXCLUDED", nothing: "BAD", kept: "GOOD",
-                            paid_all: "GOOD", paid_late: "GOOD"}
+                            paid_all: "GOOD", paid_late: "GOOD", paid_halves: "GOOD"}
     # Each nightly run marks itself with this event; the clock moves run the jobs too, so earlier nights wrote none.
     written = conn.execute("SELECT payload FROM event_outbox WHERE type = 'learning.labels_written' ORDER BY seq").fetchall()
-    assert [w["payload"]["count"] for w in written][:-1] == [0] * (len(written) - 1) and written[-1]["payload"]["count"] >= 7
+    assert [w["payload"]["count"] for w in written][:-1] == [0] * (len(written) - 1) and written[-1]["payload"]["count"] >= 8
     # The rows of day 20 and later are not 30 days old yet, and a second run labels nothing twice.
     assert learning_service.write_labels(conn, a["lender"]) == 0
 
@@ -135,21 +137,26 @@ def test_r14_ac2_the_job_only_proposes_and_nothing_changes_until_an_l1_approves(
     assert {(x["trigger"], str(x["model_version_id"])) for x in latest} == {("MODEL_ACTIVATED", str(card["id"]))}
 
 
-def test_r14_br2_the_nightly_job_proposes_once_a_week_with_200_new_labelled_cases(conn, client, labelled):
+def test_r14_br2_the_nightly_job_proposes_once_a_week_with_200_new_labelled_cases(conn, client, labelled,
+                                                                                  monkeypatch):
     a, l1, _ = labelled
-    count = "SELECT count(*) AS n FROM model_version WHERE origin = 'LEARNING_JOB'"
-    at(client, l1, 15, "04:00")  # Tuesday
-    jobs_service.run_for_lender(conn, a["lender"])
-    assert conn.execute(count).fetchone()["n"] == 0
-    at(client, l1, 21, "04:00")  # Monday: the run that closes Sunday night
-    jobs_service.run_for_lender(conn, a["lender"])
-    made = conn.execute(count).fetchone()["n"]
-    assert made >= 1
+    weeks = []
+    real = learning_service.make_proposals
+    monkeypatch.setattr(learning_service, "make_proposals",
+                        lambda c, lender: weeks.append(learning_service.classification.effective_today(c, lender))
+                        or real(c, lender))
+    # The clock moves of setup() ran Monday's job; forget it, as if the Monday 14 Dec run was missed. Tuesday's run
+    # catches up; then nothing until Monday 21 Dec 03:00.
+    conn.execute("DELETE FROM event_outbox WHERE type = 'learning.labels_written'")
+    conn.commit()
+    for day, hhmm in ((15, "04:00"), (16, "04:00"), (20, "04:00"), (21, "02:00"), (21, "04:00"), (22, "04:00")):
+        at(client, l1, day, hhmm)
+        jobs_service.run_for_lender(conn, a["lender"])
+    assert [d.day for d in weeks] == [15, 21]
+    made = conn.execute("SELECT count(*) AS n FROM model_version WHERE origin = 'LEARNING_JOB'").fetchone()["n"]
+    assert made >= 1  # only on the 15th: on the 21st there were no new labelled cases
     assert conn.execute("SELECT count(*) AS n FROM model_version WHERE state = 'ACTIVE' AND origin <> 'SEED'"
                         ).fetchone()["n"] == 0
-    at(client, l1, 28, "04:00")  # no new labels since
-    jobs_service.run_for_lender(conn, a["lender"])
-    assert conn.execute(count).fetchone()["n"] == made
 
 
 def test_r14_br2_fewer_than_200_labelled_cases_make_no_proposal(conn, client):
@@ -204,6 +211,10 @@ def test_r14_ac4_below_l1_is_403_hand_drafts_need_another_approver_expiry_and_ev
     assert conn.execute("SELECT params FROM model_version WHERE kind = 'SCORECARD' AND state = 'ACTIVE'"
                         " AND portfolio_id = %s", (portfolio,)).fetchone()["params"]["bounce_per_item"] == 6
 
+    withdrawn = draft(client, north, portfolio, bounce_per_item=9).json()["id"]
+    r = decide(client, north, withdrawn, "REJECT", "Drafted by mistake (synthetic)")  # maker-checker is for approval
+    assert r.status_code == 200 and r.json()["state"] == "REJECTED", r.text
+
     r = draft(client, north, portfolio, "TRACK_THRESHOLD", threshold=65)
     assert r.status_code == 201, r.text
     assert decide(client, south, r.json()["id"]).json()["state"] == "ACTIVE"
@@ -222,6 +233,7 @@ def test_r14_ac4_below_l1_is_403_hand_drafts_need_another_approver_expiry_and_ev
     assert actions(conn) == [
         "LEARNING_PROPOSAL_CREATED", "LEARNING_PROPOSAL_REJECTED",
         "LEARNING_PROPOSAL_CREATED", "LEARNING_PROPOSAL_APPROVED", "MODEL_ACTIVATED",
+        "LEARNING_PROPOSAL_CREATED", "LEARNING_PROPOSAL_REJECTED",
         "LEARNING_PROPOSAL_CREATED", "LEARNING_PROPOSAL_APPROVED", "MODEL_ACTIVATED",
         "LEARNING_PROPOSAL_CREATED", "LEARNING_PROPOSAL_EXPIRED",
     ]
@@ -278,3 +290,26 @@ def test_r14_ac5_the_hold_out_is_hash_mod_100_below_5_and_about_5_percent(conn, 
     counts = client.get(f"/api/portfolios/{portfolio}/rules", headers=l1).json()["holdout"]
     assert counts["total"] == 60 and counts["cases"] == sum(c["holdout"] for c in cases)
     assert counts["outcomes_simulated"] is True
+
+
+def test_r14_ac5_and_sc20_the_seed_follows_the_hold_out_rule_and_labels_history_per_portfolio(conn, admin, tmp_path):
+    from app.seed import seed_demo, seed_lender
+    from tests.conftest import PASSWORD
+    from tests.test_r23 import load_test_directory
+
+    a = seed_lender(conn, "r14-seed", PASSWORD)
+    load_test_directory(admin)
+    seed_demo(conn, a, cases=100, as_of=date.today(), files_dir=tmp_path)
+    conn.commit()
+    cases = conn.execute("SELECT id, holdout FROM collection_case WHERE lender_id = %s", (a["lender"],)).fetchall()
+    assert all(c["holdout"] == imports_service.in_holdout(c["id"]) for c in cases)  # the share: see the test above
+    per_portfolio = conn.execute(
+        """SELECT c.portfolio_id, count(*) AS n FROM outcome_label o JOIN score s ON s.id = o.score_id
+           JOIN collection_case c ON c.id = s.case_id WHERE o.lender_id = %s GROUP BY c.portfolio_id""",
+        (a["lender"],)).fetchall()
+    open_cases = conn.execute(
+        """SELECT portfolio_id, count(*) AS n FROM collection_case WHERE lender_id = %s
+           AND status IN ('OPEN', 'IN_PROGRESS', 'PTP') GROUP BY portfolio_id""", (a["lender"],)).fetchall()
+    # Every portfolio with open cases gets labelled history, up to 400 each (SC-20); 100 cases here, 2,000 in the demo.
+    assert {r["portfolio_id"] for r in per_portfolio} == {r["portfolio_id"] for r in open_cases}
+    assert all(r["n"] <= 400 for r in per_portfolio)

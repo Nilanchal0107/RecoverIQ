@@ -278,7 +278,14 @@ export default function Rules() {
               onConfirm={handleConfirmDefault}
             />
           )}
-          {tab === 'learning' && <LearningPanel />}
+          {tab === 'learning' && (
+            <LearningPanel
+              portfolioId={portfolioId}
+              holdout={bundle.holdout}
+              me={me}
+              onChanged={() => void loadRules(portfolioId)}
+            />
+          )}
         </>
       )}
     </div>

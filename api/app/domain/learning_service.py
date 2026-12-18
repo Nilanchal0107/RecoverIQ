@@ -32,7 +32,7 @@ INPUTS = (
 _PER_ITEM = {"BOUNCES": ("bounce_per_item", "bounce_max"), "MISSED": ("missed_per_item", "missed_max"),
              "BROKEN_PTP": ("broken_ptp_per_item", "broken_ptp_max")}
 
-# R14-BR1: good if, in the 30 days after the row, one EMI was paid, the case reached PAID, or a promise was KEPT;
+# R14-BR1: good if, in the 30 days after the row, confirmed payments add up to one EMI, the case reached PAID, or a promise was KEPT;
 # left out if a dispute was open at any time in the window.
 _LABEL_SQL = f"""
     INSERT INTO outcome_label (score_id, lender_id, label, labelled_at)
@@ -41,9 +41,9 @@ _LABEL_SQL = f"""
                                AND d.created_at < w.until AND (d.resolved_at IS NULL OR d.resolved_at > s.computed_at))
                   THEN 'EXCLUDED'
                 WHEN c.paid_at > s.computed_at AND c.paid_at <= w.until
-                  OR EXISTS (SELECT 1 FROM payment y WHERE y.case_id = s.case_id AND y.state = 'CONFIRMED'
-                               AND y.deleted_at IS NULL AND y.amount >= l.emi_amount
-                               AND y.confirmed_at > s.computed_at AND y.confirmed_at <= w.until)
+                  OR (SELECT coalesce(sum(y.amount), 0) FROM payment y WHERE y.case_id = s.case_id
+                        AND y.state = 'CONFIRMED' AND y.deleted_at IS NULL
+                        AND y.confirmed_at > s.computed_at AND y.confirmed_at <= w.until) >= l.emi_amount
                   OR EXISTS (SELECT 1 FROM promise_to_pay p WHERE p.case_id = s.case_id AND p.state = 'KEPT'
                                AND p.deleted_at IS NULL AND p.judged_at > s.computed_at AND p.judged_at <= w.until)
                   THEN 'GOOD'
@@ -71,20 +71,31 @@ EXPIRY_DUE = """SELECT id FROM model_version WHERE lender_id = %(lender)s AND st
 # Labels -------------------------------------------------------------------------------------------------------
 
 
-def write_labels(conn, lender_id: UUID, *, actor_id=classification.SYSTEM_ACTOR_ID, actor_role="SYSTEM") -> int:
-    """R14-BR1: label every score row that turned 30 days old. The event marks tonight's run as done."""
+def write_labels(conn, lender_id: UUID, *, actor_id=classification.SYSTEM_ACTOR_ID, actor_role="SYSTEM",
+                 weekly: bool = False) -> int:
+    """R14-BR1: label every score row that turned 30 days old. The event marks tonight's run (and, with `weekly`,
+    this week's proposal run) as done."""
     now = classification.effective_now(conn, lender_id)
     count = conn.execute(_LABEL_SQL, {"lender": lender_id, "now": now}).rowcount
     outbox.emit(conn, lender_id=lender_id, event_type="learning.labels_written", entity="lender", entity_id=lender_id,
-                actor_id=actor_id, actor_role=actor_role, payload={"count": count})
+                actor_id=actor_id, actor_role=actor_role, payload={"count": count, "weekly": weekly})
     return count
 
 
 def nightly(conn, lender_id: UUID, _row_id) -> None:
-    """O36: the labels every night; the proposals once a week, in the run that closes Sunday night (R14-BR2)."""
-    write_labels(conn, lender_id)
+    """O36: the labels every night; the proposals once a week, in the first run from Monday 03:00 India time, which
+    closes Sunday night. A week whose Monday run was missed gets its proposals in the next nightly run (R14-BR2)."""
     now = classification.effective_now(conn, lender_id)
-    if now.astimezone(classification.IST).weekday() == 0:  # the 03:00 run on Monday closes Sunday night
+    local = now.astimezone(classification.IST)
+    monday = (local - timedelta(days=local.weekday())).replace(hour=NIGHTLY_HOUR_IST, minute=0, second=0, microsecond=0)
+    week_start = monday if local >= monday else monday - timedelta(days=7)
+    weekly = conn.execute(
+        """SELECT 1 FROM event_outbox WHERE lender_id = %s AND type = 'learning.labels_written'
+             AND (payload ->> 'weekly')::boolean AND coalesce(simulated_time, real_time) >= %s""",
+        (lender_id, week_start),
+    ).fetchone() is None
+    write_labels(conn, lender_id, weekly=weekly)
+    if weekly:
         make_proposals(conn, lender_id)
 
 
@@ -402,7 +413,7 @@ def _validate_scorecard(params: object, current: dict) -> dict:
 
 def hand_draft(conn, p: Principal, *, portfolio_id: UUID, kind: str, params: object) -> dict:
     """O76: an L1 drafts points or a threshold by hand; a different L1 or the Executive approves (R14-BR5)."""
-    rules_service._load_portfolio(conn, lender_id=p.lender_id, portfolio_id=portfolio_id)
+    rules_service.load_portfolio(conn, lender_id=p.lender_id, portfolio_id=portfolio_id)
     current, base = _current(conn, p.lender_id, portfolio_id, kind)
     proposed = (_validate_scorecard(params, current) if kind == "SCORECARD"
                 else rules_service.validate_portfolio_rule_params(kind, params))
@@ -428,7 +439,7 @@ def decide(conn, p: Principal, *, proposal_id: UUID, decision: str, reason: str)
         raise ApiError(404, "NOT_FOUND", "No such proposal.")
     if p.role != "L1" and row["origin"] != "HAND_DRAFT":
         raise ApiError(403, "FORBIDDEN", "Only an L1 manager decides a learning proposal.", rule_ids=["R14-BR5"])
-    if row["origin"] == "HAND_DRAFT" and row["drafted_by"] == p.user_id:
+    if decision == "APPROVE" and row["origin"] == "HAND_DRAFT" and row["drafted_by"] == p.user_id:
         raise ApiError(403, "MAKER_CHECKER", "A different L1 manager or the Executive approves a hand draft.",
                        rule_ids=["R14-BR5"])
     now = classification.effective_now(conn, p.lender_id)
@@ -484,10 +495,6 @@ def expire(conn, lender_id: UUID, proposal_id: UUID) -> None:
                 payload={"decision": "EXPIRED", "approver": None})
 
 
-def _name(conn, user_id: UUID | None) -> str | None:
-    return rules_service._user_name(conn, user_id)
-
-
 def serialize(conn, row: dict) -> dict:
     m = row["metrics"] or {}
     return {
@@ -497,8 +504,8 @@ def serialize(conn, row: dict) -> dict:
         "validation": m.get("validation"), "fit": m.get("fit"), "labelled_cases": m.get("labelled_cases"),
         "impact": row["impact"], "fairness": row["fairness"],
         "needs_second_approver": row["origin"] == "HAND_DRAFT" and row["state"] == "PROPOSED",
-        "drafted_by": row["drafted_by"], "drafted_by_name": _name(conn, row["drafted_by"]),
-        "decided_by": row["decided_by"], "decided_by_name": _name(conn, row["decided_by"]),
+        "drafted_by": row["drafted_by"], "drafted_by_name": rules_service.user_name(conn, row["drafted_by"]),
+        "decided_by": row["decided_by"], "decided_by_name": rules_service.user_name(conn, row["decided_by"]),
         "decision_reason": row["decision_reason"], "expires_at": row["expires_at"], "created_at": row["created_at"],
         "rule_ids": ["R14-BR4", "R14-BR5"],
     }

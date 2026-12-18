@@ -112,6 +112,68 @@ export type PortfolioRulesBundle = {
   rules: PortfolioRule[]
   default_rule: DefaultRule
   scorecard: ScorecardSummary
+  holdout: HoldoutCounts
+}
+
+/** R14-BR3, BR6: the hold-out as a mechanism with its counts; no lift figure. */
+export type HoldoutCounts = {
+  cases: number
+  open: number
+  total: number
+  share: number | null
+  outcomes_simulated: boolean
+}
+
+type BandRates = Record<'HIGH' | 'MEDIUM' | 'LOW', { n: number; bad_rate: number | null }>
+
+/** O19 proposal (R14-BR4, BR5). */
+export type LearningProposal = {
+  id: string
+  portfolio_id: string
+  kind: 'SCORECARD' | 'TRACK_THRESHOLD' | 'V2_MODEL'
+  version: number
+  origin: 'LEARNING_JOB' | 'HAND_DRAFT'
+  state: 'PROPOSED' | 'APPROVED' | 'ACTIVE' | 'REJECTED' | 'EXPIRED' | 'RETIRED'
+  current_params: Record<string, unknown> | null
+  proposed_params: Record<string, unknown>
+  change_sentences: string[]
+  validation: {
+    n: number
+    current: {
+      auc: number | null
+      bands?: BandRates
+      field_share?: number | null
+      good_above?: number | null
+    }
+    proposed: {
+      auc: number | null
+      bands?: BandRates
+      field_share?: number | null
+      good_above?: number | null
+    }
+  } | null
+  labelled_cases: number | null
+  impact: { open_cases: number; band_changes: number; track_changes: number } | null
+  fairness: {
+    limit_points: number
+    flagged: boolean
+    states: {
+      state: string
+      n: number
+      high_share_current: number
+      high_share_proposed: number
+      moved_points: number
+      flagged: boolean
+    }[]
+  } | null
+  needs_second_approver: boolean
+  drafted_by: string | null
+  drafted_by_name: string | null
+  decided_by: string | null
+  decided_by_name: string | null
+  decision_reason: string | null
+  expires_at: string
+  created_at: string
 }
 
 export type User = {
