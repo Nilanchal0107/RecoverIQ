@@ -3,7 +3,7 @@ type: technical-doc
 doc: 16
 status: locked
 owner: AI
-updated: 2026-12-17
+updated: 2026-12-18
 tags: [technical]
 ---
 
@@ -88,6 +88,7 @@ Each branch owns the directory pin codes of one or two real districts ([[R04 All
 | AG-08 | C | **none, outside grace** (`engaged_before_effective_date = false`) | all | Never proposed; manual reassign returns `422` (R04-AC3) |
 | AG-09 | D | **none, inside grace** (`engaged_before_effective_date = true`) | all | Eligible until 2028-01-01; the 30-day warning shows only under simulated time ([[R15 Audit and Compliance\|R15]]-BR7) |
 | AG-10 | D | valid | SMA only | Bucket filter; fewer than 5 counted cases, so "not ranked" (R13-BR3) |
+| AG-11 | C | valid | all | Reserved for judges: registers the APK with an OTP from W18. 4 cases, so "not ranked" (R13-BR3). Added 2026-12-18 (`OQ-23`) |
 
 Capacity 25 each (R04-BR5). Each agent has an ID card number and an authorisation letter for M14 ([[R05 Agent Mobile App|R05]]-BR4).
 
@@ -200,7 +201,7 @@ Run the reset before every demo run. The golden dump holds synthetic data only a
 Sign-in screen W01 lists, in demo mode only, the synthetic accounts a judge can use ([[Wireframes]] W01, [[Decision Log]] 2026-12-07):
 
 - **Web:** one seeded L2, one seeded L1 and the Executive, each with the "Demo account" badge. Their passwords come from the VM's env file and are shown on W01; they are never written in the vault or the repository.
-- **Agent app:** one seeded agent reserved for judges, with a synthetic phone number, not a team phone (decided 2026-12-07). A judge registers the APK with that number; the OTP shows in the demo inbox W18 ([[R17 Role Permissions|R17]]-BR6). Registering revokes that agent's previous device, which is why it is not an agent the team demos with.
+- **Agent app:** AG-11 is reserved for judges, with a synthetic phone number, not a team phone (decided 2026-12-07). A judge registers the APK with that number; the OTP shows in the demo inbox W18 ([[R17 Role Permissions|R17]]-BR6). Registering revokes that agent's previous device, which is why it is not an agent the team demos with.
 
 ### Load-test variant
 

@@ -1,5 +1,6 @@
 """Demo controls business logic, including scoped simulated time (R23-AC3, O44)."""
 
+import os
 from datetime import datetime, timezone
 
 from ..core.errors import ApiError
@@ -58,3 +59,23 @@ def set_simulated_time(conn, p: Principal, simulated_now: datetime | None) -> di
     )
 
     return {"simulated_now": new_simulated_now, "offset": offset_seconds}
+
+
+DEMO_ACCOUNT_KEYS = (("L2", "l2.alpha"), ("L1", "l1.north"), ("EXEC", "exec"))  # Seed Data Spec, demo accounts
+
+
+def demo_accounts(conn) -> dict:
+    """W01's demo panel (O108): the judges' accounts of the seeded `demo` lender, only while it is in demo mode."""
+    password = os.environ.get("SEED_PASSWORD")
+    lender = conn.execute(
+        "SELECT l.id FROM lender l JOIN app_user u ON u.lender_id = l.id WHERE u.email = 'exec@demo.example' AND l.demo_mode"
+    ).fetchone()
+    if not (password and lender):
+        return {"accounts": [], "judge_agent_phone": None}
+    agent = conn.execute(
+        "SELECT phone FROM app_user WHERE lender_id = %s AND role = 'AGENT' AND name = 'AG-11 (synthetic)'", (lender["id"],)
+    ).fetchone()
+    return {
+        "accounts": [{"role": role, "email": f"{key}@demo.example", "password": password} for role, key in DEMO_ACCOUNT_KEYS],
+        "judge_agent_phone": agent and agent["phone"],
+    }

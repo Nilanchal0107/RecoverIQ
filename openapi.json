@@ -1814,6 +1814,22 @@
         }
       }
     },
+    "/api/demo/accounts": {
+      "get": {
+        "summary": "Demo Accounts",
+        "operationId": "O108",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/cases/{case_id}/evidence-pack": {
       "get": {
         "summary": "Evidence Pack",

@@ -28,3 +28,8 @@ def set_simulated_time(
     # The demo does not wait for the next hour: the new time breaks a late promise now (R11-BR4).
     jobs_service.run_for_lender(conn, p.lender_id)
     return result
+
+
+@router.get("/demo/accounts", operation_id="O108")  # W01 demo panel, public (Seed Data Spec, demo accounts)
+def demo_accounts(conn=Depends(get_db)):
+    return demo_service.demo_accounts(conn)

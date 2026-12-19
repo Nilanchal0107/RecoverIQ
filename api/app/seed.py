@@ -103,6 +103,7 @@ AGENTS = (
     ("AG-04", "Bravo", "valid", "ALL"), ("AG-05", "Bravo", "valid", "ALL"), ("AG-06", "Bravo", "valid", "ALL"),
     ("AG-07", "Charlie", "valid", "ALL"), ("AG-08", "Charlie", "none", "ALL"), ("AG-09", "Delta", "grace", "ALL"),
     ("AG-10", "Delta", "valid", "SMA_0"),
+    ("AG-11", "Charlie", "valid", "ALL"),  # reserved for judges: registers the APK with an OTP from W18 (OQ-23, R17-BR6)
 )
 ALL_SKILLS = ["STANDARD", "SMA_0", "SMA_1", "SMA_2", "NPA"]
 # Branch → (state, region). Each branch owns one real district of the directory (R04-BR2).
@@ -545,7 +546,7 @@ def _seed_demo_history(conn, *, a: dict, out: dict, as_of: date, l1: dict, regio
     plan = {
         "Alpha": [("AG-01", 6, 4), ("AG-02", 6, 3), ("AG-03", 5, 2)],
         "Bravo": [("AG-04", 6, 4), ("AG-05", 5, 3), ("AG-06", 5, 1)],
-        "Charlie": [("AG-07", 6, 3)],
+        "Charlie": [("AG-07", 6, 3), ("AG-11", 4, 0)],  # AG-11 (judges): a worklist, but < 5 cases, so not ranked
         "Delta": [("AG-09", 5, 2), ("AG-10", 3, 1)],
     }
 

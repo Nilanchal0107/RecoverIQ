@@ -532,3 +532,25 @@ def test_tk13_refresh_lasts_30_days_and_revoked_device_is_named(conn, client, mo
     client.post("/api/auth/device/register", json={"phone": "+919800000083", "otp": "123456", "device_uid": "two"})
     revoked = client.post("/api/auth/refresh", json={"refresh_token": ok.json()["refresh_token"]})
     assert revoked.status_code == 401 and revoked.json()["code"] == "DEVICE_REVOKED"
+
+
+def test_r17_br6_demo_otp_shows_in_demo_inbox_unless_on_allow_list(conn, client, monkeypatch):
+    from app.core import config
+
+    _agent(conn, "+919800000084")  # its lender is in demo mode (seed_lender)
+    sent = []
+    monkeypatch.setattr(agent_auth_service.secrets, "randbelow", lambda _n: 123456)
+    monkeypatch.setattr(agent_auth_service, "_send_otp", lambda p, o: sent.append((p, o)))
+    assert client.post("/api/auth/device/otp", json={"phone": "+919800000084"}).status_code == 202
+    assert sent == []  # not on the allow-list: never sent (R17-BR6)
+    l1 = sign_in(client, "l1.north@mobile0084.example")
+    otps = client.get("/api/demo/inbox", headers=l1).json()["otps"]
+    assert [(o["phone"], o["otp"]) for o in otps] == [("+919800000084", "123456")]
+    reg = client.post("/api/auth/device/register", json={"phone": "+919800000084", "otp": "123456", "device_uid": "p"})
+    assert reg.status_code == 201, reg.text
+    assert client.get("/api/demo/inbox", headers=l1).json()["otps"] == []  # cleared once used
+
+    monkeypatch.setattr(config, "DEMO_ALLOW_LIST_PHONES", frozenset({"+919800000084"}))  # a team phone: sent by SMS
+    assert client.post("/api/auth/device/otp", json={"phone": "+919800000084"}).status_code == 202
+    assert sent == [("+919800000084", "123456")]
+    assert client.get("/api/demo/inbox", headers=l1).json()["otps"] == []

@@ -3,7 +3,7 @@ type: technical-doc
 doc: 10
 status: locked
 owner: AI
-updated: 2026-12-17
+updated: 2026-12-18
 tags: [technical]
 ---
 
@@ -179,6 +179,7 @@ Agents record visits, outcomes, promises, disputes, cash, notes, meetings and ca
 | `O68` | `GET /receipts/{public_token}` | (public) | — | `200 text/html` receipt page in the borrower's language, all R09-BR4 fields, "SYNTHETIC DEMO DATA" in the demo. `public_token` is the random token of `E18` (**proposed** there) | `404` | B03 | R9-BR4, BR5 |
 | `O105` | `GET /mock-pay/{gateway_link_id}` | (public) | — | `200 text/html` "Simulated payment" page of the mock gateway, with one [Pay] button. It stands in for B02 | `404` when `RAZORPAY_MODE` is not `mock`, or for an unknown link | — | R10-BR1 ([[Integration Specs#2.1 Payments: Razorpay test mode]]) |
 | `O107` | `POST /cases/{id}/cash-check` | A (own, online) | `{ amount }` | `200 { allowed: true }`. It records no money. The phone calls it before the agent takes the cash | `422 RULE_BLOCKED` (`CR-19`, in the audit chain as `BLOCKED`); `422 OUT_OF_RANGE`; `422 STATUS_LOCKED` on a `PAID` or `CLOSED` case. The answer does not show the cash of other agents | M08 | R9-BR3 |
+| `O108` | `GET /demo/accounts` | (public) | — | `200 { accounts: [{ role, email, password }], judge_agent_phone }` for W01's demo panel: the L2, L1 and Executive of the `demo` lender, with `SEED_PASSWORD` from the VM's env file, and AG-11's phone. `{ accounts: [], judge_agent_phone: null }` when that lender is not in demo mode or the password is not set | — | W01 | [[Seed Data Spec#Demo accounts for judges]], R17-BR6 |
 | `O106` | `POST /mock-pay/{gateway_link_id}` | (public) | — | `200 text/html`. The server makes a `payment_link.paid` payload, signs it, and sends it through the `O33` code | `404` as `O105`; `409 ALREADY_DONE` when the link is not active | — | R10-BR1, BR2 |
 | `O102` | `GET /unsubscribe/{token}` | (public) | — | `200 text/html` confirmation in the borrower's language (English until `OQ-12` closes); records an email opt-out (`optout.received`). The token is signed and names one borrower and channel | `404` on a bad or forged token | — | [[R08 Digital Nudges\|R8]]-BR6 (§7 Q9) |
 

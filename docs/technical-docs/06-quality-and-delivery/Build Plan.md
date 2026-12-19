@@ -57,7 +57,7 @@ Tasks that are not code. Moved here from research notes (2026-12-06, lock rule i
 |---|---|---|---|---|---|
 | T-01 | Create the Azure for Students subscription; read its Allowed locations and B-family quota; if India is not allowed, stop and ask ([[Compliance Rules Register#CR-09 Data stored in India\|CR-09]]) | [[Integration - Hosting]] | Nilanchal | M1, 9 Dec | open |
 | T-02 | Read disk, public IP and egress prices for the chosen setup in the Azure pricing calculator; check against the credit, including running the VM without a break from 21 Dec to the results | [[Integration - Hosting]] | open | M1, 9 Dec | open |
-| T-03 | Download the data.gov.in pin-code directory with coordinates in a browser; record row count and missing-coordinate rate | [[Integration - Maps and Distance]] | open | M2, 13 Dec | open |
+| T-03 | Download the data.gov.in pin-code directory with coordinates in a browser; record row count and missing-coordinate rate | [[Integration - Maps and Distance]] | open | M2, 13 Dec | done 2026-12-18: 157,126 rows, 8.6 % without coordinates (`OQ-22`) |
 | T-04 | Run the `OQ-02` speech-to-text CPU benchmark (incl. the int8/ONNX build and sentiment CPU time per 1,000 notes) | [[Integration - Speech-to-Text]] · [[Integration - Sentiment Model]] | open | R24 phase | open |
 | T-05 | Write the labelled sentiment test set (Hindi, Marathi, English, Hinglish), labelled synthetic | [[Integration - Sentiment Model]] | open | M4, 20 Dec | open |
 | T-06 | Copy the Home Credit column definitions once `OQ-01` clears | [[Integration - Risk Model Training Data]] | Nilanchal | when `OQ-01` clears | open |

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FlaskConical, TriangleAlert } from 'lucide-react'
-import { listDemoInbox, type InboxMessage } from '../api'
+import { listDemoInbox, type DemoOtp, type InboxMessage } from '../api'
 import { formatErrorMessage, formatIstDateTime } from '../lib/format'
 
 // W18 Demo inbox (R08-BR8): the messages of the reader's cases that did not go out, SIMULATED or FAILED.
 export default function DemoInbox() {
   const [items, setItems] = useState<InboxMessage[]>([])
+  const [otps, setOtps] = useState<DemoOtp[]>([])
   const [cursor, setCursor] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -16,6 +17,7 @@ export default function DemoInbox() {
     try {
       const page = await listDemoInbox(after)
       setItems((previous) => (after ? [...previous, ...page.items] : page.items))
+      if (!after) setOtps(page.otps)
       setCursor(page.next_cursor)
     } catch (err) {
       setError(formatErrorMessage(err))
@@ -38,6 +40,39 @@ export default function DemoInbox() {
       {error && (
         <div className="callout bad" role="alert">
           <div>{error}</div>
+        </div>
+      )}
+      {otps.length > 0 && (
+        <div className="card">
+          <div className="card-body">
+            <h2>Agent sign-in codes — not sent</h2>
+            <p className="muted">Each code registers the agent app on a phone. It works for 10 minutes, once (R17-BR6).</p>
+          </div>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Agent</th>
+                  <th>Code</th>
+                  <th>Expires</th>
+                </tr>
+              </thead>
+              <tbody>
+                {otps.map((o) => (
+                  <tr key={o.id}>
+                    <td>{formatIstDateTime(o.at)}</td>
+                    <td>
+                      {o.agent}
+                      <div className="cell-sub mono">{o.phone}</div>
+                    </td>
+                    <td className="mono">{o.otp}</td>
+                    <td>{formatIstDateTime(o.expires_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
       <div className="card">

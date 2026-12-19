@@ -466,4 +466,15 @@ def list_demo_inbox(
         ).fetchone()
         view = pii.borrower_view(borrower, None, p.rank)
         row["borrower"] = {key: view[key] for key in ("name", "phone", "email")}
-    return {"items": page, "next_cursor": page[-1]["id"] if len(rows) > limit else None}
+    # R17-BR6: agent OTPs that were not sent, still usable; on the first page only, as they expire in 10 minutes.
+    # shortcut: lender-wide, not limited to the reader's branches; demo mode only. Scope it if a real lender uses demo mode.
+    otps = [] if cursor else conn.execute(
+        """
+        SELECT o.id, o.phone, u.name AS agent, o.demo_otp AS otp, o.created_at AS at, o.expires_at
+        FROM agent_otp_challenge o JOIN app_user u ON u.id = o.user_id
+        WHERE u.lender_id = %s AND o.demo_otp IS NOT NULL AND o.consumed_at IS NULL AND o.expires_at > now()
+        ORDER BY o.created_at DESC LIMIT 20
+        """,
+        (p.lender_id,),
+    ).fetchall()
+    return {"items": page, "next_cursor": page[-1]["id"] if len(rows) > limit else None, "otps": otps}
