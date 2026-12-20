@@ -73,7 +73,8 @@ def demo_accounts(conn) -> dict:
     if not (password and lender):
         return {"accounts": [], "judge_agent_phone": None}
     agent = conn.execute(
-        "SELECT phone FROM app_user WHERE lender_id = %s AND role = 'AGENT' AND name = 'AG-11 (synthetic)'", (lender["id"],)
+        "SELECT u.phone FROM app_user u JOIN agent_profile p ON p.user_id = u.id"
+        " WHERE u.lender_id = %s AND u.role = 'AGENT' AND p.id_card_no = 'ID-AG-11'", (lender["id"],)
     ).fetchone()
     return {
         "accounts": [{"role": role, "email": f"{key}@demo.example", "password": password} for role, key in DEMO_ACCOUNT_KEYS],

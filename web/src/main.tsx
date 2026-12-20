@@ -11,6 +11,7 @@ import Compliance from './pages/Compliance'
 import Agents from './pages/Agents'
 import Sentiment from './pages/Sentiment'
 import SignIn from './pages/SignIn'
+import Landing from './pages/Landing'
 import AuditLog from './pages/AuditLog'
 import UsersRoute from './pages/UsersRoute'
 import Allocation from './pages/Allocation'
@@ -28,6 +29,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <BrowserRouter>
       <Routes>
+        <Route path="welcome" element={<Landing />} />
         <Route path="signin" element={<SignIn />} />
         <Route element={<Layout />}>
           <Route index element={<Overview />} />

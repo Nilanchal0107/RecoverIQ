@@ -52,6 +52,8 @@ def build_rows(
     mfi = round(total * MFI_SHARE)
     groups = [("Maharashtra", "MFI", mfi), ("Maharashtra", "PL", maha - mfi), ("Uttar Pradesh", "PL", up),
               ("Tamil Nadu", "PL", total - maha - up)]
+    if set(pins) == {"Maharashtra"}:  # the Mumbai demo: every case is in one state
+        groups = [("Maharashtra", "MFI", mfi), ("Maharashtra", "PL", total - mfi)]
     # Some borrowers have two or three loans (Spec §2, R01-BR2).
     multi = [3] * round(total * 0.005) + [2] * round(total * 0.06)
     rows, phones = [], set()

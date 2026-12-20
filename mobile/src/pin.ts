@@ -14,16 +14,18 @@ const PIN_FAILURES_KEY = "recoveriq.pin-failures";
 const PIN_LOCK_UNTIL_KEY = "recoveriq.pin-lock-until";
 const PIN_FAILURE_LIMIT = 5;
 const PIN_LOCK_DURATION_MS = 30_000;
-const PIN_KDF_ITERATIONS = 600_000;
+// PBKDF2 runs in plain JS on Hermes: 600k rounds took many seconds per PIN entry. A 4-6 digit PIN is guarded by
+// the Keystore-backed SecureStore and the 5-try lockout, so extra rounds add little (R17-BR6).
+const PIN_KDF_ITERATIONS = 60_000;
 const PIN_KDF_PREFIX = "pbkdf2-sha256";
 
 function toHex(bytes: Uint8Array) {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-async function derivePinVerifier(pin: string, salt: string) {
+async function derivePinVerifier(pin: string, salt: string, c = PIN_KDF_ITERATIONS) {
   const derived = await pbkdf2Async(sha256, pin, salt, {
-    c: PIN_KDF_ITERATIONS,
+    c,
     dkLen: 32,
   });
   return toHex(derived);
@@ -34,13 +36,13 @@ function parsePbkdf2Verifier(value: string) {
   if (
     parts.length !== 4 ||
     parts[0] !== PIN_KDF_PREFIX ||
-    parts[1] !== String(PIN_KDF_ITERATIONS) ||
+    !/^[1-9]\d{3,6}$/.test(parts[1]) ||
     !/^[0-9a-f]{32}$/.test(parts[2]) ||
     !/^[0-9a-f]{64}$/.test(parts[3])
   ) {
     return null;
   }
-  return { salt: parts[2], hash: parts[3] };
+  return { c: Number(parts[1]), salt: parts[2], hash: parts[3] };
 }
 
 async function storePinVerifier(pin: string) {
@@ -69,7 +71,8 @@ export async function verifyPin(pin: string) {
   let valid = false;
   const pbkdf2Verifier = parsePbkdf2Verifier(stored);
   if (pbkdf2Verifier) {
-    valid = (await derivePinVerifier(pin, pbkdf2Verifier.salt)) === pbkdf2Verifier.hash;
+    valid = (await derivePinVerifier(pin, pbkdf2Verifier.salt, pbkdf2Verifier.c)) === pbkdf2Verifier.hash;
+    if (valid && pbkdf2Verifier.c !== PIN_KDF_ITERATIONS) await storePinVerifier(pin); // move old PINs to the current rounds
   } else {
     const salt = await SecureStore.getItemAsync(PIN_SALT_KEY);
     if (!salt) return false;
