@@ -53,7 +53,7 @@ def seed_lender(conn, slug: str, password: str, *, with_exec: bool = True) -> di
     lender = conn.execute(
         """INSERT INTO lender (name, type, gro_name, gro_phone, gro_email, gro_address, is_synthetic, demo_mode)
            VALUES (%s, 'NBFC', 'Synthetic GRO', '+910000000000', %s, 'Synthetic address', true, true) RETURNING id""",
-        (f"{slug.title()} NBFC (synthetic)", f"gro@{slug}.example"),
+        (f"{LENDER_BRAND if LENDER_BRAND and not slug.endswith('-empty') else slug.title() + ' NBFC'} (synthetic)", f"gro@{slug}.example"),
     ).fetchone()["id"]
     out = {"lender": lender, "regions": {}, "branches": {}, "users": {}}
     ensure_templates(conn, lender_id=lender)
@@ -74,7 +74,7 @@ def seed_lender(conn, slug: str, password: str, *, with_exec: bool = True) -> di
         out["users"][key] = (
             conn.execute(
                 "INSERT INTO app_user (lender_id, role, org_unit_id, name, email, password_hash) VALUES (%s,%s,%s,%s,%s,%s) RETURNING id",
-                (lender, role, unit, f"{key} (synthetic)", email, h),
+                (lender, role, unit, f"{NAMES.get(key, key)} (synthetic)", email, h),
             ).fetchone()["id"],
             email,
         )
@@ -82,14 +82,14 @@ def seed_lender(conn, slug: str, password: str, *, with_exec: bool = True) -> di
     user("exec", "EXEC") if with_exec else user("setup", "SETUP")
     for region, branches in REGIONS.items():
         rid = conn.execute(
-            "INSERT INTO org_unit (lender_id, kind, name) VALUES (%s, 'REGION', %s) RETURNING id", (lender, region)
+            "INSERT INTO org_unit (lender_id, kind, name) VALUES (%s, 'REGION', %s) RETURNING id", (lender, UNIT_NAMES.get(region, region))
         ).fetchone()["id"]
         out["regions"][region] = rid
         user(f"l1.{region.lower()}", "L1", rid)
         for b in branches:
             bid = conn.execute(
                 "INSERT INTO org_unit (lender_id, kind, parent_id, name) VALUES (%s, 'BRANCH', %s, %s) RETURNING id",
-                (lender, rid, f"{region} {b}"),
+                (lender, rid, UNIT_NAMES.get(b, f"{region} {b}")),
             ).fetchone()["id"]
             out["branches"][b] = bid
             user(f"l2.{b.lower()}", "L2", bid)
@@ -109,6 +109,82 @@ ALL_SKILLS = ["STANDARD", "SMA_0", "SMA_1", "SMA_2", "NPA"]
 # Branch → (state, region). Each branch owns one real district of the directory (R04-BR2).
 BRANCH_STATE = {"Alpha": "Maharashtra", "Bravo": "Maharashtra", "Charlie": "Uttar Pradesh", "Delta": "Tamil Nadu"}
 REGION_OF = {b: r for r, bs in REGIONS.items() for b in bs}
+# Agents the demo history gives cases to: (agent, open cases, of which paid this month). AG-08 has no cert, AG-10 is unranked.
+DEMO_PLAN = {
+    "Alpha": [("AG-01", 6, 4), ("AG-02", 6, 3), ("AG-03", 5, 2)],
+    "Bravo": [("AG-04", 6, 4), ("AG-05", 5, 3), ("AG-06", 5, 1)],
+    "Charlie": [("AG-07", 6, 3), ("AG-11", 4, 0)],  # AG-11 (judges): a worklist, but < 5 cases, so not ranked
+    "Delta": [("AG-09", 5, 2), ("AG-10", 3, 1)],
+}
+# Display names and areas; all empty in the default (test) profile, filled by `--mumbai` (Decision: judges' demo profile).
+NAMES: dict[str, str] = {}  # user key or agent key -> person's name
+UNIT_NAMES: dict[str, str] = {}  # region or branch key -> org unit name
+SCRIPT_NAMES: dict[str, str] = {}  # scripted case id (SC-03) -> borrower name
+BRANCH_AREA: dict[str, tuple[str, list[tuple[str, str]]]] = {}  # branch -> (city, [(first, last) pin code])
+LENDER_BRAND: str | None = None
+AGENCY_NAMES = ("Synthetic Recovery Agency One", "Synthetic Recovery Agency Two")
+
+# The judges' demo: 1 Executive, 2 L1, 5 L2, 20 agents, all near Mumbai. Keys stay as in the Spec, so the scripted cases
+# still point at the same branches (Alpha = Thane, Bravo = MFI, Delta = SC-10). Every name is synthetic (R01-BR9).
+MUMBAI = dict(
+    REGIONS={"North": ["Alpha", "Bravo"], "South": ["Charlie", "Delta", "Echo"]},
+    BRANCH_STATE={b: "Maharashtra" for b in ("Alpha", "Bravo", "Charlie", "Delta", "Echo")},
+    AGENTS=(
+        ("AG-01", "Alpha", "valid", "ALL"), ("AG-02", "Alpha", "valid", "ALL"), ("AG-03", "Alpha", "valid", "ALL"),
+        ("AG-12", "Alpha", "valid", "ALL"),
+        ("AG-04", "Bravo", "valid", "ALL"), ("AG-05", "Bravo", "valid", "ALL"), ("AG-06", "Bravo", "valid", "ALL"),
+        ("AG-13", "Bravo", "valid", "ALL"),
+        ("AG-07", "Charlie", "valid", "ALL"), ("AG-08", "Charlie", "none", "ALL"), ("AG-11", "Charlie", "valid", "ALL"),
+        ("AG-14", "Charlie", "valid", "ALL"),
+        ("AG-09", "Delta", "grace", "ALL"), ("AG-10", "Delta", "valid", "SMA_0"), ("AG-15", "Delta", "valid", "ALL"),
+        ("AG-16", "Delta", "valid", "ALL"),
+        ("AG-17", "Echo", "valid", "ALL"), ("AG-18", "Echo", "valid", "ALL"), ("AG-19", "Echo", "valid", "ALL"),
+        ("AG-20", "Echo", "valid", "ALL"),
+    ),
+    DEMO_PLAN={
+        "Alpha": [("AG-01", 6, 4), ("AG-02", 6, 3), ("AG-03", 5, 2), ("AG-12", 4, 1)],
+        "Bravo": [("AG-04", 6, 4), ("AG-05", 5, 3), ("AG-06", 5, 1), ("AG-13", 4, 2)],
+        "Charlie": [("AG-07", 6, 3), ("AG-11", 4, 0), ("AG-14", 5, 2)],
+        "Delta": [("AG-09", 5, 2), ("AG-10", 3, 1), ("AG-15", 5, 2), ("AG-16", 4, 1)],
+        "Echo": [("AG-17", 6, 3), ("AG-18", 5, 2), ("AG-19", 5, 3), ("AG-20", 4, 1)],
+    },
+    BRANCH_AREA={  # pin-code ranges of real Mumbai-region postal areas; the rows come from the directory (R04-BR2)
+        "Alpha": ("Thane", [("400601", "400613"), ("400615", "400615"), ("421001", "421506")]),
+        "Bravo": ("Navi Mumbai", [("400614", "400614"), ("400701", "400710"), ("410206", "410210")]),
+        "Charlie": ("Mumbai", [("400070", "400089")]),
+        "Delta": ("Mumbai", [("400049", "400069"), ("400090", "400104")]),
+        "Echo": ("Mumbai", [("400001", "400039")]),
+    },
+    UNIT_NAMES={"North": "Thane & Navi Mumbai", "South": "Mumbai City & Suburbs", "Alpha": "Thane-Kalyan",
+                "Bravo": "Navi Mumbai-Panvel", "Charlie": "Mumbai Eastern Suburbs", "Delta": "Mumbai Western Suburbs",
+                "Echo": "Mumbai South and Central"},
+    NAMES={
+        "exec": "Meera Kulkarni", "l1.north": "Prakash Naik", "l1.south": "Jyoti Menon",
+        "l2.alpha": "Sandeep Jadhav", "l2.bravo": "Neha Bhosale", "l2.charlie": "Ramesh Pillai",
+        "l2.delta": "Shweta Sawant", "l2.echo": "Kiran Mhatre",
+        "AG-01": "Rohan Patil", "AG-02": "Anjali Chavan", "AG-03": "Vishal More", "AG-12": "Pratik Salvi",
+        "AG-04": "Suresh Wagh", "AG-05": "Kavya Nair", "AG-06": "Manoj Sharma", "AG-13": "Aarti Thorat",
+        "AG-07": "Imtiyaz Khan", "AG-08": "Sneha Rane", "AG-11": "Ajay Dhuri", "AG-14": "Ganesh Kadam",
+        "AG-09": "Dinesh Yadav", "AG-10": "Pallavi Desai", "AG-15": "Mohan Shetty", "AG-16": "Reshma Dsouza",
+        "AG-17": "Amol Pawar", "AG-18": "Tanvi Parab", "AG-19": "Sachin Bhoir", "AG-20": "Farah Qureshi",
+    },
+    SCRIPT_NAMES={
+        "SC-03": "Priya Nair", "SC-04": "Amit Joshi", "SC-05": "Sunita Deshmukh", "SC-06": "Kavita Menon",
+        "SC-07": "Farhan Ansari", "SC-08": "Rajesh Yadav", "SC-09": "Meenakshi Iyer", "SC-10": "Vikram Chauhan",
+        "SC-11": "Lakshmi Pawar", "SC-12": "Savita Shinde", "SC-13": "Rahul Mehta", "SC-14": "Pooja Kulkarni",
+        "SC-15": "Imran Shaikh", "SC-16": "Deepak Gupta", "SC-17": "Nitin Kamble",
+    },
+    LENDER_BRAND="Konkan Urban Finance",
+    AGENCY_NAMES=("Sahyadri Recovery Services", "Konkan Field Partners"),
+)
+
+
+def use_profile(profile: dict) -> None:
+    """Switch the module to a profile such as MUMBAI. Only the `--mumbai` command line does this (the tests keep the Spec's seed).
+
+    shortcut: module globals, one profile per process; make it an argument if two profiles must live in one process."""
+    globals().update(profile)
+    globals()["REGION_OF"] = {b: r for r, bs in REGIONS.items() for b in bs}
 
 
 def load_pincode_directory(conn, path: str | Path) -> int:
@@ -173,10 +249,18 @@ def _own_districts(conn, a: dict, l1: dict) -> tuple[dict, dict]:
     districts = {s: _districts(conn, s) for s in set(BRANCH_STATE.values())}
     next_district = defaultdict(int)
     for branch, state in BRANCH_STATE.items():
-        if next_district[state] >= len(districts[state]):
+        if not BRANCH_AREA and next_district[state] >= len(districts[state]):
             raise ApiError(409, "NO_PINCODES", f"The pin-code directory has too few districts with coordinates for {state}.")
-        district, pins = districts[state][next_district[state]]
-        next_district[state] += 1
+        if BRANCH_AREA:
+            district, ranges = BRANCH_AREA[branch]
+            pins = [r["pincode"] for lo, hi in ranges for r in conn.execute(
+                "SELECT pincode FROM pincode WHERE state = %s AND centroid IS NOT NULL AND pincode BETWEEN %s AND %s"
+                " ORDER BY pincode", (state, lo, hi)).fetchall()]
+            if not pins:
+                raise ApiError(409, "NO_PINCODES", f"The pin-code directory has no pin code with coordinates for {UNIT_NAMES.get(branch, branch)}.")
+        else:
+            district, pins = districts[state][next_district[state]]
+            next_district[state] += 1
         owned[branch] = [(p, district) for p in pins]
         pincodes_service.replace_branch_pincodes(
             conn, l1[REGION_OF[branch]], branch_id=a["branches"][branch], raw=("pincode\n" + "\n".join(pins) + "\n").encode()
@@ -213,7 +297,10 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
     region_of = REGION_OF
 
     owned, districts = _own_districts(conn, a, l1)
-    spare = [p for s in districts["Maharashtra"][2:] for p in s[1]]
+    owned_pins = {p for rows in owned.values() for p, _ in rows}
+    spare = [p for s in districts["Maharashtra"] for p in s[1] if p not in owned_pins]
+    if BRANCH_AREA:
+        spare.sort(key=lambda p: not p.startswith("40"))  # an unmapped pin code that is still in the Mumbai region
     if not spare:
         raise ApiError(409, "NO_PINCODES", "SC-14 needs a Maharashtra pin code that no branch owns.")
 
@@ -221,13 +308,13 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
         agencies_service.create_agency(conn, l1["North"], body={
             "name": name, "type": "CORPORATE", "correspondence_address": "1 Synthetic Road, Mumbai",
             "engagement_start": date(2026, 1, 1), "purpose": "Field recovery visits (synthetic)"})
-        for name in ("Synthetic Recovery Agency One", "Synthetic Recovery Agency Two")
+        for name in AGENCY_NAMES
     ]
     out = {**a, "agents": {}, "agencies": [x["id"] for x in agencies]}
     for i, (key, branch, cert, skills) in enumerate(AGENTS):
         uid = conn.execute(
             "INSERT INTO app_user (lender_id, role, org_unit_id, name, phone) VALUES (%s, 'AGENT', %s, %s, %s) RETURNING id",
-            (lender_id, a["branches"][branch], f"{key} (synthetic)", f"+91980001{i:04d}"),
+            (lender_id, a["branches"][branch], f"{NAMES.get(key, key)} (synthetic)", f"+91980001{i:04d}"),
         ).fetchone()["id"]
         conn.execute(
             """INSERT INTO agent_profile (user_id, lender_id, agency_id, iibf_cert_no, iibf_valid_until,
@@ -251,7 +338,7 @@ def seed_demo(conn, a: dict, *, cases: int = 2000, seed: int = SEED, as_of: date
     def sc(account, who, branch, **kw):
         pin, city = owned[branch][0]
         return scripted_row(as_of, account, pincode=kw.pop("pincode", pin), city=city, state=BRANCH_STATE[branch],
-                            name=f"{who} (synthetic)", **kw)
+                            name=f"{SCRIPT_NAMES.get(who, who)} (synthetic)", **kw)
 
     script = [
         sc("SYN-DEMO-0001", "SC-03", "Alpha", dpd=25, bounces=0, missed=1, phone=team["phone"], lang="en", email=team["email"]),
@@ -543,12 +630,7 @@ def _seed_demo_history(conn, *, a: dict, out: dict, as_of: date, l1: dict, regio
     today_dt = datetime.combine(as_of, time(10, 30), tzinfo=IST)
 
     # Branch agent targets: keep AG-08 unallocated (no cert) and AG-10 <= 3 cases (< 5 -> not ranked on W13/M13).
-    plan = {
-        "Alpha": [("AG-01", 6, 4), ("AG-02", 6, 3), ("AG-03", 5, 2)],
-        "Bravo": [("AG-04", 6, 4), ("AG-05", 5, 3), ("AG-06", 5, 1)],
-        "Charlie": [("AG-07", 6, 3), ("AG-11", 4, 0)],  # AG-11 (judges): a worklist, but < 5 cases, so not ranked
-        "Delta": [("AG-09", 5, 2), ("AG-10", 3, 1)],
-    }
+    plan = DEMO_PLAN
 
     demo_service.set_simulated_time(conn, imp, alloc_dt)
     allocated: list[tuple[dict, str, str, int, int]] = []
@@ -674,6 +756,10 @@ def _write_demo_files(d: Path, as_of: date, pins: list[tuple[str, str]]) -> None
     bad[4]["loan_account_no"] = bad[3]["loan_account_no"]  # one key repeated
     (d / "import-bad-rows.csv").write_bytes(csv_bytes(bad))
 
+
+if __name__ == "__main__" and "--mumbai" in sys.argv:  # the judges' demo: python -m app.seed [slug] --mumbai
+    sys.argv.remove("--mumbai")
+    use_profile(MUMBAI)
 
 if __name__ == "__main__" and sys.argv[1:] == ["--load"]:
     with connect(config.MIGRATION_DATABASE_URL) as c:

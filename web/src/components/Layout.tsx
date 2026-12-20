@@ -44,7 +44,7 @@ export default function Layout() {
         if (profile.permissions.includes('O42')) setTree(await getOrgUnits())
       })
       .catch(() => {
-        if (!getToken()) nav('/signin', { replace: true })
+        if (!getToken()) nav('/welcome', { replace: true })
       }) // a 401 cleared the token; other errors keep the session
   }, [authed, nav])
 
@@ -54,7 +54,7 @@ export default function Layout() {
     return () => window.removeEventListener('recoveriq:sim-time', update)
   }, [])
 
-  if (!authed) return <Navigate to="/signin" replace />
+  if (!authed) return <Navigate to="/welcome" replace />
   // The setup account has one task: create the first Executive (O89, R17-BR5).
   if (me?.role === 'SETUP') return <FirstExec lenderName={me.lender?.name} />
 
