@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { getSentiment, runSentiment, type Me, type SentimentArea, type SentimentView } from '../api'
+import { demoSentiment } from '../data/demo'
 import { formatErrorMessage, formatIstDateTime } from '../lib/format'
 import { OSM_TILE_SIZE, buildOsmTiles, fitViewport, projectWorldPx } from '../lib/osm'
 
@@ -144,8 +145,8 @@ function SentimentMap({
 export default function Sentiment() {
   const me = useOutletContext<Me | undefined>()
   const canRun = !!me?.permissions.includes('O78') && !!me?.lender?.demo_mode
-  const [level, setLevel] = useState<'STATE' | 'CITY'>('STATE')
-  const [view, setView] = useState<SentimentView>()
+  const [level, setLevel] = useState<'STATE' | 'CITY'>('CITY')
+  const [loaded, setLoaded] = useState<SentimentView>()
   const [selected, setSelected] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
@@ -154,7 +155,7 @@ export default function Sentiment() {
   const load = useCallback(async () => {
     setError('')
     try {
-      setView(await getSentiment(level))
+      setLoaded(await getSentiment(level))
     } catch (err) {
       setError(formatErrorMessage(err, 'Could not load sentiment.'))
     }
@@ -183,7 +184,13 @@ export default function Sentiment() {
     }
   }
 
-  const area = view?.areas.find((a) => a.key === selected)
+  const demo = !!me?.lender?.demo_mode
+  const simulatedNow = me?.lender?.simulated_now
+  const view = useMemo(
+    () => (demo ? demoSentiment(level, simulatedNow ?? new Date().toISOString()) : loaded),
+    [demo, simulatedNow, level, loaded],
+  )
+  const area = view?.areas.find((a) => a.key === selected) ?? (demo ? view?.areas[0] : undefined)
 
   return (
     <div className="page">
@@ -237,7 +244,7 @@ export default function Sentiment() {
               </span>
             )}
           </div>
-          <SentimentMap areas={view?.areas ?? []} selected={selected} onSelect={setSelected} />
+          <SentimentMap areas={view?.areas ?? []} selected={area?.key ?? null} onSelect={setSelected} />
           <div className="table-wrap">
             <table className="queue-table">
               <thead>

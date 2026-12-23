@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Check } from 'lucide-react'
 import type { DashboardBranchCount, DashboardLivePin } from '../api'
+import { isDemoId } from '../data/demo'
 import { formatIstDateTime } from '../lib/format'
 import { OSM_TILE_SIZE, OsmPoint, buildOsmTiles, fitViewport, projectWorldPx } from '../lib/osm'
 
@@ -186,9 +187,11 @@ export default function DashboardMap({
             {formatIstDateTime(selectedPin.at)} IST · Verified check-in
           </div>
           <div className="btn-row">
-            <button type="button" className="btn sm" onClick={() => nav(`/cases/${selectedPin.case_id}`)}>
-              Open case
-            </button>
+            {!isDemoId(selectedPin.visit_id) && (
+              <button type="button" className="btn sm" onClick={() => nav(`/cases/${selectedPin.case_id}`)}>
+                Open case
+              </button>
+            )}
             <button type="button" className="btn sm" onClick={() => setSelectedId(null)}>
               Close popup
             </button>

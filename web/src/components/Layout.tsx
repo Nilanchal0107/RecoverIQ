@@ -143,10 +143,10 @@ export default function Layout() {
               Demo inbox
             </NavLink>
           )}
-          <a href="#" onClick={(e) => e.preventDefault()}>
+          <NavLink to="/reports">
             <FileBarChart size={16} />
             Reports
-          </a>
+          </NavLink>
           {can('O94') && (
             <NavLink to="/rules">
               <Settings size={16} />

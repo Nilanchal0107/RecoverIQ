@@ -199,7 +199,7 @@ th.r, td.r { text-align: right; }
 
 /* map */
 .map { position: relative; height: 340px; background: #eef1ee; border-radius: 0 0 var(--radius) var(--radius); overflow: hidden; }
-.map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.map > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .pin { position: absolute; transform: translate(-50%, -50%); min-width: 24px; min-height: 24px; display: inline-flex; align-items: center; justify-content: center; }
 .pin span { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); }
 .pin label { position: absolute; left: 20px; top: 0; background: #fff; border: 1px solid var(--line); border-radius: 5px; font-size: 12px; padding: 1px 6px; white-space: nowrap; color: var(--ink-2); }

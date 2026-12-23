@@ -23,6 +23,8 @@ import {
   type OrgTree,
 } from '../api'
 import DashboardMap from '../components/DashboardMap'
+import TodayModal, { type TodayKind } from '../components/TodayModal'
+import { withDemoToday } from '../data/demo'
 import {
   formatAsOfClock,
   formatErrorMessage,
@@ -63,6 +65,7 @@ export default function Overview() {
   const [liveAsOf, setLiveAsOf] = useState('')
   const [sseConnected, setSseConnected] = useState(false)
 
+  const [todayList, setTodayList] = useState<TodayKind | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -77,12 +80,14 @@ export default function Overview() {
     setError('')
     setLoading(true)
     try {
-      const data = await getDashboardSummary({
-        from: fromDate || undefined,
-        to: toDate || undefined,
-        org_unit_id: orgUnitId || undefined,
-        portfolio_id: portfolioId || undefined,
-      })
+      const data = withDemoToday(
+        await getDashboardSummary({
+          from: fromDate || undefined,
+          to: toDate || undefined,
+          org_unit_id: orgUnitId || undefined,
+          portfolio_id: portfolioId || undefined,
+        }),
+      )
       setSummary(data)
       setLivePins(data.today.pins)
       setLiveBranchCounts(data.today.branch_counts)
@@ -163,6 +168,12 @@ export default function Overview() {
       : me?.role === 'L1'
         ? 'Regional overview broken down by branch'
         : 'Branch collections and live field overview'
+
+  // Demo mode lists the sample entries here; they are not in the audit log.
+  const openToday = (kind: TodayKind) => {
+    if (summary?.demo_mode) setTodayList(kind)
+    else if (summary) nav(summary.today.drilldown[kind].web_route)
+  }
 
   const asOfDisplay = liveAsOf || summary?.as_of
   const totalAgeingOverdue = summary?.ageing.reduce((acc, row) => acc + row.overdue_amount, 0) ?? 0
@@ -388,7 +399,7 @@ export default function Overview() {
               type="button"
               className="card kpi"
               style={{ textAlign: 'left', border: '1px solid var(--line)' }}
-              onClick={() => nav(summary.today.drilldown.payments.web_route)}
+              onClick={() => openToday('payments')}
             >
               <div className="label" style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span>Confirmed today</span>
@@ -416,21 +427,21 @@ export default function Overview() {
                   <button
                     type="button"
                     className="btn sm"
-                    onClick={() => nav(summary.today.drilldown.visits.web_route)}
+                    onClick={() => openToday('visits')}
                   >
                     View {liveVisits} visits
                   </button>
                   <button
                     type="button"
                     className="btn sm"
-                    onClick={() => nav(summary.today.drilldown.calls.web_route)}
+                    onClick={() => openToday('calls')}
                   >
                     View {liveCalls} calls
                   </button>
                   <button
                     type="button"
                     className="btn sm"
-                    onClick={() => nav(summary.today.drilldown.payments.web_route)}
+                    onClick={() => openToday('payments')}
                   >
                     View {livePaymentsCount} payments
                   </button>
@@ -463,7 +474,7 @@ export default function Overview() {
                       <XAxis dataKey="label" tick={{ fontSize: 12 }} />
                       <YAxis hide />
                       <Tooltip
-                        formatter={(val) => `₹${Number(val).toLocaleString('en-IN')}`}
+                        formatter={(val) => [`₹${Number(val).toLocaleString('en-IN')}`, 'Overdue']}
                         labelFormatter={(label) => `Bucket ${label}`}
                       />
                       <Bar
@@ -737,7 +748,7 @@ export default function Overview() {
                       <tr
                         key={chk.agent_id}
                         className="link"
-                        onClick={() => nav(summary.today.drilldown.visits.web_route)}
+                        onClick={() => openToday('visits')}
                       >
                         <td className="cell-main" data-label="Agent">
                           {chk.agent_name}
@@ -765,6 +776,16 @@ export default function Overview() {
               </div>
             </section>
           </div>
+
+          {todayList && (
+            <TodayModal
+              kind={todayList}
+              asOf={summary.as_of}
+              pins={livePins}
+              logRoute={summary.today.drilldown[todayList].web_route}
+              onClose={() => setTodayList(null)}
+            />
+          )}
 
           <p className="footnote">
             Metrics refresh automatically every 5 minutes; live check-ins, calls, and confirmed payments stream via SSE
