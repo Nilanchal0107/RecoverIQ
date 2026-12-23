@@ -10,6 +10,7 @@ import Field from './pages/Field'
 import Compliance from './pages/Compliance'
 import Agents from './pages/Agents'
 import Sentiment from './pages/Sentiment'
+import Reports from './pages/Reports'
 import SignIn from './pages/SignIn'
 import Landing from './pages/Landing'
 import AuditLog from './pages/AuditLog'
@@ -43,6 +44,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="compliance" element={<Compliance />} />
           <Route path="agents" element={<Agents />} />
           <Route path="sentiment" element={<Sentiment />} />
+          <Route path="reports" element={<Reports />} />
           <Route path="audit" element={<AuditLog />} />
           <Route path="users" element={<UsersRoute />} />
           <Route path="imports" element={<Imports />} />
